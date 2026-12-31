@@ -64,6 +64,9 @@ public sealed class JsonSaveService
         data.playerXp = Mathf.Max(0, data.playerXp);
         data.skillPoints = Mathf.Max(0, data.skillPoints);
         data.droneLevel = Mathf.Max(0, data.droneLevel);
+        // 볼륨 슬라이더 범위(0~1)를 벗어난 값이 저장 파일에 있어도 안전하게 보정한다.
+        data.sfxVolume = Mathf.Clamp01(data.sfxVolume);
+        data.bgmVolume = Mathf.Clamp01(data.bgmVolume);
 
         data.oreCounts ??= new List<OreCountEntry>();
         for (int i = 0; i < data.oreCounts.Count; i++)

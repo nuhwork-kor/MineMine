@@ -34,6 +34,17 @@ public sealed class GameFeelService : MonoBehaviour
     private float _hitstopRemaining;
     private float _shakeRemaining;
     private float _shakeStrength;
+    private bool _isScreenShakeEnabled = true;
+
+    // 설정 OFF면 새 카메라 셰이크를 시작하지 않고 진행 중인 흔들림도 바로 멈춘다.
+    public void SetScreenShakeEnabled(bool isEnabled)
+    {
+        _isScreenShakeEnabled = isEnabled;
+        if (!isEnabled)
+        {
+            StopShake();
+        }
+    }
 
     public void Initialize(GameFlowController flow)
     {
@@ -192,7 +203,7 @@ public sealed class GameFeelService : MonoBehaviour
 
     private void Shake(float strength)
     {
-        if (_camera != null && _shakeSeconds > 0f)
+        if (_isScreenShakeEnabled && _camera != null && _shakeSeconds > 0f)
         {
             _shakeStrength = strength;
             _shakeRemaining = _shakeSeconds;

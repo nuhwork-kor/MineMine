@@ -101,6 +101,15 @@ public static class MineMineUiV2SetupTool
 
         var hubSo = new SerializedObject(hub);
         hubSo.Update();
+        // MM-17 Hub v3가 이미 적용된 씬에서는 예전 5탭 레이아웃을 다시 입히지 않는다.
+        if (hubSo.FindProperty("_carouselViewport")?.objectReferenceValue != null)
+        {
+            EditorUtility.DisplayDialog(Title,
+                "이 씬에는 이미 Hub v3(캐러셀·환경설정)가 적용되어 있습니다.\n" +
+                "MineMine → Setup Week 4 Hub v3 (Carousel + Settings)을 사용하세요.", "OK");
+            return;
+        }
+
         GameObject rootObject = hubSo.FindProperty("_root")?.objectReferenceValue as GameObject;
         Transform hubRoot = rootObject != null ? rootObject.transform : hub.transform;
 

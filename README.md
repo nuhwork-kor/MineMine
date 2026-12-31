@@ -44,8 +44,8 @@
 
 현재 에셋 기준 성장 범위(모두 `ScriptableObject` 에셋 값):
 
-- **동시 스폰 수**: `MineConfig.DefaultOreCount` 4개 + `Facility_spawn_expansion`(Mine Expansion, Lv0~5, 레벨당 +10개) → **최대 54개**
-- **스폰 영역**: 5×3 + Mine Expansion 레벨당 +1.5 width → 최대 12.5×3
+- **동시 스폰 수**: `MineConfig.DefaultOreCount` 4개 + `Facility_spawn_expansion`(스폰량 확장, Lv0~15, 레벨당 +100개) → 1,504개에서 `MineConfig.MaxOreCount` 상한 **1,500개** (MM-17)
+- **스폰 영역**: 카메라 가시 영역에서 좌우 광석 1개 두께 여백(`SpawnEdgeMargin` 1)과 상·하 HUD 클리어런스(각 11%)를 뺀 사각형. 스폰 수 × `SpawnAreaPerOre`(4) 면적에 맞춰 필요한 만큼만 카메라를 줌아웃(허브에서만)하고, Mine Expansion의 맵 너비 +1.5/Lv도 함께 반영 — 1,500개에서 16:9 기준 약 133×59 유닛(칸 약 2.3×2.3, 광석 겹침 0)
 - **런 시간**: 기본 10초 + `Facility_run_duration`(Run Duration, Lv0~5, 레벨당 +2초) → 최대 20초
 - **드론**: `Facility_drone` Lv0~10 (Lv1 고용, 레벨당 데미지 +1 · 속도 +0.25 · 반경 +0.1)
 - **행운**: `Facility_luck` Lv0~5, 레벨당 +1%p (희귀 등장 확률에 가산)
@@ -53,17 +53,16 @@
 - **플레이어 레벨**: `BaseLevelUpXp` 3, 레벨당 요구 XP +2, 레벨업마다 스킬 포인트 1
 - **폭탄**: 스킬 노드 `bomb_node` 습득 시 `BombService`가 `BombCooldownSeconds`(3초)마다 스폰 영역 중앙에 반경 2 · 피해 3 폭발
 
-### 허브 (5탭 · 한글 UI: 스킬 · 드론 · 연구소 · 도감 · 광산 선택)
+### 허브 (v3 · 광산 캐러셀 + 좌하단 3버튼 + ⚙ 환경설정, MM-17)
 
-> 상단 바: 골드 · 레벨/경험치 바 · 스킬 포인트 · 광산 버튼 · `사운드 ON/OFF` · `터치 오프셋 ON/OFF` · `광산 입장`. 두 토글은 `SettingsService`·`SaveData`로 즉시 저장됩니다. 문구는 한글(MM-16)이며 SO `_id`·저장 키는 영어 그대로 유지합니다.
+> 메인 화면 중앙: 6개 광산을 좌우 스와이프/`◀ ▶`로 순환하는 가로 캐러셀(양옆 peek). 가운데 광산 아래에 이름과 `[입장]`/`[해금: N G]` 버튼. 좌상단: 골드 · 레벨/경험치 바 · 스킬 포인트. 우상단 `⚙ 설정` 팝업: Y축 터치 오프셋 · 전체 사운드 · SFX/BGM 볼륨 · 화면 흔들림 · 진동/햅틱 · 세이브 초기화(2단계 확인). 좌하단 `스킬` · `연구소`(드론 통합) · `도감` 버튼은 오버레이로 열린다. 모든 설정은 `SettingsService` → `SaveData` JSON으로 저장되며 문구는 한글(MM-16)이다.
 
-| 탭 | 내용 | 소비 |
+| 오버레이 | 내용 | 소비 |
 | --- | --- | --- |
 | **스킬** | 개인 스킬 노드 12개 (광석 가치, 행운, 채굴 반경, 틱 피해, 공격 속도, 치명타, 폭탄 노드 등) | 스킬 포인트 |
-| **드론** | 드론 1종 — Lv1에 배치, 이후 강화로 피해량·속도·채굴 범위 증가 (동시 드론 수는 1기) | 골드 |
-| **연구소** | 행운 증폭 · 광석 가치 · 런 시간 연장 · 스폰량 확장 | 골드 |
+| **연구소** | 드론 1종(연구소에 통합) + 행운 증폭 · 광석 가치 · 런 시간 연장 · 스폰량 확장 | 골드 |
 | **도감** | 광물 도감 — 광산 필터(1~6), 광산당 6종, 발견 X/6, 레벨업 가능 배지, 개별 `레벨업`/`모두 레벨업` | — |
-| **광산 선택** | 3×2 카드 6장 — 테마 색 테두리, 광산 이름, 잠김·해금 비용/`선택됨`, 대표 광물, `해금`/`선택`/`입장` | 골드(해금) |
+| **광산 캐러셀** | 6개 광산 — 테마 색 슬라이드(대표 그림 `MineZoneSO._previewSprite`, 없으면 실루엣), 이름, `[입장]`/`[해금: N G]` | 골드(해금) |
 
 ### 광산(Zone) — 에셋 주도 확장
 
@@ -249,7 +248,7 @@ Assets/_Project/
 **현재 코드의 측정 한계 (정직하게)**:
 
 - **Before/After(Optimization ON/OFF) 비교는 아직 측정할 수 없습니다.** 비교용 OFF 경로와 스트레스 테스트 토글(`100 / 500 / 1,500`)이 미구현이므로, 위 표는 현재 코드(최적화 경로만 존재)의 N별 절대 수치입니다.
-- 정상 성장 경로의 현재 상한은 **54개**(`DefaultOreCount` 4 + Mine Expansion Lv5 × 10)라 100 / 500 / 1,000은 `MineConfig`의 `Default Ore Count`와 `Spawn Area Width/Height`를 임시로 바꿔 만듭니다.
+- 정상 성장 경로의 현재 상한은 **1,500개**(`DefaultOreCount` 4 + 스폰량 확장 Lv15 × 100, `MineConfig.MaxOreCount` 상한)라 100 / 500 / 1,000은 `MineConfig`의 `Default Ore Count`를 임시로 바꿔 만듭니다.
 - "채굴 중" 조건은 광석 HP를 임시로 크게 두어 측정 구간 동안 N을 고정하므로, 파괴·풀 반환 churn과 `OreBroken` 이벤트 비용은 포함하지 않습니다.
 - Editor Profiler 수치는 Editor 오버헤드를 포함하므로 빌드/실기기 절대 수치가 아니라 같은 조건끼리의 추세 비교용으로 읽어야 합니다.
 
@@ -304,10 +303,11 @@ Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.un
 | 4 | `MineMine → Apply Placeholder Art & VFX` | 플레이스홀더 아트·FX 임포트 설정과 스프라이트 슬롯 연결 (수동으로 바꾼 슬롯까지 덮어쓰려면 `Apply Placeholder Art & VFX (Force)`) |
 | 5 | `MineMine → Setup Week 4 Content (6 Zones x 6 Ores)` | 광산 6개 · 광물 36종 SO를 만들고 `GameBootstrap`에 연결 (MM-15) |
 | 6 | `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` | 한글 5탭 허브 · 상단 바(경험치 바 · 사운드/터치 오프셋 토글) · 3×2 광산 선택 카드 · 도감 광산 필터(1~6, 6행) 배선. `Assets/_Project/Fonts/`에 한글 폰트(.ttf/.otf)를 넣으면 모든 UI Text에 자동 연결 (MM-16) |
+| 7 | `MineMine → Setup Week 4 Hub v3 (Carousel + Settings)` | 6번 위에 **메인 광산 캐러셀 · 좌하단 `스킬`·`연구소`·`도감` 오버레이 · ⚙ 환경설정 팝업 · 컴팩트 상태 바**를 덮어씌우고, 드론 임시 스프라이트(흰 사각형)를 연결 (MM-17) |
 
-한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf` 1개를 넣고 Unity로 임포트한 뒤 6번 `Setup Week 4 UI`를 다시 실행하면 됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
+한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf` 1개를 넣고 Unity로 임포트한 뒤 6번 `Setup Week 4 UI`, 7번 `Hub v3`를 차례로 실행하면 됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
 
-실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. 헤더의 `광산 입장`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
+실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. 캐러셀 가운데 광산의 `입장`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
 
 ---
 

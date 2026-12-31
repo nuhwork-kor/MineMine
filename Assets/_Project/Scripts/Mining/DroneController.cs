@@ -7,6 +7,11 @@ public sealed class DroneController : MonoBehaviour
     [Header("View")]
     [SerializeField] private Transform _droneRoot;
     [SerializeField] private SpriteRenderer _dronePrefab;
+    [Header("Fallback (프리팹이 없을 때 드론 표시)")]
+    [Tooltip("프리팹 대신 쓸 스프라이트. 비어 있으면 흰 1×1 대신 아래 색·크기의 임시 사각형을 쓴다.")]
+    [SerializeField] private Sprite _fallbackSprite;
+    [SerializeField] private Color _fallbackColor = new Color(0.45f, 0.85f, 1f, 0.95f);
+    [SerializeField, Min(0.05f)] private float _fallbackScale = 0.6f;
 
     private sealed class DroneView
     {
@@ -30,7 +35,8 @@ public sealed class DroneController : MonoBehaviour
     private readonly List<OreInstance> _claimedTargets = new();
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
-    private Sprite _fallbackSprite;
+    private Sprite _runtimeFallbackSprite;
+    private bool _ownsRuntimeFallbackSprite;
     private EffectiveStats _stats;
 
     public int ActiveDroneCount => _activeDrones.Count;
@@ -142,15 +148,27 @@ public sealed class DroneController : MonoBehaviour
             return new DroneView(Instantiate(_dronePrefab, parent));
         }
 
-        // 프리팹이 없는 씬에서도 드론 위치를 확인할 수 있게 흰 픽셀 하나를 공유한다.
-        if (_fallbackSprite == null)
+        // 프리팹이 없는 씬에서도 드론이 보이도록 설정된 스프라이트·색·크기로 표시한다.
+        // 예전에는 흰 1×1 흰색 사각형이 그대로 대형 드론처럼 보여 Play 화면에 흰 사각형으로 남았다.
+        if (_runtimeFallbackSprite == null)
         {
-            _fallbackSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f), Vector2.one * 0.5f, 1f);
+            if (_fallbackSprite != null)
+            {
+                _runtimeFallbackSprite = _fallbackSprite;
+                _ownsRuntimeFallbackSprite = false;
+            }
+            else
+            {
+                _runtimeFallbackSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f), Vector2.one * 0.5f, 1f);
+                _ownsRuntimeFallbackSprite = true;
+            }
         }
 
         var view = new DroneView(new GameObject("Drone").AddComponent<SpriteRenderer>());
         view.Transform.SetParent(parent, false);
-        view.Renderer.sprite = _fallbackSprite;
+        view.Transform.localScale = Vector3.one * _fallbackScale;
+        view.Renderer.sprite = _runtimeFallbackSprite;
+        view.Renderer.color = _fallbackColor;
         view.Renderer.sortingOrder = 1;
         return view;
     }
@@ -172,9 +190,9 @@ public sealed class DroneController : MonoBehaviour
             }
         }
 
-        if (_fallbackSprite != null)
+        if (_runtimeFallbackSprite != null && _ownsRuntimeFallbackSprite)
         {
-            Destroy(_fallbackSprite);
+            Destroy(_runtimeFallbackSprite);
         }
     }
 }

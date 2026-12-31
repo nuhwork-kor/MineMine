@@ -36,7 +36,6 @@ public sealed class GameFlowController : MonoBehaviour
 
     [Header("Hub Camera")]
     [SerializeField] private Camera _miningCamera;
-    [SerializeField, Min(0f)] private float _hubCameraMargin = 0.5f;
 
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
@@ -53,7 +52,6 @@ public sealed class GameFlowController : MonoBehaviour
     private string _selectedZoneId;
     private Camera _camera;
     private float _baseOrthoSize;
-    private float _hubOrthoSize;
 
     private int _oresBroken;
     private int _oreXp;
@@ -70,6 +68,8 @@ public sealed class GameFlowController : MonoBehaviour
     public RunResult LastRunResult { get; private set; }
     public IReadOnlyList<MineZoneSO> Zones => _zones ?? Array.Empty<MineZoneSO>();
     public MineZoneSO SelectedZone => FindZone(_selectedZoneId);
+    // 동시 스폰 수 상한(설정값). 허브 연구소 문구가 같은 상한을 보여 준다.
+    public int StatsOreCap => _config != null ? _config.MaxOreCount : 0;
 
     public event Action<GameFlowState> StateChanged;
     public event Action<int> RunTimerTicked;
@@ -114,13 +114,27 @@ public sealed class GameFlowController : MonoBehaviour
         _bombService = bomb;
         _rareEventController = rareEvent;
         _camera = _miningCamera != null ? _miningCamera : Camera.main;
-        _baseOrthoSize = _camera != null ? _camera.orthographicSize : 0f;
-        _hubOrthoSize = _baseOrthoSize;
+        if (_camera != null)
+        {
+            // 기준 ortho 크기는 첫 초기화 때 한 번만 기억한다. 재초기화(세이브 초기화) 때는 줌을 기준 크기로 되돌린다.
+            if (_baseOrthoSize <= 0f)
+            {
+                _baseOrthoSize = _camera.orthographicSize;
+            }
+            else
+            {
+                _camera.orthographicSize = _baseOrthoSize;
+            }
+        }
+
         InitializeZones(zones, saveData);
 
         _upgrades.UpgradeChanged += HandleUpgradeChanged;
         _simulation.OreBroken += HandleOreBroken;
         _simulation.ClearOres();
+        _pendingBoardClear = false;
+        TotalOreCount = 0;
+        RemainingTime = 0f;
         _cursor.SetMiningEnabled(false);
         StopAutoMiners();
         EnterHub();
@@ -215,24 +229,40 @@ public sealed class GameFlowController : MonoBehaviour
 
     private void RefreshHubCameraZoom()
     {
-        if (State != GameFlowState.Hub || _camera == null || !_camera.orthographic || _upgrades == null)
+        if (State != GameFlowState.Hub || _camera == null || !_camera.orthographic || _upgrades == null || _config == null)
         {
             return;
         }
 
-        // 직교 카메라 크기는 세로 반높이이므로 너비도 화면 비율로 환산해 비교한다.
-        EffectiveStats stats = _upgrades.GetEffectiveStats();
-        float aspect = Mathf.Max(0.1f, _camera.aspect);
-        float needHalfHeight = stats.SpawnAreaHeight * 0.5f + _hubCameraMargin;
-        float needHalfWidth = stats.SpawnAreaWidth * 0.5f / aspect + _hubCameraMargin;
-        float desired = Mathf.Max(_baseOrthoSize, Mathf.Max(needHalfHeight, needHalfWidth));
-        if (desired <= _hubOrthoSize)
+        // 맵 확장·스폰 수에 맞춰 허브(런 사이)에서만 카메라를 줌아웃한다. 플레이 중 카메라는 고정이다.
+        float desired = ComputeRequiredOrthoSize(_upgrades.GetEffectiveStats());
+        if (!Mathf.Approximately(_camera.orthographicSize, desired))
         {
-            return;
+            _camera.orthographicSize = desired;
+        }
+    }
+
+    // 스폰 수를 겹치지 않게 담고 맵 너비 확장을 반영하기 위해 필요한 카메라 orthographic size.
+    private float ComputeRequiredOrthoSize(EffectiveStats stats)
+    {
+        float aspect = _camera != null ? _camera.aspect : 16f / 9f;
+        float expansionWidth = Mathf.Max(0f, stats.SpawnAreaWidth - _config.SpawnAreaWidth);
+        return SpawnAreaCalculator.GetRequiredOrthoSize(_baseOrthoSize, aspect, _config, stats.SpawnCount, expansionWidth);
+    }
+
+    // 현재 카메라 가시 영역에서 여백·HUD 클리어런스를 뺀 실제 스폰 사각형. 카메라가 없으면 설정값으로 대체한다.
+    private Rect ComputeSpawnArea(EffectiveStats stats)
+    {
+        if (_camera != null && _camera.orthographic)
+        {
+            Vector3 cameraPosition = _camera.transform.position;
+            return SpawnAreaCalculator.GetSpawnArea(new Vector2(cameraPosition.x, cameraPosition.y),
+                _camera.orthographicSize, _camera.aspect, _config);
         }
 
-        _hubOrthoSize = desired;
-        _camera.orthographicSize = _hubOrthoSize;
+        float width = Mathf.Max(1f, stats.SpawnAreaWidth);
+        float height = Mathf.Max(1f, stats.SpawnAreaHeight);
+        return new Rect(-width * 0.5f, -height * 0.5f, width, height);
     }
 
     // Hub·Result에서 시작하거나, 오토 런 재시작으로 EndRun 내부에서만 다시 불린다.
@@ -249,11 +279,15 @@ public sealed class GameFlowController : MonoBehaviour
         EffectiveStats stats = _upgrades.GetEffectiveStats();
         _wallet.SetValueMultiplier(stats.ValueMultiplier);
         _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance);
-        var area = new Rect(
-            -stats.SpawnAreaWidth * 0.5f,
-            -stats.SpawnAreaHeight * 0.5f,
-            stats.SpawnAreaWidth,
-            stats.SpawnAreaHeight);
+        // 런 시작 직전에 맵 크기에 맞춰 카메라를 맞춘 뒤(플레이 중에는 고정), 현재 가시 영역에서 스폰 영역을 뺀다.
+        if (_camera != null && _camera.orthographic)
+        {
+            _camera.orthographicSize = ComputeRequiredOrthoSize(stats);
+        }
+
+        Rect area = ComputeSpawnArea(stats);
+        stats.SpawnAreaWidth = area.width;
+        stats.SpawnAreaHeight = area.height;
         MineZoneSO zone = SelectedZone;
         ApplyZoneBackground(zone);
         IReadOnlyList<OreDataSO> table = zone != null && zone.RegularOres.Count > 0

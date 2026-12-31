@@ -187,6 +187,8 @@ public sealed class UpgradeService
         }
 
         stats.ValueMultiplier = Mathf.Max(0f, stats.ValueMultiplier);
+        // 업그레이드 합계가 설정 상한(기본 1,500개)을 넘으면 상한에서 잘라 낸다.
+        stats.SpawnCount = Mathf.Clamp(stats.SpawnCount, 1, Mathf.Max(1, _config.MaxOreCount));
         return stats;
     }
 

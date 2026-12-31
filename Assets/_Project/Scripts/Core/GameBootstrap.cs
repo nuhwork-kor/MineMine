@@ -44,6 +44,7 @@ public sealed class GameBootstrap : MonoBehaviour
     [Header("Hub UI")]
     [SerializeField] private HubView _hubView;
     [SerializeField] private EncyclopediaView _encyclopediaView;
+    [SerializeField] private SettingsView _settingsView;
 
     private JsonSaveService _saveService;
     private SaveData _saveData;
@@ -52,10 +53,13 @@ public sealed class GameBootstrap : MonoBehaviour
     private OreMasteryService _mastery;
     private UpgradeService _upgrades;
     private SettingsService _settings;
+    private HapticsService _haptics;
     private OrePoolService _pool;
+    private bool _hasRareEvent;
     private HudPresenter _hudPresenter;
     private HubPresenter _hubPresenter;
     private EncyclopediaPresenter _encyclopediaPresenter;
+    private SettingsPresenter _settingsPresenter;
     private RareEventPresenter _rarePresenter;
 
     private void Start()
@@ -88,19 +92,26 @@ public sealed class GameBootstrap : MonoBehaviour
         _pickupService.Initialize(_simulation, _bagTarget);
         _wallet.Initialize(_pickupService);
         _progress.Initialize(_pickupService);
-        // 저장된 사운드 ON/OFF 값을 한 번에 적용하고, 이후 토글 변경도 SettingsService가 AudioService에 전달한다.
-        _settings.Initialize(_cursor, _audioService);
-        _settings.SoundEnabledChanged += HandleSoundEnabledChanged;
-        _settings.TouchOffsetEnabledChanged += HandleTouchOffsetEnabledChanged;
+        _haptics = new HapticsService(_settings);
         _gameFeelService?.Initialize(_flow);
         _simulation.OreBroken += HandleOreBrokenFeedback;
+        // 저장된 설정(터치 오프셋·사운드·볼륨·화면 흔들림)을 서비스에 한 번에 적용하고, 이후 변경도 SettingsService가 전달한다.
+        _settings.Initialize(_cursor, _audioService, _gameFeelService);
+        _settings.SoundEnabledChanged += HandleSettingsChanged;
+        _settings.TouchOffsetEnabledChanged += HandleSettingsChanged;
+        _settings.SfxVolumeChanged += HandleVolumeChanged;
+        _settings.BgmVolumeChanged += HandleVolumeChanged;
+        _settings.ScreenShakeEnabledChanged += HandleSettingsChanged;
+        _settings.HapticsEnabledChanged += HandleSettingsChanged;
 
         // 탭을 받을 화면이 없는 기존 씬에서는 클로즈업에 진입하지 않는다.
         bool hasRareEvent = _rareEventController != null && _rareEventView != null;
+        _hasRareEvent = hasRareEvent;
         if (hasRareEvent)
         {
             _rareEventController.Initialize(_config, _simulation, _flow, _wallet, _progress,
                 _audioService, _gameFeelService, _oreRoot);
+            _rareEventController.JackpotAwarded += HandleJackpotAwarded;
             _rarePresenter = new RareEventPresenter();
             _rarePresenter.Initialize(_rareEventView, _rareEventController);
         }
@@ -122,9 +133,14 @@ public sealed class GameBootstrap : MonoBehaviour
         if (hasHub)
         {
             _hubPresenter = new HubPresenter();
-            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades, _settings);
+            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
             _encyclopediaPresenter = new EncyclopediaPresenter();
             _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery, _flow.Zones);
+            if (_settingsView != null)
+            {
+                _settingsPresenter = new SettingsPresenter();
+                _settingsPresenter.Initialize(_settingsView, _settings, HandleResetSaveRequested);
+            }
         }
         else
         {
@@ -144,19 +160,43 @@ public sealed class GameBootstrap : MonoBehaviour
         if (ore != null)
         {
             _gameFeelService?.PlayBreak(ore.Position);
+            _haptics?.PlayLight();
         }
     }
 
-    private void HandleSoundEnabledChanged(bool isEnabled)
+    private void HandleJackpotAwarded(OreDataSO ore, int gold, int xp)
     {
-        // 사운드 토글 직후 바로 저장해 앱이 갑자기 종료되어도 설정이 남게 한다.
+        _haptics?.PlayMedium();
+    }
+
+    private void HandleSettingsChanged(bool _)
+    {
+        // 토글 직후 바로 저장해 앱이 갑자기 종료되어도 설정이 남게 한다.
         SaveAll();
     }
 
-    private void HandleTouchOffsetEnabledChanged(bool isEnabled)
+    private void HandleVolumeChanged(float _)
     {
-        // 허브·HUD의 터치 오프셋 토글도 즉시 저장해 재실행 후 유지되게 한다.
+        // 볼륨 슬라이더도 즉시 저장해 재실행 후 유지되게 한다.
         SaveAll();
+    }
+
+    // 환경설정의 2단계 확인을 마친 세이브 초기화. 서비스들이 들고 있는 SaveData 객체 참조를 유지한 채
+    // 기본값으로 되돌리고, 흐름·설정·UI Presenter를 다시 맞춰 현재 화면에 즉시 반영한다.
+    private void HandleResetSaveRequested()
+    {
+        _saveData.ResetToDefaults();
+        SaveAll();
+        _flow.SetAutoRunEnabled(false);
+        _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
+            _droneController, _bombService, _zones, _saveData, _hasRareEvent ? _rareEventController : null);
+        _settings.Reapply();
+        _hudPresenter?.Initialize(_hudView, _flow, _wallet, _progress, _settings);
+        if (_hubPresenter != null)
+        {
+            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
+            _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery, _flow.Zones);
+        }
     }
 
     private void HandleRunEnded(RunResult result)
@@ -193,6 +233,11 @@ public sealed class GameBootstrap : MonoBehaviour
         }
 
         _rarePresenter?.Dispose();
+        if (_rareEventController != null && _hasRareEvent)
+        {
+            _rareEventController.JackpotAwarded -= HandleJackpotAwarded;
+        }
+
         _rareEventController?.OnRunEnded();
         _gameFeelService?.StopAll();
         _audioService?.StopRareLoop();
@@ -215,12 +260,17 @@ public sealed class GameBootstrap : MonoBehaviour
 
         _hubPresenter?.Dispose();
         _encyclopediaPresenter?.Dispose();
+        _settingsPresenter?.Dispose();
         _hudPresenter?.Dispose();
         _hudPresenter = null;
         if (_settings != null)
         {
-            _settings.SoundEnabledChanged -= HandleSoundEnabledChanged;
-            _settings.TouchOffsetEnabledChanged -= HandleTouchOffsetEnabledChanged;
+            _settings.SoundEnabledChanged -= HandleSettingsChanged;
+            _settings.TouchOffsetEnabledChanged -= HandleSettingsChanged;
+            _settings.SfxVolumeChanged -= HandleVolumeChanged;
+            _settings.BgmVolumeChanged -= HandleVolumeChanged;
+            _settings.ScreenShakeEnabledChanged -= HandleSettingsChanged;
+            _settings.HapticsEnabledChanged -= HandleSettingsChanged;
         }
 
         _settings?.Dispose();
