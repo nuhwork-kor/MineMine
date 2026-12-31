@@ -7,7 +7,7 @@
 
 ## Project Context & Environment
 - **Genre**: Horizontal (가로) · Pixel Art · **Mass-Object Incremental Mining** (화면에 광석 100 → 500 → 1,500+ 개)
-- **Session Loop**: 30~60초 런 → 결과/요약 → 3탭 허브 강화(개인 스킬 / 동료·드론 / 연구소·행운) → 다음 런
+- **Session Loop**: 기본 10초 런(업그레이드로 연장) → 결과/요약 → 메인 허브 이동(장비·업그레이드·상점 = 3탭 허브: 개인 스킬 / 동료·드론 / 연구소·행운) 또는 광산 계속 진행(Free Mine, [광산 나가기] 전까지 계속 채굴) → 다음 런
 - **Core Mining**: 원형 스윕 + 주기 틱 데미지(Keep on Mining 계열) → 광석 파괴 → 풀링 픽업 → 자석 흡입(커서/수집기)
 - **Signature Event (Week 3~4)**: 희귀 광석(`OreDataSO.IsRareEvent`) — 닿으면 일시정지 후 **화면 가득 클로즈업**에서 직접 곡괭이 연타 → 잭팟 버스트. 1주차에는 `IsRareEvent` 플래그만 준비
 - **Goal**: Junior Unity Client Developer portfolio — 4-week target: 2026-12-30 ~ 2027-01-30
@@ -38,7 +38,7 @@ Keep third-party assets outside `Assets/_Project/`.
 
 ## Architecture Rules (by Responsibility)
 1. **Data & Balancing -> `ScriptableObject` (읽기 전용 설정)**
-   - `OreDataSO`(Id, DisplayName, Sprite, MaxHp, Value, SpawnWeight, **`IsRareEvent`**), `MineConfigSO`(BaseMiningRadius, **MinMiningRadius**, TickInterval, BaseTickDamage, TouchOffsetY, DefaultOreCount, RunDurationSeconds), `SkillNodeSO`, `FacilityUpgradeSO`.
+   - `OreDataSO`(Id, DisplayName, Sprite, MaxHp, Value, SpawnWeight, **`IsRareEvent`**), `MineConfigSO`(BaseMiningRadius, **MinMiningRadius**, TickInterval, BaseTickDamage, TouchOffsetY, DefaultOreCount, RunDurationSeconds, **RareOreEventChancePerRun** — `[Range(0f, 1f)]` 기본 `0.01f`), `SkillNodeSO`, `FacilityUpgradeSO`.
    - Store all tuning stats in SO assets; **no magic numbers** in code (`minMiningRadius` 등 노출된 필드로 조정).
    - Treat SO assets as **read-only configuration**; never write runtime state (HP, position, cooldown) into SO — keep it in `OreInstance` 등 별도 런타임 모델.
 2. **Runtime Ore State & Simulation -> Pure C# + 중앙 매니저**
@@ -83,7 +83,7 @@ Keep third-party assets outside `Assets/_Project/`.
 1. **`UnityEngine.Pool.ObjectPool<T>`**: OreView·OrePickupView·데미지 팝업·드론 등 반복 오브젝트는 전부 풀링(`OrePoolService` 등). 핫 루프에서 `Instantiate`/`Destroy` 금지.
 2. **중앙 일괄 `Update` 매니저**: `OreSimulationManager`의 단일 `Update()`가 활성 리스트를 순회해 틱·정리하고, 드론 같은 추가 시뮬레이션도 여기에 등록한다. 광석/픽업 뷰에 개별 `Update()` 금지.
 3. **`OreSpatialGrid` 공간 분할**: 원형 질의는 버킷 셀만 순회. `QueryCircle(center, radius, resultBuffer)`는 호출자가 준 **재사용 버퍼에 채우고 List를 새로 할당하지 않는다** (프레임당 GC Alloc 0 B). 루프 중 컬렉션을 직접 제거하지 말고 별도 버퍼에 모아 처리한다.
-4. **Sprite Atlas 배칭 + Zero-GC UI**: 픽셀 아트 스프라이트는 Sprite Atlas로 묶는다. UI 텍스트는 값이 바뀔 때만 갱신하고 매 프레임 문자열 보간/`ToString()`/LINQ/람다 캡처로 할당하지 않는다.
+4. **Sprite Atlas 배칭 + Zero-GC UI**: 픽셀 아트 스프라이트는 Sprite Atlas로 묶는다. 표준: 일반 광석·픽업·파편 `32×32 px`·PPU `32`·Point·Compression None(단일 Atlas), 화면 가득 희귀 광석 클로즈업은 별도 `128×128 px`(또는 `256×256 px`) 전용 스프라이트를 이벤트 때만 로드. UI 텍스트는 값이 바뀔 때만 갱신하고 매 프레임 문자열 보간/`ToString()`/LINQ/람다 캡처로 할당하지 않는다.
 - **스트레스 테스트 토글 (4주차 포트폴리오 데모)**: 오브젝트 수 `100 / 500 / 1,500` + `Optimization ON/OFF` 토글로 Profiler Before/After를 라이브 캡처한다. OFF 모드는 비교 전용이며 정상 플레이는 항상 ON 경로.
 - `Time.deltaTime`/`Camera.main`/`GetComponent`를 매 프레임 새로 호출하지 않는다 (Awake/Initialize에서 캐시).
 - Do not claim unmeasured performance gains; distinguish estimates from Profiler results and record Before/After numbers only when measured.
