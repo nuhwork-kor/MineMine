@@ -19,11 +19,13 @@ public sealed class HubPresenter : IDisposable
         _upgrades = upgrades;
 
         _flow.StateChanged += HandleStateChanged;
+        _flow.ZoneSelectionChanged += RefreshZone;
         _wallet.GoldChanged += HandleGoldChanged;
         _progress.LevelChanged += _view.SetPlayerLevel;
         _progress.SkillPointsChanged += HandleSkillPointsChanged;
         _upgrades.UpgradeChanged += RefreshUpgrades;
         _view.EnterMineClicked += _flow.StartRun;
+        _view.ZoneSelectorClicked += HandleZoneClicked;
         _view.TabSelected += _view.SetSelectedTab;
         _view.SkillNodeClicked += HandleSkillClicked;
         _view.DroneUpgradeClicked += HandleDroneClicked;
@@ -41,11 +43,13 @@ public sealed class HubPresenter : IDisposable
         }
 
         _flow.StateChanged -= HandleStateChanged;
+        _flow.ZoneSelectionChanged -= RefreshZone;
         _wallet.GoldChanged -= HandleGoldChanged;
         _progress.LevelChanged -= _view.SetPlayerLevel;
         _progress.SkillPointsChanged -= HandleSkillPointsChanged;
         _upgrades.UpgradeChanged -= RefreshUpgrades;
         _view.EnterMineClicked -= _flow.StartRun;
+        _view.ZoneSelectorClicked -= HandleZoneClicked;
         _view.TabSelected -= _view.SetSelectedTab;
         _view.SkillNodeClicked -= HandleSkillClicked;
         _view.DroneUpgradeClicked -= HandleDroneClicked;
@@ -69,6 +73,38 @@ public sealed class HubPresenter : IDisposable
         {
             _view.SetGold(gold);
             RefreshUpgrades();
+            RefreshZone();
+        }
+    }
+
+    private void HandleZoneClicked()
+    {
+        var zones = _flow.Zones;
+        if (zones.Count == 0)
+        {
+            return;
+        }
+
+        // 무료 광산이 없어 초기 선택이 비어 있으면 첫 광산부터 해금을 시도한다.
+        MineZoneSO selected = _flow.SelectedZone;
+        int nextIndex = 0;
+        for (int i = 0; i < zones.Count; i++)
+        {
+            if (zones[i] == selected)
+            {
+                nextIndex = (i + 1) % zones.Count;
+                break;
+            }
+        }
+
+        string id = zones[nextIndex].ZoneId;
+        if (_flow.IsZoneUnlocked(id))
+        {
+            _flow.TrySelectZone(id);
+        }
+        else
+        {
+            _flow.TryUnlockZone(id);
         }
     }
 
@@ -109,6 +145,21 @@ public sealed class HubPresenter : IDisposable
         _view.SetPlayerLevel(_progress.Level);
         RefreshUpgrades();
         _view.SetSelectedTab(HubTab.Skills);
+        RefreshZone();
+    }
+
+    private void RefreshZone()
+    {
+        if (_flow.Zones.Count == 0)
+        {
+            _view.SetZone("Zone: -", false);
+            return;
+        }
+
+        MineZoneSO zone = _flow.SelectedZone ?? _flow.Zones[0];
+        bool isUnlocked = _flow.IsZoneUnlocked(zone.ZoneId);
+        string text = isUnlocked ? $"Zone: {zone.ZoneName}" : $"Zone: {zone.ZoneName}  ({zone.UnlockCost}G)";
+        _view.SetZone(text, _flow.Zones.Count > 1 || !isUnlocked);
     }
 
     private void RefreshUpgrades()

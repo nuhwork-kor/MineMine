@@ -7,6 +7,9 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private MineConfigSO _config;
     [SerializeField] private OreDataSO[] _oreTable;
 
+    [Header("Zones")]
+    [SerializeField] private MineZoneSO[] _zones = Array.Empty<MineZoneSO>();
+
     [Header("Progression Data")]
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private FacilityUpgradeSO[] _facilities = Array.Empty<FacilityUpgradeSO>();
@@ -79,7 +82,8 @@ public sealed class GameBootstrap : MonoBehaviour
         _settings.Initialize(_cursor);
 
         _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
-            _droneController, _bombService);
+            _droneController, _bombService, _zones, _saveData);
+        _flow.ZoneSelectionChanged += SaveAll;
 
         _hudPresenter = new HudPresenter();
         _hudPresenter.Initialize(_hudView, _flow, _wallet, _progress, _settings);
@@ -139,6 +143,7 @@ public sealed class GameBootstrap : MonoBehaviour
         if (_flow != null)
         {
             _flow.RunEnded -= HandleRunEnded;
+            _flow.ZoneSelectionChanged -= SaveAll;
         }
 
         if (_mastery != null)

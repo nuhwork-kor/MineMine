@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum GameFlowState
@@ -30,6 +31,10 @@ public sealed class GameFlowController : MonoBehaviour
     private const string MissingReferenceMessage =
         "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장·강화 서비스와 광석 테이블을 모두 연결하세요.";
 
+    [Header("Hub Camera")]
+    [SerializeField] private Camera _miningCamera;
+    [SerializeField, Min(0f)] private float _hubCameraMargin = 0.5f;
+
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
     private MiningCursorController _cursor;
@@ -39,6 +44,12 @@ public sealed class GameFlowController : MonoBehaviour
     private UpgradeService _upgrades;
     private DroneController _droneController;
     private BombService _bombService;
+    private MineZoneSO[] _zones;
+    private SaveData _saveData;
+    private string _selectedZoneId;
+    private Camera _camera;
+    private float _baseOrthoSize;
+    private float _hubOrthoSize;
 
     private int _oresBroken;
     private int _oreXp;
@@ -53,16 +64,20 @@ public sealed class GameFlowController : MonoBehaviour
     public int RemainingOreCount => _simulation != null ? _simulation.ActiveOreCount : 0;
     public int TotalOreCount { get; private set; }
     public RunResult LastRunResult { get; private set; }
+    public IReadOnlyList<MineZoneSO> Zones => _zones ?? Array.Empty<MineZoneSO>();
+    public MineZoneSO SelectedZone => FindZone(_selectedZoneId);
 
     public event Action<GameFlowState> StateChanged;
     public event Action<int> RunTimerTicked;
     public event Action<int, int> BoardCountChanged;
     public event Action<bool> AutoRunChanged;
     public event Action<RunResult> RunEnded;
+    public event Action ZoneSelectionChanged;
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
                            WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades,
-                           DroneController drone = null, BombService bomb = null)
+                           DroneController drone = null, BombService bomb = null,
+                           MineZoneSO[] zones = null, SaveData saveData = null)
     {
         if (config == null || simulation == null || cursor == null || wallet == null ||
             progress == null || oreTable == null || upgrades == null)
@@ -78,6 +93,11 @@ public sealed class GameFlowController : MonoBehaviour
             _simulation.OreBroken -= HandleOreBroken;
         }
 
+        if (_upgrades != null)
+        {
+            _upgrades.UpgradeChanged -= HandleUpgradeChanged;
+        }
+
         _config = config;
         _simulation = simulation;
         _cursor = cursor;
@@ -87,13 +107,115 @@ public sealed class GameFlowController : MonoBehaviour
         _upgrades = upgrades;
         _droneController = drone;
         _bombService = bomb;
+        _camera = _miningCamera != null ? _miningCamera : Camera.main;
+        _baseOrthoSize = _camera != null ? _camera.orthographicSize : 0f;
+        _hubOrthoSize = _baseOrthoSize;
+        InitializeZones(zones, saveData);
 
+        _upgrades.UpgradeChanged += HandleUpgradeChanged;
         _simulation.OreBroken += HandleOreBroken;
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
         StopAutoMiners();
+        EnterHub();
+    }
+
+    private void InitializeZones(MineZoneSO[] zones, SaveData saveData)
+    {
+        // 이전 버전의 저장 파일에는 광산 목록이 없을 수 있다.
+        _saveData = saveData ?? new SaveData();
+        _saveData.unlockedZoneIds ??= new List<string>();
+        _zones = zones == null ? Array.Empty<MineZoneSO>()
+            : Array.FindAll(zones, zone => zone != null && !string.IsNullOrWhiteSpace(zone.ZoneId));
+
+        MineZoneSO initial = FindZone(_saveData.selectedZoneId);
+        if (initial == null)
+        {
+            initial = Array.Find(_zones, zone => zone.UnlockCost <= 0);
+        }
+
+        _selectedZoneId = initial != null ? initial.ZoneId : "";
+    }
+
+    private MineZoneSO FindZone(string zoneId)
+    {
+        for (int i = 0; i < Zones.Count; i++)
+        {
+            MineZoneSO zone = _zones[i];
+            if (zone != null && zone.ZoneId == zoneId)
+            {
+                return zone;
+            }
+        }
+
+        return null;
+    }
+
+    public bool IsZoneUnlocked(string zoneId)
+    {
+        MineZoneSO zone = FindZone(zoneId);
+        return zone != null && (zone.UnlockCost <= 0 || _saveData.unlockedZoneIds.Contains(zoneId));
+    }
+
+    public bool TrySelectZone(string zoneId)
+    {
+        if (State != GameFlowState.Hub || !IsZoneUnlocked(zoneId))
+        {
+            return false;
+        }
+
+        _selectedZoneId = zoneId;
+        _saveData.selectedZoneId = zoneId;
+        ZoneSelectionChanged?.Invoke();
+        return true;
+    }
+
+    public bool TryUnlockZone(string zoneId)
+    {
+        MineZoneSO zone = FindZone(zoneId);
+        if (State != GameFlowState.Hub || zone == null || IsZoneUnlocked(zoneId) ||
+            !_wallet.TrySpendGold(zone.UnlockCost))
+        {
+            return false;
+        }
+
+        // 선택 이벤트에서 차감된 골드와 해금 목록, 선택 ID를 함께 저장한다.
+        _saveData.unlockedZoneIds.Add(zoneId);
+        return TrySelectZone(zoneId);
+    }
+
+    private void EnterHub()
+    {
         State = GameFlowState.Hub;
+        RefreshHubCameraZoom();
         StateChanged?.Invoke(GameFlowState.Hub);
+    }
+
+    private void HandleUpgradeChanged()
+    {
+        RefreshHubCameraZoom();
+    }
+
+    private void RefreshHubCameraZoom()
+    {
+        if (State != GameFlowState.Hub || _camera == null || !_camera.orthographic || _upgrades == null)
+        {
+            return;
+        }
+
+        // 직교 카메라 크기는 세로 반높이이므로 너비도 화면 비율로 환산해 비교한다.
+        EffectiveStats stats = _upgrades.GetEffectiveStats();
+        float aspect = Mathf.Max(0.1f, _camera.aspect);
+        float needHalfHeight = stats.SpawnAreaHeight * 0.5f + _hubCameraMargin;
+        float needHalfWidth = stats.SpawnAreaWidth * 0.5f / aspect + _hubCameraMargin;
+        float desired = Mathf.Max(_baseOrthoSize, Mathf.Max(needHalfHeight, needHalfWidth));
+        if (desired <= _hubOrthoSize)
+        {
+            return;
+        }
+
+        _hubOrthoSize = desired;
+        _camera.orthographicSize = _hubOrthoSize;
     }
 
     // Hub·Result에서 시작하거나, 오토 런 재시작으로 EndRun 내부에서만 다시 불린다.
@@ -114,12 +236,15 @@ public sealed class GameFlowController : MonoBehaviour
             -stats.SpawnAreaHeight * 0.5f,
             stats.SpawnAreaWidth,
             stats.SpawnAreaHeight);
-        int spawned = _simulation.SpawnOres(_oreTable, stats.SpawnCount, area);
+        MineZoneSO zone = SelectedZone;
+        IReadOnlyList<OreDataSO> table = zone != null && zone.RegularOres.Count > 0
+            ? zone.RegularOres
+            : _oreTable;
+        int spawned = _simulation.SpawnOres(table, stats.SpawnCount, area);
         if (spawned == 0)
         {
             Debug.LogError("Ore Table에 가중치가 양수인 일반 광석이 필요합니다.", this);
-            State = GameFlowState.Hub;
-            StateChanged?.Invoke(GameFlowState.Hub);
+            EnterHub();
             return;
         }
 
@@ -177,8 +302,7 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
-        State = GameFlowState.Hub;
-        StateChanged?.Invoke(GameFlowState.Hub);
+        EnterHub();
     }
 
     public void RequestRunAgain()
@@ -341,6 +465,11 @@ public sealed class GameFlowController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_upgrades != null)
+        {
+            _upgrades.UpgradeChanged -= HandleUpgradeChanged;
+        }
+
         if (_simulation != null)
         {
             _simulation.OreBroken -= HandleOreBroken;

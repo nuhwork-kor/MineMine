@@ -17,6 +17,8 @@ public sealed class SaveData
     public int droneLevel;
     public List<LevelEntry> facilityLevels = new();
     public List<LevelEntry> oreMasteryLevels = new();
+    public string selectedZoneId = "";
+    public List<string> unlockedZoneIds = new();
     public bool isTouchOffsetEnabled = true;
 }
 
