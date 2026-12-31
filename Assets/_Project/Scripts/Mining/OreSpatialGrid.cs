@@ -105,6 +105,7 @@ public sealed class OreSpatialGrid
         count = (int)Math.Min(CellsPerAxis, (long)last - first + 1);
     }
 
+    // 64(2의 거듭제곱) 고정 배열이라 나머지(%) 대신 빠른 비트 연산(& CellMask)으로 인덱스를 순환한다.
     private static int GetBucketIndex(int x, int y)
     {
         return (y & CellMask) * CellsPerAxis + (x & CellMask);

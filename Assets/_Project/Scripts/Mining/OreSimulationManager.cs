@@ -34,6 +34,7 @@ public sealed class OreSimulationManager : MonoBehaviour
         _grid = IsInitialized ? new OreSpatialGrid(_gridCellSize) : null;
     }
 
+    // 기존 광석을 비우지 않고 추가하므로, 런 초기화·재스폰 시에는 반드시 ClearOres()를 먼저 호출해야 한다.
     public int SpawnOres(IReadOnlyList<OreDataSO> oreTable, int count, Rect spawnArea)
     {
         if (!IsInitialized || count <= 0 || oreTable == null || oreTable.Count == 0)
