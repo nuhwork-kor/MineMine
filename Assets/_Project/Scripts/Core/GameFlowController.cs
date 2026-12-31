@@ -28,7 +28,7 @@ public struct RunResult
 public sealed class GameFlowController : MonoBehaviour
 {
     private const string MissingReferenceMessage =
-        "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장 서비스와 광석 테이블을 모두 연결하세요.";
+        "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장·강화 서비스와 광석 테이블을 모두 연결하세요.";
 
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
@@ -36,6 +36,7 @@ public sealed class GameFlowController : MonoBehaviour
     private WalletService _wallet;
     private PlayerProgressService _progress;
     private OreDataSO[] _oreTable;
+    private UpgradeService _upgrades;
 
     private int _oresBroken;
     private int _oreXp;
@@ -58,9 +59,10 @@ public sealed class GameFlowController : MonoBehaviour
     public event Action<RunResult> RunEnded;
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
-                           WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable)
+                           WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades)
     {
-        if (config == null || simulation == null || cursor == null || wallet == null || progress == null || oreTable == null)
+        if (config == null || simulation == null || cursor == null || wallet == null ||
+            progress == null || oreTable == null || upgrades == null)
         {
             Debug.LogError(MissingReferenceMessage, this);
             return;
@@ -78,6 +80,7 @@ public sealed class GameFlowController : MonoBehaviour
         _wallet = wallet;
         _progress = progress;
         _oreTable = oreTable;
+        _upgrades = upgrades;
 
         _simulation.OreBroken += HandleOreBroken;
         _simulation.ClearOres();
@@ -95,13 +98,16 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         _simulation.ClearOres();
-        // 스폰 영역은 원점 중심이며 크기는 SO 필드에서 읽는다 (매직 넘버 금지).
+        // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
+        EffectiveStats stats = _upgrades.GetEffectiveStats();
+        _wallet.SetValueMultiplier(stats.ValueMultiplier);
+        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval);
         var area = new Rect(
-            -_config.SpawnAreaWidth * 0.5f,
-            -_config.SpawnAreaHeight * 0.5f,
-            _config.SpawnAreaWidth,
-            _config.SpawnAreaHeight);
-        int spawned = _simulation.SpawnOres(_oreTable, _config.DefaultOreCount, area);
+            -stats.SpawnAreaWidth * 0.5f,
+            -stats.SpawnAreaHeight * 0.5f,
+            stats.SpawnAreaWidth,
+            stats.SpawnAreaHeight);
+        int spawned = _simulation.SpawnOres(_oreTable, stats.SpawnCount, area);
         if (spawned == 0)
         {
             Debug.LogError("Ore Table에 가중치가 양수인 일반 광석이 필요합니다.", this);
@@ -116,7 +122,7 @@ public sealed class GameFlowController : MonoBehaviour
         _goldAtRunStart = _wallet.Gold;
         _pendingBoardClear = false;
 
-        RemainingTime = _config.RunDurationSeconds;
+        RemainingTime = stats.RunDurationSeconds;
         _lastDisplayedSeconds = -1;
         State = GameFlowState.Running;
         _cursor.SetMiningEnabled(true);

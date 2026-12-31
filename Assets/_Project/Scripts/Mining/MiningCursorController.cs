@@ -15,6 +15,8 @@ public sealed class MiningCursorController : MonoBehaviour
     private OreSimulationManager _simulation;
     private Vector2 _screenPosition;
     private float _tickTimer;
+    private float _tickInterval;
+    private int _tickDamage;
     // 허브/결과/희귀 이벤트 중에는 배경을 눌러도 광석이 깎이지 않도록 막는다.
     private bool _isMiningEnabled = true;
 
@@ -41,6 +43,8 @@ public sealed class MiningCursorController : MonoBehaviour
         _config = config;
         _simulation = simulation;
         IsTouchOffsetEnabled = isTouchOffsetEnabled;
+        _tickDamage = config.BaseTickDamage;
+        _tickInterval = config.TickInterval;
         CurrentRadius = Mathf.Max(config.MinMiningRadius, config.BaseMiningRadius);
         _cursorVisual.localScale = Vector3.one * (CurrentRadius * 2f);
         if (_offsetLine != null)
@@ -48,6 +52,19 @@ public sealed class MiningCursorController : MonoBehaviour
             _offsetLine.useWorldSpace = true;
             _offsetLine.positionCount = 2;
         }
+    }
+
+    public void ApplyStats(float miningRadius, int tickDamage, float tickInterval)
+    {
+        if (_config == null)
+        {
+            return;
+        }
+
+        CurrentRadius = Mathf.Max(_config.MinMiningRadius, miningRadius);
+        _cursorVisual.localScale = Vector3.one * (CurrentRadius * 2f);
+        _tickDamage = Mathf.Max(1, tickDamage);
+        _tickInterval = Mathf.Max(_config.MinTickInterval, tickInterval);
     }
 
     public void SetTouchOffsetEnabled(bool isEnabled)
@@ -95,7 +112,7 @@ public sealed class MiningCursorController : MonoBehaviour
         _screenPosition = pointer.position.ReadValue();
         UpdateCursorPosition();
 
-        float interval = _config.TickInterval;
+        float interval = _tickInterval;
         if (!IsPointerHeld || pointer.press.wasPressedThisFrame)
         {
             IsPointerHeld = true;
@@ -111,7 +128,7 @@ public sealed class MiningCursorController : MonoBehaviour
         while (interval > 0f && _tickTimer >= interval)
         {
             _tickTimer -= interval;
-            _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, _config.BaseTickDamage);
+            _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, _tickDamage);
         }
     }
 
