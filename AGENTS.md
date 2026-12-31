@@ -96,7 +96,7 @@ Keep third-party assets outside `Assets/_Project/`.
 - Inspector-only fields: use `[SerializeField] private` (avoid unnecessary `public` fields); group with `[Header]`.
 - Match filename with the primary class name.
 - **Comments**: write in **Korean**, explaining *why* and key mechanics (no redundant comments).
-- **In-game UI text**: write in **English** unless requested otherwise.
+- **In-game UI text**: **허브·업그레이드·도감·광산 선택**(Hub / Upgrades / Encyclopedia / Zones) UI 문구는 **한글**로 쓴다 (MM-16 확정). 그 밖의 인게임 화면(HUD·결과 팝업·희귀 이벤트)은 별도 요청이 없다면 영어를 유지한다. `MineMine` 브랜드명과 코드·저장 식별자(`Id`, SO `_id`, 필드·클래스명)는 기존 세이브 호환을 위해 영어를 그대로 둔다.
 - 코드 구조는 단순하게: 신입 면접에서 "왜 이렇게 나눴는지" 한 줄로 설명 못 하는 추상화(인터페이스 남발, 과한 제네릭·이벤트 버스)는 넣지 않는다.
 
 ## Performance & Code Quality (최적화 4기둥)

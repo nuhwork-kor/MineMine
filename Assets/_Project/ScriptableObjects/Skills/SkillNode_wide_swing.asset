@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_wide_swing
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: wide_swing
-  _displayName: Wide Swing
+  _displayName: 넓은 스윙
   _uiPosition: {x: -360, y: -200}
   _prerequisiteIds:
   - strong_arm

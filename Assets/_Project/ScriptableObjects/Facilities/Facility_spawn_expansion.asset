@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Facility_spawn_expansion
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: spawn_expansion
-  _displayName: Mine Expansion
+  _displayName: 스폰량 확장
   _category: 1
   _effectType: 4
   _maxLevel: 5

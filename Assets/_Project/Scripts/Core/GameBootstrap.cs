@@ -91,6 +91,7 @@ public sealed class GameBootstrap : MonoBehaviour
         // 저장된 사운드 ON/OFF 값을 한 번에 적용하고, 이후 토글 변경도 SettingsService가 AudioService에 전달한다.
         _settings.Initialize(_cursor, _audioService);
         _settings.SoundEnabledChanged += HandleSoundEnabledChanged;
+        _settings.TouchOffsetEnabledChanged += HandleTouchOffsetEnabledChanged;
         _gameFeelService?.Initialize(_flow);
         _simulation.OreBroken += HandleOreBrokenFeedback;
 
@@ -121,9 +122,9 @@ public sealed class GameBootstrap : MonoBehaviour
         if (hasHub)
         {
             _hubPresenter = new HubPresenter();
-            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
+            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades, _settings);
             _encyclopediaPresenter = new EncyclopediaPresenter();
-            _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery);
+            _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery, _flow.Zones);
         }
         else
         {
@@ -149,6 +150,12 @@ public sealed class GameBootstrap : MonoBehaviour
     private void HandleSoundEnabledChanged(bool isEnabled)
     {
         // 사운드 토글 직후 바로 저장해 앱이 갑자기 종료되어도 설정이 남게 한다.
+        SaveAll();
+    }
+
+    private void HandleTouchOffsetEnabledChanged(bool isEnabled)
+    {
+        // 허브·HUD의 터치 오프셋 토글도 즉시 저장해 재실행 후 유지되게 한다.
         SaveAll();
     }
 
@@ -213,6 +220,7 @@ public sealed class GameBootstrap : MonoBehaviour
         if (_settings != null)
         {
             _settings.SoundEnabledChanged -= HandleSoundEnabledChanged;
+            _settings.TouchOffsetEnabledChanged -= HandleTouchOffsetEnabledChanged;
         }
 
         _settings?.Dispose();

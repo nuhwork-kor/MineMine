@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Facility_luck
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: luck
-  _displayName: Luck
+  _displayName: 행운 증폭
   _category: 1
   _effectType: 1
   _maxLevel: 5

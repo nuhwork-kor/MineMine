@@ -23,7 +23,7 @@
 10초 런 (원형 스윕 채굴 → 광석 파괴 → 즉시 가방 적립 + 풀링 비행 연출)
   → 한 판 고정 판: 남은 광석 0 = 100% 완주 (총 광석 XP × 1.3 완주 보너스) / 타이머 0 = 런 종료
   → 결과 팝업: [Run Again] / [Auto Run] / [To Hub]
-  → 허브(개인 스킬 · 동료/드론 · 연구소/행운 + 도감)에서 강화 → 다음 런
+  → 허브(스킬 · 드론 · 연구소 · 도감 · 광산 선택 5탭)에서 강화 → 다음 런
 ```
 
 - **한 판 고정 판 (리스폰 없음)**: 한 런 동안 깨진 광석은 다시 자라지 않습니다. 남은 광석이 0개가 되면 완주로 처리해 완주 보너스 XP(완주한 런의 총 광석 XP × `MineConfigSO.ClearBonusXpMultiplier`, 기본 1.3)를 추가 지급합니다.
@@ -32,7 +32,7 @@
 - **즉시 적립 + 비행 연출**: 광석이 깨지는 순간 `OrePickupService.OreCollected`로 재화·XP가 먼저 적립되고, 풀링된 픽업 뷰가 가방(`_bagTarget`)으로 날아갑니다.
 - **모바일 터치 UX**: **Touch Offset** — 켜면 원형 커서를 손가락보다 `TouchOffsetY`(기본 1.2)만큼 위로 띄우고 가이드 라인을 표시합니다. HUD의 `Touch Offset` 버튼으로 토글, `SaveData.isTouchOffsetEnabled`로 저장합니다.
 - **카메라**: 채굴 중에는 고정. 맵 확장에 따른 줌아웃은 허브에서만(`GameFlowController.RefreshHubCameraZoom`) 적용되고, 플레이 중 줌은 희귀 광석 클로즈업에서만 일어납니다.
-- **광물 도감 / 마스터리 (수동 레벨업)**: 획득량이 임계치(`OreDataSO.MasteryXpPerLevel`)에 도달하면 레벨업 가능 상태만 되고, 자동으로 오르지 않습니다. 도감 탭에서 개별 `Level Up` 또는 `Level Up All`을 눌러야 마스터리 레벨이 오르고 광석별 패시브(`MasteryStatType` × `MasteryBonusPerLevel`)가 적용됩니다(`OreMasteryService`).
+- **광물 도감 / 마스터리 (수동 레벨업)**: 획득량이 임계치(`OreDataSO.MasteryXpPerLevel`)에 도달하면 레벨업 가능 상태만 되고, 자동으로 오르지 않습니다. 도감 탭에서 광산 필터(1~6)로 고른 광산의 광석 6종 중 개별 `레벨업` 또는 `모두 레벨업`을 눌러야 마스터리 레벨이 오르고 광석별 패시브(`MasteryStatType` × `MasteryBonusPerLevel`)가 적용됩니다(`OreMasteryService`).
 - **희귀 광석 이벤트**: 런 시작 시 `RareOreEventChancePerRun`(기본 0.01) + 행운 보정 확률로 현재 광산의 `RareEventOres` 중 하나가 등장합니다(`GameFlowController.TrySpawnRareOre`). 아우라 VFX + 임팩트음 + 루프음으로 텔레그래프 후, 일반 채굴로 그 광석을 **파쇄하면** 런이 즉시 일시정지되고(`GameFlowState.PausedForEvent`) 화면 가득 클로즈업으로 전환됩니다. `RareEventTapCount`(기본 5)번 탭하면 잭팟(골드 50 · 보너스 XP 10, `RareEventJackpotHoldSeconds` 0.6초 표시) 후 메인 화면으로 복귀합니다.
 
 ### 성장 구조 — 두 갈래 재화
@@ -53,14 +53,17 @@
 - **플레이어 레벨**: `BaseLevelUpXp` 3, 레벨당 요구 XP +2, 레벨업마다 스킬 포인트 1
 - **폭탄**: 스킬 노드 `bomb_node` 습득 시 `BombService`가 `BombCooldownSeconds`(3초)마다 스폰 영역 중앙에 반경 2 · 피해 3 폭발
 
-### 허브 (강화 탭 3개 + 도감 탭)
+### 허브 (5탭 · 한글 UI: 스킬 · 드론 · 연구소 · 도감 · 광산 선택)
+
+> 상단 바: 골드 · 레벨/경험치 바 · 스킬 포인트 · 광산 버튼 · `사운드 ON/OFF` · `터치 오프셋 ON/OFF` · `광산 입장`. 두 토글은 `SettingsService`·`SaveData`로 즉시 저장됩니다. 문구는 한글(MM-16)이며 SO `_id`·저장 키는 영어 그대로 유지합니다.
 
 | 탭 | 내용 | 소비 |
 | --- | --- | --- |
-| **Skills** | 개인 스킬 노드 12개 (광석 가치, 행운, 채굴 반경, 틱 데미지, 공격 속도, 치명타, 폭탄 노드 등) | 스킬 포인트 |
-| **Crew** | 드론 1종 — Lv1에 고용, 이후 레벨업으로 데미지·속도·반경 강화 (동시 드론 수는 1기) | 골드 |
-| **Lab** | 행운 · 광석 가치 · 런 시간 연장 · 광산 확장 | 골드 |
-| **Encyclopedia** | 광물 도감 — 수집량, 마스터리 레벨, 레벨업 가능 배지, 개별/모두 레벨업 | — |
+| **스킬** | 개인 스킬 노드 12개 (광석 가치, 행운, 채굴 반경, 틱 피해, 공격 속도, 치명타, 폭탄 노드 등) | 스킬 포인트 |
+| **드론** | 드론 1종 — Lv1에 배치, 이후 강화로 피해량·속도·채굴 범위 증가 (동시 드론 수는 1기) | 골드 |
+| **연구소** | 행운 증폭 · 광석 가치 · 런 시간 연장 · 스폰량 확장 | 골드 |
+| **도감** | 광물 도감 — 광산 필터(1~6), 광산당 6종, 발견 X/6, 레벨업 가능 배지, 개별 `레벨업`/`모두 레벨업` | — |
+| **광산 선택** | 3×2 카드 6장 — 테마 색 테두리, 광산 이름, 잠김·해금 비용/`선택됨`, 대표 광물, `해금`/`선택`/`입장` | 골드(해금) |
 
 ### 광산(Zone) — 에셋 주도 확장
 
@@ -161,7 +164,7 @@ flowchart LR
 | 희귀 이벤트 | 상태 머신 | `RareEventController` (Idle / Telegraph / CloseUp / Jackpot) | 아우라 1개를 재사용하고, 클로즈업 동안 런 흐름을 일시정지 |
 | UI | MVP | `HudView`·`HudPresenter`, `HubView`·`HubPresenter`, `EncyclopediaView`·`EncyclopediaPresenter`, `RareEventView`·`RareEventPresenter`, `ResultPopupView` | View는 표시·입력 전달만, Presenter가 이벤트를 구독해 갱신. `ResultPopupView`는 팝업 1개라 Presenter 없이 View가 직접 구독 |
 | 조립 | Bootstrap 참조 주입 | `GameBootstrap` | 생성·주입·이벤트 구독·저장 시점(런 종료, 레벨업, 강화, 설정 변경, 앱 일시정지/종료)을 한 곳에서 관리 |
-| 에디터 세팅 | 1클릭 메뉴 툴 | `MineMineWeek1SetupTool`, `MineMineWeek2SetupTool`, `MineMineWeek3SetupTool`, `MineMineArtVfxSetupTool` | 씬·SO·UI·프리팹·아트 임포트를 반복 실행해도 중복 없이 구성 |
+| 에디터 세팅 | 1클릭 메뉴 툴 | `MineMineWeek1SetupTool`, `MineMineWeek2SetupTool`, `MineMineWeek3SetupTool`, `MineMineArtVfxSetupTool`, `MineMineContentSetupTool`, `MineMineUiV2SetupTool` | 씬·SO·UI·프리팹·아트 임포트를 반복 실행해도 중복 없이 구성 |
 
 ### 실제 폴더 · 스크립트 맵
 
@@ -181,7 +184,8 @@ Assets/_Project/
 │   ├── Save/           SaveData (+ OreCountEntry, LevelEntry), JsonSaveService, SettingsService
 │   └── UI/             HudView, HudPresenter, HubView (+ HubTab), HubPresenter,
 │                       EncyclopediaView, EncyclopediaPresenter, RareEventView, RareEventPresenter, ResultPopupView
-├── Editor/             MineMineWeek1SetupTool, MineMineWeek2SetupTool, MineMineWeek3SetupTool, MineMineArtVfxSetupTool
+├── Editor/             MineMineWeek1SetupTool, MineMineWeek2SetupTool, MineMineWeek3SetupTool, MineMineArtVfxSetupTool,
+│                       MineMineContentSetupTool, MineMineUiV2SetupTool
 ├── ScriptableObjects/
 │   ├── Config/         MineConfig.asset
 │   ├── Zones/          MineZone_StoneMine.asset, MineZone_CrystalMine.asset
@@ -262,13 +266,12 @@ Assets/_Project/
 | Week 3 | 드론·폭탄·치명타, 광산 2곳·허브 카메라 줌아웃, 희귀 광석 이벤트, Audio·타격감, 플레이스홀더 아트·VFX 툴 (`MM-08`~`MM-12`) | 코드 구현·머지 완료 |
 | Week 4 | 사운드 ON/OFF 저장·광산별 배경 틴트 (`MM-13`), README 개편·Profiler 가이드 (`MM-14`) | 코드/문서 완료 |
 
-**구현됨 (코드가 저장소에 있음)**: 위 Week 1~4 기능 전부 — 38개 런타임 스크립트, 에디터 세팅 툴 4개, `Game.unity`, SO 에셋(광석 2 · 광산 2 · 스킬 12 · 시설 5 · 설정 1), 프리팹 2개, CC0 플레이스홀더 아트·사운드.
+**구현됨 (코드가 저장소에 있음)**: 위 Week 1~4 기능 전부 — 38개 런타임 스크립트, 에디터 세팅 툴 6개, `Game.unity`, SO 에셋(스킬 12 · 시설 5 · 설정 1 등; 6개 광산·광물 36종은 `Setup Week 4 Content` 실행 시 생성), 프리팹, CC0 플레이스홀더 아트·사운드.
 
 **미구현 / 추후 (코드에 없음 — 과장하지 않기 위해 명시)**:
 
 - **Sprite Atlas 배칭** — Atlas 에셋 없음
 - **스트레스 테스트 토글** (`100 / 500 / 1,500` · Optimization ON/OFF) — 없음
-- **설정 화면의 사운드 토글 버튼** — `SettingsService.SetSoundEnabled(bool)`과 저장 경로는 준비돼 있지만 HUD/허브에 버튼은 아직 없음
 - **Profiler 실측 수치** — 위 성능 표 전부 `[측정 전]`
 - **실행 빌드 · 시연 영상 · 배포 링크(Google Drive 등)** — 아직 없음
 - 선택 스트레치(업적, 완주 전용 더블 찬스 미니게임) — 미착수
@@ -299,8 +302,12 @@ Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.un
 | 2 | `MineMine → Setup Week 2 UI` | 스킬·시설 에셋과 HUD · 결과 팝업 · 허브(도감 포함) UI 및 Presenter 배선 |
 | 3 | `MineMine → Setup Week 3` | 희귀 광석·`Crystal Mine`·오디오·타격감·드론·폭탄 컴포넌트와 클로즈업 UI 배선 |
 | 4 | `MineMine → Apply Placeholder Art & VFX` | 플레이스홀더 아트·FX 임포트 설정과 스프라이트 슬롯 연결 (수동으로 바꾼 슬롯까지 덮어쓰려면 `Apply Placeholder Art & VFX (Force)`) |
+| 5 | `MineMine → Setup Week 4 Content (6 Zones x 6 Ores)` | 광산 6개 · 광물 36종 SO를 만들고 `GameBootstrap`에 연결 (MM-15) |
+| 6 | `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` | 한글 5탭 허브 · 상단 바(경험치 바 · 사운드/터치 오프셋 토글) · 3×2 광산 선택 카드 · 도감 광산 필터(1~6, 6행) 배선. `Assets/_Project/Fonts/`에 한글 폰트(.ttf/.otf)를 넣으면 모든 UI Text에 자동 연결 (MM-16) |
 
-실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. `Enter Mine`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
+한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf` 1개를 넣고 Unity로 임포트한 뒤 6번 `Setup Week 4 UI`를 다시 실행하면 됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
+
+실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. 헤더의 `광산 입장`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
 
 ---
 

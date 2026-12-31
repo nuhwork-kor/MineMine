@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_earthbreaker
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: earthbreaker
-  _displayName: Earthbreaker
+  _displayName: 대지 분쇄
   _uiPosition: {x: -360, y: -300}
   _prerequisiteIds:
   - wide_swing

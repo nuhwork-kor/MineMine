@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Facility_value_multiplier
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: value_multiplier
-  _displayName: Ore Value
+  _displayName: 광석 가치
   _category: 1
   _effectType: 2
   _maxLevel: 5
