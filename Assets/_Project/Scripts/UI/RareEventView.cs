@@ -22,6 +22,8 @@ public sealed class RareEventView : MonoBehaviour
 
     public event Action TapAreaClicked;
 
+    private Color _oreBaseColor = Color.white;
+
     private void Awake()
     {
         if (_tapButton != null)
@@ -46,6 +48,8 @@ public sealed class RareEventView : MonoBehaviour
         {
             _oreImage.sprite = data != null ? data.CloseUpSprite : null;
             _oreImage.preserveAspect = true;
+            // 전용 클로즈업이 없는 희귀 광석은 맵 스프라이트로 대체되므로 맵과 같은 틴트를 입힌다.
+            _oreBaseColor = data != null ? data.TintColor : Color.white;
         }
 
         SetText(_titleText, "RARE ORE!");
@@ -74,7 +78,7 @@ public sealed class RareEventView : MonoBehaviour
         // 마지막 균열 단계까지 색과 기울기를 키우되 탭마다 절대값으로 적용해 누적을 피한다.
         float ratio = Mathf.Clamp01(stage / (float)Mathf.Max(1, totalTaps - 1));
         float direction = stage % 2 == 0 ? 1f : -1f;
-        _oreImage.color = Color.Lerp(Color.white, CrackedColor, ratio);
+        _oreImage.color = Color.Lerp(_oreBaseColor, CrackedColor, ratio);
         _oreImage.rectTransform.localScale = Vector3.one * (1f + MaxScaleIncrease * ratio);
         _oreImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, direction * MaxTiltDegrees * ratio);
     }
@@ -106,6 +110,7 @@ public sealed class RareEventView : MonoBehaviour
         {
             _oreImage.sprite = null;
             _oreImage.color = Color.white;
+            _oreBaseColor = Color.white;
             _oreImage.rectTransform.localScale = Vector3.one;
             _oreImage.rectTransform.localRotation = Quaternion.identity;
         }

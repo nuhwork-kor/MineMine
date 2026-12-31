@@ -42,6 +42,10 @@ public sealed class MineConfigSO : ScriptableObject
     [SerializeField, Min(1f)] private float _spawnAreaWidth = 5f;
     [SerializeField, Min(1f)] private float _spawnAreaHeight = 3f;
 
+    [Header("Spawn Placement")]
+    // 칸 크기 대비 흔들림 비율. 0.45를 넘으면 흔들림이 자기 칸을 벗어나 이웃 칸과 겹칠 수 있다.
+    [SerializeField, Range(0f, 0.45f)] private float _spawnJitterRatio = 0.25f;
+
     [Header("Run Reward")]
     [SerializeField, Min(1f)] private float _clearBonusXpMultiplier = 1.3f;
     [SerializeField, Min(0)] private int _baseXpPerOre = 1;
@@ -71,6 +75,7 @@ public sealed class MineConfigSO : ScriptableObject
     public float RareEventJackpotHoldSeconds => _rareEventJackpotHoldSeconds;
     public float SpawnAreaWidth => _spawnAreaWidth;
     public float SpawnAreaHeight => _spawnAreaHeight;
+    public float SpawnJitterRatio => _spawnJitterRatio;
     public float ClearBonusXpMultiplier => _clearBonusXpMultiplier;
     public int BaseXpPerOre => _baseXpPerOre;
     public int BaseLevelUpXp => _baseLevelUpXp;
@@ -99,6 +104,7 @@ public sealed class MineConfigSO : ScriptableObject
         _rareEventJackpotHoldSeconds = Mathf.Max(0f, _rareEventJackpotHoldSeconds);
         _spawnAreaWidth = Mathf.Max(1f, _spawnAreaWidth);
         _spawnAreaHeight = Mathf.Max(1f, _spawnAreaHeight);
+        _spawnJitterRatio = Mathf.Clamp(_spawnJitterRatio, 0f, 0.45f);
         _clearBonusXpMultiplier = Mathf.Max(1f, _clearBonusXpMultiplier);
         _baseXpPerOre = Mathf.Max(0, _baseXpPerOre);
         _baseLevelUpXp = Mathf.Max(1, _baseLevelUpXp);

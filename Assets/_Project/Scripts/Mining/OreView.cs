@@ -24,6 +24,8 @@ public sealed class OreView : MonoBehaviour
     public void Bind(OreInstance instance)
     {
         _instance = instance;
+        // 풀에서 다시 꺼낸 뷰에 이전 광석의 피격 색이 남지 않게 초기화한다.
+        _colorBeforeHit = null;
         if (_instance != null)
         {
             transform.position = _instance.Position;
@@ -45,15 +47,17 @@ public sealed class OreView : MonoBehaviour
         // 표시와 풀의 활성 개수를 분리하기 위해 비활성화는 Release에서만 처리한다.
         _spriteRenderer.enabled = isVisible;
 
-        // 연속 피격 때도 최초 색을 보존하고, 타이머 만료나 풀 반환 시 복원한다.
+        // 광석의 기본색은 데이터의 틴트이고, 피격 중에만 잠시 빨간색으로 덮는다.
+        // 연속 피격 때도 최초 틴트를 보존하고, 타이머 만료나 풀 반환 시 기본색으로 복원한다.
+        Color baseColor = hasData ? _instance.Data.TintColor : Color.white;
         if (isVisible && _instance.IsHitHighlighted)
         {
-            _colorBeforeHit ??= _spriteRenderer.color;
+            _colorBeforeHit ??= baseColor;
             _spriteRenderer.color = Color.red;
         }
-        else if (_colorBeforeHit.HasValue)
+        else
         {
-            _spriteRenderer.color = _colorBeforeHit.Value;
+            _spriteRenderer.color = baseColor;
             _colorBeforeHit = null;
         }
     }
