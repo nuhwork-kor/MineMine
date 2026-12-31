@@ -19,9 +19,14 @@ public sealed class OreDataSO : ScriptableObject
     [SerializeField] private MasteryStatType _masteryStatType = MasteryStatType.None;
     [SerializeField, Min(0f)] private float _masteryBonusPerLevel;
 
+    [Header("Close-Up (Rare Event)")]
+    // 맵 위 광석(_sprite, 32×32)과 화면 가득 클로즈업(1024×1024)의 PPU가 달라 전용 슬롯을 분리한다.
+    [SerializeField] private Sprite _closeUpSprite;
+
     public string Id => _id;
     public string DisplayName => _displayName;
     public Sprite Sprite => _sprite;
+    public Sprite CloseUpSprite => _closeUpSprite != null ? _closeUpSprite : _sprite;
     public int MaxHp => _maxHp;
     public int Value => _value;
     public float SpawnWeight => _spawnWeight;

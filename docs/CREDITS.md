@@ -2,7 +2,7 @@
 
 > **임시 추천 에셋 (CC0) — 언제든 교체 가능**
 >
-> 이 레포에 커밋된 `Assets/_Project/Audio/Placeholder/`, `Assets/_Project/Art/Placeholder/` 아래 파일은 모두 **CC0 1.0 (퍼블릭 도메인 기증)** 또는 CC0로 확인된 파일만 골라 넣은 **임시(플레이스홀더) 에셋**이다. 출처 표기는 **의무가 아니다**(아래 표의 "표기 의무" 열). 실제 아트·사운드로 바꿀 때는 이 표에서 해당 줄을 지우거나 새 행을 추가하면 된다. 라이선스 확인일: **2026-12-31** (각 팩 페이지 원문 + 내려받은 zip 안 `License.txt`·출처 txt 직접 확인).
+> 이 레포에 커밋된 `Assets/_Project/Audio/Placeholder/`, `Assets/_Project/Art/Placeholder/` 아래 파일은 모두 **CC0 1.0 (퍼블릭 도메인 기증)** 또는 CC0로 확인된 파일만 골라 넣은 **임시(플레이스홀더) 에셋**이다. 출처 표기는 **의무가 아니다**(아래 표의 "표기 의무" 열). 실제 아트·사운드로 바꿀 때는 이 표에서 해당 줄을 지우거나 새 행을 추가하면 된다. 라이선스 확인일: **2026-12-31** (각 팩 페이지 원문 + 내려받은 zip 안 `License.txt`·출처 txt 직접 확인). 단, `Assets/_Project/Art/Placeholder/Rare/`의 희귀 클로즈업 2장은 **AI로 생성한 자체 초안(CC0 아님)** 이라 1-D에 따로 적었다.
 
 ## 1. 커밋된 파일 전체 목록
 
@@ -47,6 +47,16 @@
 
 - 두 시트 모두 **프레임 100×100 px** 기준 그리드다(작성자 코멘트). `fx_impact_spark_sheet.png` = 900×900(9×9), `fx_aura_twirl_sheet.png` = 800×800(8×8). 원본 zip(`pixel_effects.zip`, 448KB)에는 `1.png`~`10.png` 10장이 더 있으며, 그중 `6.png`(황금 폭발 링, 34KB)·`8.png`(확장 링 충격파, 54KB)·`10.png`(흰 원형 링, 6.5KB)이 잭팟 버스트·히트 임팩트용으로 좋다(이번 커밋에는 넣지 않음 — 필요하면 같은 CC0 팩에서 꺼내 쓰면 된다).
 
+### 1-D. 희귀 클로즈업 초안 (AI 생성 자체 초안 — CC0 아님) — `Assets/_Project/Art/Placeholder/Rare/`
+
+| 레포 경로 | 원본 파일 | 생성 주체 | 라이선스 | 규격 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| `rare_stone_closeup.png` | `downloads/minemine-rare-stone-true-pixel.png` | 어시스턴트 `images` 명령으로 생성한 자체 초안 | CC0 아님 (자체 제작 초안) | 1024×1024 · 8-bit RGB · 알파 없음(불투명) | Stone Mine 전용 희귀 클로즈업 — `OreData_RareGem._closeUpSprite` |
+| `rare_crystal_closeup.png` | `downloads/minemine-rare-crystal-true-pixel.png` | 어시스턴트 `images` 명령으로 생성한 자체 초안 | CC0 아님 (자체 제작 초안) | 1024×1024 · 8-bit RGB · 알파 없음(불투명) | Crystal Mine 전용 희귀 클로즈업 — `OreData_RareCrystal._closeUpSprite` |
+
+- 두 장 모두 **AI 생성 자체 초안**이라 CC0 외부 팩과 달리 출처 표기 의무가 없다. 실제 아트로 교체할 때는 이 표에서 해당 행을 지우거나 새 행을 추가한다.
+- 전체 화면 클로즈업용이라 맵 위 32×32 광석(`_sprite`)과 분리된 `OreDataSO._closeUpSprite` 슬롯에 연결한다(임포트 PPU 100 유지 — 32로 두면 월드에서 거대해진다).
+
 ## 2. 직접 받아 교체하면 좋은 추천 업그레이드 (레포에 커밋 안 함)
 
 | 용도 | 후보 | 라이선스 | 규격 · 크기 | 받는 곳 | 비고 |
@@ -59,7 +69,7 @@
 
 ### 레포에 넣지 않은 로컬 초안 (참고)
 
-- `downloads/minemine-rare-stone-true-pixel.png`, `downloads/minemine-rare-crystal-true-pixel.png` — 희귀 광석 2종(`Stone Mine` / `Crystal Mine` 전용)용으로 뽑아 둔 로컬 시안. **"일단 킵" 결정에 따라 이 레포에는 커밋하지 않았다.** 나중에 쓰기로 하면 같은 `Ores/` 폴더(또는 `OreDataSO.Sprite`)에 넣으면 된다.
+- 희귀 클로즈업 초안 2장(`downloads/minemine-rare-stone-true-pixel.png`, `downloads/minemine-rare-crystal-true-pixel.png`)은 이제 `Assets/_Project/Art/Placeholder/Rare/`에 커밋했다(1-D 참고).
 - 제외한 후보: **Layau — 100+ Mining Resources Assets Pack**(라이선스 문구가 "Free to use in your game projects!"뿐이라 불명확), **PixelBurrow — 120 Gems & Minerals 32x32**(유료 · AI Assisted), **Kelano zip**(미다운로드). 이번 커밋에는 넣지 않았다.
 
 ## 3. 교체 방법 (코드 수정 0줄)
@@ -72,7 +82,8 @@
 ### 3-A. 광석 스프라이트 (`OreDataSO`)
 
 - `OreView`와 `OrePickupView`는 `OreDataSO.Sprite`(`_sprite` 필드)를 읽어 `SpriteRenderer.sprite`에 넣는다. → 스프라이트는 **`OreDataSO` 에셋**이 들고 있다.
-- 교체: `Assets/_Project/ScriptableObjects/Ores/` 아래 해당 `OreDataSO` 에셋(예: `OreData_Test.asset`)을 선택 → Inspector의 **Sprite** 칸에 새 스프라이트를 드래그. 지금은 `Assets/_Project/Art/Sprites/Temp/TempOreSquare.png`가 연결돼 있다.
+- 교체: `Assets/_Project/ScriptableObjects/Ores/` 아래 해당 `OreDataSO` 에셋(예: `OreData_Test.asset`)을 선택 → Inspector의 **Sprite** 칸에 새 스프라이트를 드래그. 지금은 `MineMine → Apply Placeholder Art & VFX`를 실행하면 `OreData_Test.asset`에 `Assets/_Project/Art/Placeholder/Ores/stone_01.png`가 연결되고, `ore_coal/silver/gold/mithril/adamantite.png`는 각각 `OreData_Coal/Silver/Gold/Mithril/Adamantite.asset` 초안에 연결된다.
+- 희귀 이벤트 클로즈업은 `OreDataSO._closeUpSprite` 슬롯에 `Art/Placeholder/Rare/rare_stone_closeup.png`(Stone Mine)·`rare_crystal_closeup.png`(Crystal Mine)를 연결한다. 비어 있으면 `CloseUpSprite`가 `_sprite`로 폴백한다.
 - 새 광석 종류 추가: `OreDataSO` 에셋을 하나 더 만들고(`Create → MineMine → Data → OreData`), 그 **Sprite** 칸에 아이콘을 끼운 뒤, 현재 광산의 `MineZoneSO`(`Assets/_Project/ScriptableObjects/Zones/MineZone_StoneMine.asset`)의 **Regular Ores** / **Rare Event Ores** 배열에 넣으면 끝. 코드 수정 없음.
 - 참고: `MineZoneSO`는 스프라이트를 직접 들지 않고 `OreDataSO` 배열만 참조한다.
 
