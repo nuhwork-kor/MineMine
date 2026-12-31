@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_quick_hands
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: quick_hands
-  _displayName: Quick Hands
+  _displayName: 빠른 손
   _uiPosition: {x: 180, y: -100}
   _prerequisiteIds:
   - mining_basics

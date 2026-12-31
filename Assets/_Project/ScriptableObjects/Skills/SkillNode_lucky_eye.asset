@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_lucky_eye
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: lucky_eye
-  _displayName: Lucky Eye
+  _displayName: 행운의 눈
   _uiPosition: {x: 0, y: -300}
   _prerequisiteIds:
   - deep_pockets

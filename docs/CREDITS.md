@@ -61,11 +61,18 @@
 
 | 용도 | 후보 | 라이선스 | 규격 · 크기 | 받는 곳 | 비고 |
 | --- | --- | --- | --- | --- | --- |
+| **한글 UI 폰트** (MM-16, `Assets/_Project/Fonts/`) | **Pretendard** (orioncactus) 또는 **Noto Sans KR** (Google Fonts) | 둘 다 **SIL Open Font License 1.1 (OFL)** — 상업·임베드 허용 | Pretendard: 정적 `.otf`/`.ttf` 제공 · Noto Sans KR: `.ttf`/`.otf` 가변·정적 | https://github.com/orioncactus/pretendard · https://fonts.google.com/noto/specimen/Noto+Sans+KR | 레포에 폰트 바이너리를 커밋하지 않는다(큰 바이너리 방지, 크기는 배포 버전마다 다름). 파일 1개를 `Assets/_Project/Fonts/`에 넣고 Unity 임포트 후 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)`를 다시 실행하면 모든 UI Text에 자동 연결된다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고(한글 □ 깨짐). |
 | 광석·보석 스프라이트 최종 후보 | **Kelano Studio — Ore & Gem: 50 Minerals \| 32x32** | 페이지 원문: 상업·개인 사용 가능 / 수정·리컬러 자유 / **Credit appreciated but not required** / 에셋팩 재판매 금지 · `No generative AI` 태그 | 32×32 투명 PNG 50종 + 애니메이션(Spin·Shimmer 12f, Charge·Float 8f) | https://kelano-studio.itch.io/ore-gem-50-minerals-32x32 | Name your own price(0원 가능). zip은 아직 내려받지 않음(다운로드 페이지 확인만 함 — CC0 표기는 아니므로 레포 커밋 전 라이선스 문구를 다시 확인할 것) |
 | `빰!` 팡파레 원샷 | **TaDa!.aif — jimhancock** (Freesound #256128) | CC0 1.0 | AIFF 5.94초 · 24-bit 스테레오 · 1.5MB | https://freesound.org/people/jimhancock/sounds/256128/ | 앞부분만 잘라(예: 0~1.5초) 쓰면 좋다. 원본은 Freesound 무료 로그인 후 WAV/AIFF 다운로드 |
 | `웅웅` 루프 최종 후보 | **Qvantor — Spaceship & UFO SFX: Engines, Ambience Loops, Machine Hums** (`UFO Hover Loop`) | CC0 (itch 본문 "CC0: free for any use, commercial too, no credit needed") | 18종 심리스 루프 중 10초 루프 · zip 119MB | https://freesound.org/people/Qvantor/sounds/883861/ · https://qvantor.itch.io/spaceship-ufo-machine-hum-sfx | `AI-assisted audio` 태그 있음. 미리듣기 MP3: `downloads/minemine-assets/listen/09_hum_ufo_hover_loop_qvantor_preview.mp3`(10.0초) |
 | 위 루프의 원본 WAV | **AlienHum6.wav — pjborg** (Freesound #416320) | CC0 1.0 | WAV 8.57초 · 44.1kHz 16-bit 스테레오 · 1.4MB | https://freesound.org/people/pjborg/sounds/416320/ | 현재 커밋된 `sfx_rare_loop_placeholder.mp3`의 원본. 받아서 같은 이름으로 덮어쓰면 음질만 올라간다 |
 | 픽셀 이펙트 최종 후보 | **CodeManu — Free VFX asset pack** | CC0 1.0 (작성자 본문 "public domain asset … No credit required") | 22종 픽셀 이펙트(30fps·60fps), PNG 시트 + 개별 프레임 | https://opengameart.org/content/free-vfx-asset-pack | 94.6MB zip(미다운로드) → 필요한 3~4종(`Big Hit`, `Small Hit`, `Impact`, `Kaboom`)만 골라 넣기 권장 |
+
+### 한글 폰트 처리 (MM-16)
+
+- `MineMineUiV2SetupTool`은 `Assets/_Project/Fonts/` 아래의 **아무 `.ttf`/`.otf`(Font 에셋)** 를 찾아 우선순위(`Pretendard` → `NotoSansKR` → 나머지 첫 폰트)로 골라 `GameCanvas` 아래 모든 `Text`에 연결한다. 폴더가 없으면 만들고, 폰트가 없으면 `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`로 명시적으로 폴백하고 Console 경고를 남긴다.
+- Android 빌드에서 OS 폰트(`Font.CreateDynamicFontFromOSFont`)에 기대지 않는다 — 폰트 파일을 번들하는 경로 하나만 둔다.
+- 권장: **Pretendard Regular**(OFL 1.1) `.ttf` 1개를 `Assets/_Project/Fonts/`에 넣고 Unity를 열어 임포트한 뒤 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` 재실행. 폰트 바이너리는 저장소 용량 때문에 커밋하지 않는다.
 
 ### 레포에 넣지 않은 로컬 초안 (참고)
 

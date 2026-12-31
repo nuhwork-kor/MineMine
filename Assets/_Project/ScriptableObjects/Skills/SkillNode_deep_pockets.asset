@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_deep_pockets
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: deep_pockets
-  _displayName: Deep Pockets
+  _displayName: 깊은 주머니
   _uiPosition: {x: 0, y: -200}
   _prerequisiteIds:
   - greed

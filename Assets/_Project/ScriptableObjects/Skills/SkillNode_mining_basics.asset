@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SkillNode_mining_basics
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: mining_basics
-  _displayName: Mining Basics
+  _displayName: 채굴 기초
   _uiPosition: {x: 0, y: 0}
   _prerequisiteIds: []
   _maxLevel: 3

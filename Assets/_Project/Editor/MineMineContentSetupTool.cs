@@ -20,6 +20,34 @@ public static class MineMineContentSetupTool
     private const string RareFolder = RootFolder + "/Art/Placeholder/Rare";
     private const string OreDataFolder = RootFolder + "/ScriptableObjects/Ores";
     private const string ZoneFolder = RootFolder + "/ScriptableObjects/Zones";
+    private const string SkillsFolder = RootFolder + "/ScriptableObjects/Skills";
+    private const string FacilitiesFolder = RootFolder + "/ScriptableObjects/Facilities";
+
+    // 스킬·시설 표시 이름(한글, MM-16). _id 키는 그대로 두어 기존 세이브가 깨지지 않게 한다.
+    private static readonly (string Id, string DisplayName)[] SkillDisplayNames =
+    {
+        ("mining_basics", "채굴 기초"),
+        ("strong_arm", "강한 팔"),
+        ("wide_swing", "넓은 스윙"),
+        ("heavy_swing", "강타"),
+        ("greed", "탐욕"),
+        ("deep_pockets", "깊은 주머니"),
+        ("lucky_eye", "행운의 눈"),
+        ("quick_hands", "빠른 손"),
+        ("rapid_strikes", "연타"),
+        ("sharp_edge", "예리한 날"),
+        ("earthbreaker", "대지 분쇄"),
+        ("bomb_node", "폭탄 해금"),
+    };
+
+    private static readonly (string Id, string DisplayName)[] FacilityDisplayNames =
+    {
+        ("drone", "드론 배치"),
+        ("luck", "행운 증폭"),
+        ("value_multiplier", "광석 가치"),
+        ("run_duration", "런 시간 연장"),
+        ("spawn_expansion", "스폰량 확장"),
+    };
 
     private static readonly ZoneDraft[] Zones = BuildZones();
     private static readonly Dictionary<string, Sprite> SpriteCache = new();
@@ -62,6 +90,7 @@ public static class MineMineContentSetupTool
 
         EnsureFolder(OreDataFolder);
         EnsureFolder(ZoneFolder);
+        LocalizeUpgradeNames();
 
         var zoneAssets = new List<MineZoneSO>(Zones.Length);
         var allOres = new List<OreDataSO>(Zones.Length * 6);
@@ -98,6 +127,50 @@ public static class MineMineContentSetupTool
             $"에셋 생성 {_created} / 갱신 {_updated} / 유지 {_kept}\n" +
             $"광산 {zoneAssets.Count}개 · 광물 {allOres.Count}종 연결" +
             (_warnings > 0 ? $"\n경고 {_warnings}건 (Console 확인)" : ""), "OK");
+    }
+
+    // 스킬 노드·시설 업그레이드 에셋의 표시 이름만 한글로 맞춘다. Id는 건드리지 않는다.
+    private static void LocalizeUpgradeNames()
+    {
+        foreach (var (id, displayName) in SkillDisplayNames)
+        {
+            string path = $"{SkillsFolder}/SkillNode_{id}.asset";
+            SkillNodeSO asset = AssetDatabase.LoadAssetAtPath<SkillNodeSO>(path);
+            if (asset == null || asset.Id != id)
+            {
+                continue;
+            }
+
+            var so = new SerializedObject(asset);
+            bool changed = SetString(so, "_displayName", displayName, path);
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(asset);
+            }
+
+            CountAsset(false, changed);
+        }
+
+        foreach (var (id, displayName) in FacilityDisplayNames)
+        {
+            string path = $"{FacilitiesFolder}/Facility_{id}.asset";
+            FacilityUpgradeSO asset = AssetDatabase.LoadAssetAtPath<FacilityUpgradeSO>(path);
+            if (asset == null || asset.Id != id)
+            {
+                continue;
+            }
+
+            var so = new SerializedObject(asset);
+            bool changed = SetString(so, "_displayName", displayName, path);
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(asset);
+            }
+
+            CountAsset(false, changed);
+        }
     }
 
     private static OreDataSO EnsureOre(OreDraft draft)
