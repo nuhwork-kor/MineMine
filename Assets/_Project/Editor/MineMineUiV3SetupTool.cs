@@ -360,8 +360,8 @@ public static class MineMineUiV3SetupTool
 
             RectTransform buttonRect = (RectTransform)buttons[i].transform;
             Vector2 position = i < nodes.Length && nodes[i] != null ? nodes[i].UiPosition : buttonRect.anchoredPosition;
-            // 패널 상단(화면 위 96px) 바로 아래에 오도록 예전 5탭 기준 위치에서 조금 내린다.
-            SetRect(buttonRect, Top, new Vector2(position.x, position.y - 60f), new Vector2(168f, 84f));
+            // 패널 상단(화면 위 96px) 테두리에 루트 노드가 닿지 않도록 아래로 내린다(MM-18: 상단 여백 62px).
+            SetRect(buttonRect, Top, new Vector2(position.x, position.y - 104f), new Vector2(168f, 84f));
             if (texts[i] != null)
             {
                 SetRect(texts[i].rectTransform, Center, Vector2.zero, new Vector2(168f, 84f));
