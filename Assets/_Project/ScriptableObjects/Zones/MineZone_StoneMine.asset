@@ -13,9 +13,14 @@ MonoBehaviour:
   m_Name: MineZone_StoneMine
   m_EditorClassIdentifier: Assembly-CSharp::MineZoneSO
   _zoneId: stone_mine
-  _zoneName: Stone Mine
+  _zoneName: "\uB3CC \uAD11\uC0B0"
   _unlockCost: 0
   _regularOres:
-  - {fileID: 11400000, guid: e422a8f1d9e71f14a9b89a2b792be5f7, type: 2}
+  - {fileID: 11400000, guid: dadbf072d1e82b14a9968cf33e702bfe, type: 2}
+  - {fileID: 11400000, guid: ab56217903d5de24a8c734555e299c8c, type: 2}
+  - {fileID: 11400000, guid: bab6bc74141bfdf4f92d168927d23b8c, type: 2}
+  - {fileID: 11400000, guid: ecc61558134f57342939ebda5f4194e7, type: 2}
+  - {fileID: 11400000, guid: f88427178f0ab42439ed24110446aa41, type: 2}
   _rareEventOres:
-  - {fileID: 11400000, guid: 6ec64141c074f3347b477ef1b8e8e929, type: 2}
+  - {fileID: 11400000, guid: f2f91aac860351849a19ec785cd86ad7, type: 2}
+  _backgroundColor: {r: 0.10980392, g: 0.12941177, b: 0.18039216, a: 1}

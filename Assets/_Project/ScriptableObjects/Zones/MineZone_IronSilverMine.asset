@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 153fec39e8f14b7429cfa387c60a83bc, type: 3}
+  m_Name: MineZone_IronSilverMine
+  m_EditorClassIdentifier: Assembly-CSharp::MineZoneSO
+  _zoneId: iron_silver_mine
+  _zoneName: "\uCCA0\xB7\uC740 \uAD11\uC0B0"
+  _unlockCost: 2500
+  _regularOres:
+  - {fileID: 11400000, guid: d23af212a6206654a97afa7d14c00fc0, type: 2}
+  - {fileID: 11400000, guid: 22564f971ef5b9646acedd48332532fd, type: 2}
+  - {fileID: 11400000, guid: d5b1bffa6b36e23409bb9a746b10e000, type: 2}
+  - {fileID: 11400000, guid: b2bfe2c0c1b76f246a97f45da647300f, type: 2}
+  - {fileID: 11400000, guid: 652bbe81a05e2ab4da7dceeb138345e2, type: 2}
+  _rareEventOres:
+  - {fileID: 11400000, guid: b0475d3b98f73c64fbba6913ba0b9fcd, type: 2}
+  _backgroundColor: {r: 0.105882354, g: 0.13333334, b: 0.17254902, a: 1}

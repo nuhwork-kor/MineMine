@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: MineZone_CrystalMine
   m_EditorClassIdentifier: Assembly-CSharp::MineZoneSO
   _zoneId: crystal_mine
-  _zoneName: Crystal Mine
-  _unlockCost: 50
+  _zoneName: "\uC218\uC815 \uB3D9\uAD74"
+  _unlockCost: 12000
   _regularOres:
-  - {fileID: 11400000, guid: e422a8f1d9e71f14a9b89a2b792be5f7, type: 2}
+  - {fileID: 11400000, guid: d2c801661e3634d4bb8fdd4b9dbb0e05, type: 2}
+  - {fileID: 11400000, guid: 93159e2689aba844395a02593f7aca70, type: 2}
+  - {fileID: 11400000, guid: fc50f57eedfbb2e48b67f17e48d2a09c, type: 2}
+  - {fileID: 11400000, guid: f678224899c0caa47939f7b07801f616, type: 2}
+  - {fileID: 11400000, guid: 646b959471cbb5a46abf2b881dde9017, type: 2}
   _rareEventOres:
-  - {fileID: 11400000, guid: eb0844c6daeea114485faceadad270df, type: 2}
-  _backgroundColor: {r: 0.11, g: 0.13, b: 0.18, a: 1}
+  - {fileID: 11400000, guid: 4bc6317e65e9a3d49a4c8ae43de54684, type: 2}
+  _backgroundColor: {r: 0.11764706, g: 0.09803922, b: 0.1882353, a: 1}
