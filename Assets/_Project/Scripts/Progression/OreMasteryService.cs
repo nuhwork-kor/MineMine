@@ -8,7 +8,8 @@ public sealed class OreMasteryService : IDisposable
     private readonly List<OreDataSO> _registeredOres = new();
     private readonly Dictionary<string, OreDataSO> _oresById = new();
 
-    public event Action MasteryChanged;
+    public event Action MasteryChanged;      // 레벨 변경 또는 수집량 변경으로 표시 갱신이 필요할 때
+    public event Action MasteryLevelUp;      // 실제로 마스터리 레벨이 올랐을 때만 발생 (저장 트리거)
     public IReadOnlyList<OreDataSO> RegisteredOres => _registeredOres;
 
     public OreMasteryService(SaveData data, WalletService wallet, OreDataSO[] registeredOres)
@@ -65,6 +66,7 @@ public sealed class OreMasteryService : IDisposable
 
         SavedLevels.Add(_data.oreMasteryLevels, oreId, 1);
         MasteryChanged?.Invoke();
+        MasteryLevelUp?.Invoke();
         return true;
     }
 
@@ -84,6 +86,7 @@ public sealed class OreMasteryService : IDisposable
         if (total > 0)
         {
             MasteryChanged?.Invoke();
+            MasteryLevelUp?.Invoke();
         }
 
         return total;

@@ -79,7 +79,7 @@ public sealed class GameBootstrap : MonoBehaviour
         _resultPopupView.Initialize(_flow);
 
         _flow.RunEnded += HandleRunEnded;
-        _mastery.MasteryChanged += SaveAll;
+        _mastery.MasteryLevelUp += SaveAll;
         _upgrades.UpgradeChanged += SaveAll;
 
         bool hasHub = _hubView != null && _encyclopediaView != null;
@@ -135,7 +135,7 @@ public sealed class GameBootstrap : MonoBehaviour
 
         if (_mastery != null)
         {
-            _mastery.MasteryChanged -= SaveAll;
+            _mastery.MasteryLevelUp -= SaveAll;
         }
 
         if (_upgrades != null)
