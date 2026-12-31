@@ -1,0 +1,100 @@
+# MineMine — 에셋 출처 · 라이선스 (CREDITS)
+
+> **임시 추천 에셋 (CC0) — 언제든 교체 가능**
+>
+> 이 레포에 커밋된 `Assets/_Project/Audio/Placeholder/`, `Assets/_Project/Art/Placeholder/` 아래 파일은 모두 **CC0 1.0 (퍼블릭 도메인 기증)** 또는 CC0로 확인된 파일만 골라 넣은 **임시(플레이스홀더) 에셋**이다. 출처 표기는 **의무가 아니다**(아래 표의 "표기 의무" 열). 실제 아트·사운드로 바꿀 때는 이 표에서 해당 줄을 지우거나 새 행을 추가하면 된다. 라이선스 확인일: **2026-12-31** (각 팩 페이지 원문 + 내려받은 zip 안 `License.txt`·출처 txt 직접 확인).
+
+## 1. 커밋된 파일 전체 목록
+
+### 1-A. 사운드 — `Assets/_Project/Audio/Placeholder/`
+
+| 레포 경로 | 원본 파일 | 출처 팩 | 작성자 | 라이선스 | 출처 URL | 표기 의무 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sfx_mine_hit_01.ogg` | `Audio/impactMining_000.ogg` | Impact Sounds | Kenney (kenney.nl) | CC0 1.0 | https://kenney.nl/assets/impact-sounds | 불필요 (권장) |
+| `sfx_mine_hit_02.ogg` | `Audio/impactMining_001.ogg` | Impact Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | 불필요 (권장) |
+| `sfx_mine_hit_03.ogg` | `Audio/impactMining_002.ogg` | Impact Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | 불필요 (권장) |
+| `sfx_pickaxe_tick.ogg` | `Audio/impactMetal_light_000.ogg` | Impact Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | 불필요 (권장) |
+| `sfx_rock_break_01.ogg` | `bfh1_rock_breaking_01.ogg` | 75 CC0 breaking / falling / hit sfx | rubberduck | CC0 1.0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | 불필요 |
+| `sfx_rock_break_02.ogg` | `bfh1_rock_breaking_02.ogg` | 75 CC0 breaking / falling / hit sfx | rubberduck | CC0 1.0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | 불필요 |
+| `sfx_pickup_coin.wav` | `coin1.wav` | 10 8bit coin sounds | Luke.RUSTLTD | CC0 1.0 | https://opengameart.org/content/10-8bit-coin-sounds | 불필요 |
+| `sfx_coins_burst.ogg` | `Audio/handleCoins2.ogg` | RPG Audio | Kenney | CC0 1.0 | https://kenney.nl/assets/rpg-audio | 불필요 (권장) |
+| `sfx_rare_impact.ogg` | `Audio/Hit jingles/jingles_HIT11.ogg` | Music Jingles | Kenney | CC0 1.0 | https://kenney.nl/assets/music-jingles | 불필요 (권장) |
+| `sfx_rare_loop_placeholder.mp3` | `09_hum_alienhum6_pjborg_preview.mp3` (Freesound 공개 HQ 프리뷰) | AlienHum6 (Freesound #416320) | pjborg | CC0 1.0 | https://freesound.org/people/pjborg/sounds/416320/ | 불필요 |
+
+- `sfx_rare_impact.ogg`: `빰!` 원샷의 **경량 스탠드인**(0.96초, 18KB). 진짜 트럼펫 팡파레는 아래 2절의 **TaDa!**(jimhancock, Freesound)를 받아 교체하는 걸 권장.
+- `sfx_rare_loop_placeholder.mp3`: `웅웅` 루프의 **경량 스탠드인**(8.57초, 181KB, loopable 표기). Freesound가 로그인 없이 공개하는 **미리듣기용 MP3 인코딩**이라 원본 WAV(44.1kHz 16-bit, 1.4MB)보다 음질이 낮다. 원본 WAV는 Freesound 무료 계정으로 내려받아 같은 파일명으로 덮어쓰면 된다.
+- Kenney 팩 3종은 zip 안 `License.txt`에 `License: (Creative Commons Zero, CC0)` 원문이 있음을 확인했다. 나머지 OpenGameArt·Freesound 팩도 각 페이지의 라이선스 표기가 CC0임을 확인했다.
+
+### 1-B. 광석 아이콘 (32×32 px) — `Assets/_Project/Art/Placeholder/Ores/`
+
+| 레포 경로 | 원본 파일 | 출처 팩 | 작성자 | 라이선스 | 출처 URL | 표기 의무 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `stone_01.png` | `32x32/stone_01.png` (`mineral-dcss_20201230.zip`) | CC0 Mineral Icons — Dungeon Crawl Stone Soup 세트 | AntumDeluge (원출처: Dungeon Crawl Stone Soup, https://opengameart.org/node/12210) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+| `ore_coal.png` | `32x32/ore_coal.png` (`mineral-ocal_20210112.zip`) | CC0 Mineral Icons — OCAL 세트 | AntumDeluge (원출처: OpenClipart #326976) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+| `ore_silver.png` | `32x32/ore_silver.png` (`mineral-ocal_20210112.zip`) | CC0 Mineral Icons — OCAL 세트 | AntumDeluge (원출처: OpenClipart #326981) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+| `ore_gold.png` | `32x32/ore_gold.png` (`mineral-ocal_20210112.zip`) | CC0 Mineral Icons — OCAL 세트 | AntumDeluge (원출처: OpenClipart #326980) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+| `ore_mithril.png` | `32x32/ore_mithril.png` (`mineral-ocal_20210112.zip`) | CC0 Mineral Icons — OCAL 세트 | AntumDeluge (원출처: OpenClipart #326977) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+| `ore_adamantite.png` | `32x32/ore_adamantite.png` (`mineral-ocal_20210112.zip`) | CC0 Mineral Icons — OCAL 세트 | AntumDeluge (원출처: OpenClipart #326978) | CC0 1.0 | https://opengameart.org/content/cc0-mineral-icons | 불필요 |
+
+- 전부 **32×32 px, 투명 PNG** 원본 그대로(리사이즈 없음). 프로젝트 표준(32×32·PPU 32·Point·Compression None)에 맞춰 임포트하면 된다.
+
+### 1-C. 픽셀 이펙트 시트 — `Assets/_Project/Art/Placeholder/FX/`
+
+| 레포 경로 | 원본 파일 | 출처 팩 | 작성자 | 라이선스 | 출처 URL | 표기 의무 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fx_impact_spark_sheet.png` | `1.png` | Pixel FX Pack | CodeManu | CC0 1.0 | https://opengameart.org/content/pixel-fx-pack | 불필요 |
+| `fx_aura_twirl_sheet.png` | `2.png` | Pixel FX Pack | CodeManu | CC0 1.0 | https://opengameart.org/content/pixel-fx-pack | 불필요 |
+
+- 두 시트 모두 **프레임 100×100 px** 기준 그리드다(작성자 코멘트). `fx_impact_spark_sheet.png` = 900×900(9×9), `fx_aura_twirl_sheet.png` = 800×800(8×8). 원본 zip(`pixel_effects.zip`, 448KB)에는 `1.png`~`10.png` 10장이 더 있으며, 그중 `6.png`(황금 폭발 링, 34KB)·`8.png`(확장 링 충격파, 54KB)·`10.png`(흰 원형 링, 6.5KB)이 잭팟 버스트·히트 임팩트용으로 좋다(이번 커밋에는 넣지 않음 — 필요하면 같은 CC0 팩에서 꺼내 쓰면 된다).
+
+## 2. 직접 받아 교체하면 좋은 추천 업그레이드 (레포에 커밋 안 함)
+
+| 용도 | 후보 | 라이선스 | 규격 · 크기 | 받는 곳 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| 광석·보석 스프라이트 최종 후보 | **Kelano Studio — Ore & Gem: 50 Minerals \| 32x32** | 페이지 원문: 상업·개인 사용 가능 / 수정·리컬러 자유 / **Credit appreciated but not required** / 에셋팩 재판매 금지 · `No generative AI` 태그 | 32×32 투명 PNG 50종 + 애니메이션(Spin·Shimmer 12f, Charge·Float 8f) | https://kelano-studio.itch.io/ore-gem-50-minerals-32x32 | Name your own price(0원 가능). zip은 아직 내려받지 않음(다운로드 페이지 확인만 함 — CC0 표기는 아니므로 레포 커밋 전 라이선스 문구를 다시 확인할 것) |
+| `빰!` 팡파레 원샷 | **TaDa!.aif — jimhancock** (Freesound #256128) | CC0 1.0 | AIFF 5.94초 · 24-bit 스테레오 · 1.5MB | https://freesound.org/people/jimhancock/sounds/256128/ | 앞부분만 잘라(예: 0~1.5초) 쓰면 좋다. 원본은 Freesound 무료 로그인 후 WAV/AIFF 다운로드 |
+| `웅웅` 루프 최종 후보 | **Qvantor — Spaceship & UFO SFX: Engines, Ambience Loops, Machine Hums** (`UFO Hover Loop`) | CC0 (itch 본문 "CC0: free for any use, commercial too, no credit needed") | 18종 심리스 루프 중 10초 루프 · zip 119MB | https://freesound.org/people/Qvantor/sounds/883861/ · https://qvantor.itch.io/spaceship-ufo-machine-hum-sfx | `AI-assisted audio` 태그 있음. 미리듣기 MP3: `downloads/minemine-assets/listen/09_hum_ufo_hover_loop_qvantor_preview.mp3`(10.0초) |
+| 위 루프의 원본 WAV | **AlienHum6.wav — pjborg** (Freesound #416320) | CC0 1.0 | WAV 8.57초 · 44.1kHz 16-bit 스테레오 · 1.4MB | https://freesound.org/people/pjborg/sounds/416320/ | 현재 커밋된 `sfx_rare_loop_placeholder.mp3`의 원본. 받아서 같은 이름으로 덮어쓰면 음질만 올라간다 |
+| 픽셀 이펙트 최종 후보 | **CodeManu — Free VFX asset pack** | CC0 1.0 (작성자 본문 "public domain asset … No credit required") | 22종 픽셀 이펙트(30fps·60fps), PNG 시트 + 개별 프레임 | https://opengameart.org/content/free-vfx-asset-pack | 94.6MB zip(미다운로드) → 필요한 3~4종(`Big Hit`, `Small Hit`, `Impact`, `Kaboom`)만 골라 넣기 권장 |
+
+### 레포에 넣지 않은 로컬 초안 (참고)
+
+- `downloads/minemine-rare-stone-true-pixel.png`, `downloads/minemine-rare-crystal-true-pixel.png` — 희귀 광석 2종(`Stone Mine` / `Crystal Mine` 전용)용으로 뽑아 둔 로컬 시안. **"일단 킵" 결정에 따라 이 레포에는 커밋하지 않았다.** 나중에 쓰기로 하면 같은 `Ores/` 폴더(또는 `OreDataSO.Sprite`)에 넣으면 된다.
+- 제외한 후보: **Layau — 100+ Mining Resources Assets Pack**(라이선스 문구가 "Free to use in your game projects!"뿐이라 불명확), **PixelBurrow — 120 Gems & Minerals 32x32**(유료 · AI Assisted), **Kelano zip**(미다운로드). 이번 커밋에는 넣지 않았다.
+
+## 3. 교체 방법 (코드 수정 0줄)
+
+에셋은 **직렬화된 참조(Inspector 슬롯)** 로만 연결되도록 구조가 잡혀 있어서, 어떤 스프라이트/사운드를 바꿔도 C# 코드는 건드리지 않는다. 두 가지 방법 중 편한 쪽을 쓰면 된다.
+
+1. **Inspector 슬롯에 새 에셋 드래그** (권장)
+2. **같은 파일명으로 파일 덮어쓰기** — Unity가 이미 만든 `.meta`의 GUID가 그대로 유지되므로 기존 참조가 자동으로 새 에셋을 가리킨다. (파일을 지우고 새로 넣으면 새 GUID가 생겨 참조가 끊어진다 → 그때는 1번으로 다시 연결)
+
+### 3-A. 광석 스프라이트 (`OreDataSO`)
+
+- `OreView`와 `OrePickupView`는 `OreDataSO.Sprite`(`_sprite` 필드)를 읽어 `SpriteRenderer.sprite`에 넣는다. → 스프라이트는 **`OreDataSO` 에셋**이 들고 있다.
+- 교체: `Assets/_Project/ScriptableObjects/Ores/` 아래 해당 `OreDataSO` 에셋(예: `OreData_Test.asset`)을 선택 → Inspector의 **Sprite** 칸에 새 스프라이트를 드래그. 지금은 `Assets/_Project/Art/Sprites/Temp/TempOreSquare.png`가 연결돼 있다.
+- 새 광석 종류 추가: `OreDataSO` 에셋을 하나 더 만들고(`Create → MineMine → Data → OreData`), 그 **Sprite** 칸에 아이콘을 끼운 뒤, 현재 광산의 `MineZoneSO`(`Assets/_Project/ScriptableObjects/Zones/MineZone_StoneMine.asset`)의 **Regular Ores** / **Rare Event Ores** 배열에 넣으면 끝. 코드 수정 없음.
+- 참고: `MineZoneSO`는 스프라이트를 직접 들지 않고 `OreDataSO` 배열만 참조한다.
+
+### 3-B. 사운드 (`AudioService` — Week 3 예정)
+
+- **현재 상태(2026-12-31, `main` `931bedb` 기준)**: 오디오를 재생하는 C# 코드는 아직 없다. `AudioService`는 `README.md` / `AGENTS.md` 구조 문서에 이름만 예약돼 있고, Week 3에 "1회성 임팩트(`빰!`)와 루프(`웅웅`)를 분리 관리하는 서비스"로 추가될 예정이다. 이번 커밋은 **코드·씬·ScriptableObject를 전혀 건드리지 않았으므로** 씬에 연결된 오디오 슬롯도 아직 없다.
+- 앞으로 `AudioService`(또는 사운드 설정용 SO)를 붙일 때는 `AudioClip`을 `[SerializeField]` 필드로 받아 Inspector에서 할당하면 된다. 그러면 교체는 슬롯에 새 클립을 드래그하거나, 위 2번처럼 **같은 파일명으로 덮어쓰기**만 하면 된다.
+- 파일명 규칙(용도별):
+
+| 파일명 | 용도 |
+| --- | --- |
+| `sfx_mine_hit_01~03.ogg` | 일반 광석 피격(곡괭이 타격) 3종 변주 — 랜덤 재생 |
+| `sfx_pickaxe_tick.ogg` | 곡괭이 쇠날 짧은 틱(타격 순간 겹치기) |
+| `sfx_rock_break_01~02.ogg` | 광석 파괴 |
+| `sfx_pickup_coin.wav` | 광석 픽업 1개 |
+| `sfx_coins_burst.ogg` | 여러 개 픽업/적립 |
+| `sfx_rare_impact.ogg` | 희귀 광석 등장 `빰!` 원샷 1회 |
+| `sfx_rare_loop_placeholder.mp3` | 희귀 광석 `웅웅` 루프(깨질 때까지) |
+
+### 3-C. 임포트 설정 메모 (Unity가 `.meta`를 새로 만들 때)
+
+- 이 커밋에는 **`.meta` 파일을 넣지 않았다**(AGENTS.md 규칙: `.meta`는 Unity 에디터가 사용자 PC에서 자동 생성). 레포를 pull한 뒤 Unity를 열면 자동으로 임포트된다.
+- 광석 아이콘: Texture Type `Sprite (2D and UI)`, Sprite Mode `Single`, **Pixels Per Unit 32**, Filter Mode **Point (no filter)**, Compression **None**.
+- FX 시트: Sprite Mode `Multiple`, Grid By Cell Size **100×100**(또는 시트별 Grid By Cell Count), Filter Mode **Point**, Compression **None**.
+- 오디오: OGG/WAV는 기본 Audio Importer 그대로 쓰면 된다. 루프(`sfx_rare_loop_placeholder.mp3`)는 필요하면 `Load Type`을 `Streaming` 또는 `Compressed In Memory`로 두면 가볍다.
