@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public sealed class GameBootstrap : MonoBehaviour
@@ -5,6 +6,10 @@ public sealed class GameBootstrap : MonoBehaviour
     [Header("Mining")]
     [SerializeField] private MineConfigSO _config;
     [SerializeField] private OreDataSO[] _oreTable;
+
+    [Header("Progression Data")]
+    [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
+    [SerializeField] private FacilityUpgradeSO[] _facilities = Array.Empty<FacilityUpgradeSO>();
 
     [Header("Ore Pool")]
     [SerializeField] private OreView _orePrefab;
@@ -25,6 +30,8 @@ public sealed class GameBootstrap : MonoBehaviour
     private SaveData _saveData;
     private WalletService _wallet;
     private PlayerProgressService _progress;
+    private OreMasteryService _mastery;
+    private UpgradeService _upgrades;
     private SettingsService _settings;
     private OrePoolService _pool;
     private HudPresenter _hudPresenter;
@@ -44,6 +51,8 @@ public sealed class GameBootstrap : MonoBehaviour
         _saveData = _saveService.Load();
         _wallet = new WalletService(_saveData);
         _progress = new PlayerProgressService(_config, _saveData);
+        _mastery = new OreMasteryService(_saveData, _wallet, _oreTable);
+        _upgrades = new UpgradeService(_config, _saveData, _wallet, _progress, _mastery, _skillNodes, _facilities);
         _settings = new SettingsService(_saveData);
 
         _pool = new OrePoolService(_orePrefab, _oreRoot, _config.DefaultOreCount, 0);
@@ -56,8 +65,7 @@ public sealed class GameBootstrap : MonoBehaviour
         _progress.Initialize(_pickupService);
         _settings.Initialize(_cursor);
 
-        // 스폰은 GameFlowController가 MineConfigSO의 스폰 영역으로 직접 한다.
-        _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable);
+        _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades);
 
         _hudPresenter = new HudPresenter();
         _hudPresenter.Initialize(_hudView, _flow, _wallet, _progress, _settings);
@@ -65,6 +73,8 @@ public sealed class GameBootstrap : MonoBehaviour
         _resultPopupView.Initialize(_flow);
 
         _flow.RunEnded += HandleRunEnded;
+        _mastery.MasteryChanged += SaveAll;
+        _upgrades.UpgradeChanged += SaveAll;
 
         // MM-05에는 허브 UI가 아직 없으므로 Play 하자마자 첫 런을 시작한다.
         // MM-07에서 허브가 붙으면 [Enter Mine]이 시작을 맡고 이 호출은 조건부로 바뀐다.
@@ -102,9 +112,20 @@ public sealed class GameBootstrap : MonoBehaviour
             _flow.RunEnded -= HandleRunEnded;
         }
 
+        if (_mastery != null)
+        {
+            _mastery.MasteryChanged -= SaveAll;
+        }
+
+        if (_upgrades != null)
+        {
+            _upgrades.UpgradeChanged -= SaveAll;
+        }
+
         _hudPresenter?.Dispose();
         _hudPresenter = null;
         _settings?.Dispose();
+        _mastery?.Dispose();
         _progress?.Dispose();
         _wallet?.Dispose();
         _pool?.Dispose();

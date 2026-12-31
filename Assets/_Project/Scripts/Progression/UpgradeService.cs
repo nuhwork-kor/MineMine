@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class UpgradeService
+{
+    private readonly MineConfigSO _config;
+    private readonly SaveData _data;
+    private readonly WalletService _wallet;
+    private readonly PlayerProgressService _progress;
+    private readonly OreMasteryService _mastery;
+    private readonly List<SkillNodeSO> _skillNodes = new();
+    private readonly List<FacilityUpgradeSO> _facilities = new();
+    private readonly Dictionary<string, SkillNodeSO> _skillsById = new();
+    private readonly Dictionary<string, FacilityUpgradeSO> _facilitiesById = new();
+
+    public event Action UpgradeChanged;
+    public IReadOnlyList<SkillNodeSO> SkillNodes => _skillNodes;
+    public IReadOnlyList<FacilityUpgradeSO> Facilities => _facilities;
+
+    public UpgradeService(MineConfigSO config, SaveData data, WalletService wallet, PlayerProgressService progress,
+                          OreMasteryService mastery, SkillNodeSO[] skillNodes, FacilityUpgradeSO[] facilities)
+    {
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+        _data = data ?? throw new ArgumentNullException(nameof(data));
+        _wallet = wallet ?? throw new ArgumentNullException(nameof(wallet));
+        _progress = progress ?? throw new ArgumentNullException(nameof(progress));
+        _mastery = mastery ?? throw new ArgumentNullException(nameof(mastery));
+
+        // 배열 순서는 유지하되 같은 ID의 효과가 두 번 합산되지 않게 한다.
+        foreach (SkillNodeSO node in skillNodes ?? Array.Empty<SkillNodeSO>())
+        {
+            if (node != null && !string.IsNullOrWhiteSpace(node.Id) && _skillsById.TryAdd(node.Id, node))
+            {
+                _skillNodes.Add(node);
+            }
+        }
+
+        foreach (FacilityUpgradeSO facility in facilities ?? Array.Empty<FacilityUpgradeSO>())
+        {
+            if (facility != null && !string.IsNullOrWhiteSpace(facility.Id) && _facilitiesById.TryAdd(facility.Id, facility))
+            {
+                _facilities.Add(facility);
+            }
+        }
+    }
+
+    public int GetSkillLevel(string skillId) => SavedLevels.Get(_data.skillLevels, skillId);
+
+    public bool CanUpgradeSkill(string skillId)
+    {
+        if (skillId == null || !_skillsById.TryGetValue(skillId, out SkillNodeSO node) ||
+            GetSkillLevel(skillId) >= node.MaxLevel || _progress.SkillPoints < node.SkillPointCost)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < node.PrerequisiteIds.Count; i++)
+        {
+            string id = node.PrerequisiteIds[i];
+            if (id == null || !_skillsById.ContainsKey(id) || GetSkillLevel(id) < 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool TryUpgradeSkill(string skillId)
+    {
+        if (!CanUpgradeSkill(skillId) || !_progress.TrySpendSkillPoints(_skillsById[skillId].SkillPointCost))
+        {
+            return false;
+        }
+
+        SavedLevels.Add(_data.skillLevels, skillId, 1);
+        UpgradeChanged?.Invoke();
+        return true;
+    }
+
+    public int GetFacilityLevel(string facilityId)
+    {
+        if (facilityId == null || !_facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility))
+        {
+            return 0;
+        }
+
+        return facility.EffectType == FacilityEffectType.Drone
+            ? _data.droneLevel
+            : SavedLevels.Get(_data.facilityLevels, facilityId);
+    }
+
+    public int GetNextFacilityCost(string facilityId)
+    {
+        if (facilityId == null || !_facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility))
+        {
+            return 0;
+        }
+
+        int level = GetFacilityLevel(facilityId);
+        return facility.IsMaxLevel(level) ? 0 : facility.GetCost(level);
+    }
+
+    public bool CanUpgradeFacility(string facilityId)
+    {
+        return facilityId != null && _facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility)
+            && !facility.IsMaxLevel(GetFacilityLevel(facilityId)) && _wallet.Gold >= GetNextFacilityCost(facilityId);
+    }
+
+    public bool TryUpgradeFacility(string facilityId)
+    {
+        if (!CanUpgradeFacility(facilityId))
+        {
+            return false;
+        }
+
+        // 지갑은 0원 결제를 거절하므로 무료 시설은 차감 없이 레벨만 올린다.
+        int cost = GetNextFacilityCost(facilityId);
+        if (cost < 0 || (cost > 0 && !_wallet.TrySpendGold(cost)))
+        {
+            return false;
+        }
+
+        if (_facilitiesById[facilityId].EffectType == FacilityEffectType.Drone)
+        {
+            _data.droneLevel++;
+        }
+        else
+        {
+            SavedLevels.Add(_data.facilityLevels, facilityId, 1);
+        }
+
+        UpgradeChanged?.Invoke();
+        return true;
+    }
+
+    public EffectiveStats GetEffectiveStats()
+    {
+        // 피해량은 소수 보너스를 모두 합친 뒤 한 번만 내림한다.
+        var stats = new EffectiveStats
+        {
+            MiningRadius = Mathf.Max(_config.MinMiningRadius, _config.BaseMiningRadius + GetBonus(MasteryStatType.MiningRadius)),
+            TickDamage = Mathf.Max(1, _config.BaseTickDamage + Mathf.FloorToInt(GetBonus(MasteryStatType.TickDamage))),
+            TickInterval = Mathf.Max(_config.MinTickInterval, _config.TickInterval / (1f + GetBonus(MasteryStatType.AttackSpeed))),
+            RunDurationSeconds = _config.RunDurationSeconds,
+            SpawnCount = _config.DefaultOreCount,
+            SpawnAreaWidth = _config.SpawnAreaWidth,
+            SpawnAreaHeight = _config.SpawnAreaHeight,
+            Luck = GetBonus(MasteryStatType.Luck),
+            ValueMultiplier = 1f + GetBonus(MasteryStatType.ValueMultiplier),
+            CritChance = GetBonus(MasteryStatType.CritChance)
+        };
+
+        foreach (FacilityUpgradeSO facility in _facilities)
+        {
+            int level = GetFacilityLevel(facility.Id);
+            if (level <= 0)
+            {
+                continue;
+            }
+
+            switch (facility.EffectType)
+            {
+                case FacilityEffectType.Drone:
+                    // 첫 레벨은 고용이므로 두 번째 레벨부터 성장치를 더한다.
+                    stats.DroneCount = 1;
+                    stats.DroneDamage = facility.DroneBaseDamage + (level - 1) * facility.DroneDamagePerLevel;
+                    stats.DroneSpeed = facility.DroneBaseSpeed + (level - 1) * facility.DroneSpeedPerLevel;
+                    stats.DroneRadius = facility.DroneBaseRadius + (level - 1) * facility.DroneRadiusPerLevel;
+                    break;
+                case FacilityEffectType.Luck:
+                    stats.Luck += level * facility.ValuePerLevel;
+                    break;
+                case FacilityEffectType.ValueMultiplier:
+                    stats.ValueMultiplier += level * facility.ValuePerLevel;
+                    break;
+                case FacilityEffectType.RunDuration:
+                    stats.RunDurationSeconds += level * facility.ValuePerLevel;
+                    break;
+                case FacilityEffectType.SpawnExpansion:
+                    stats.SpawnCount += level * facility.SpawnCountPerLevel;
+                    stats.SpawnAreaWidth += level * facility.MapWidthPerLevel;
+                    break;
+            }
+        }
+
+        stats.ValueMultiplier = Mathf.Max(0f, stats.ValueMultiplier);
+        return stats;
+    }
+
+    private float GetBonus(MasteryStatType type)
+    {
+        float bonus = _mastery.GetPassiveBonus(type);
+        foreach (SkillNodeSO node in _skillNodes)
+        {
+            if (node.StatType == type)
+            {
+                bonus += GetSkillLevel(node.Id) * node.ValuePerLevel;
+            }
+        }
+
+        return bonus;
+    }
+}
+
+// 마스터리·스킬·시설이 같은 저장 형식을 사용한다. 구조체를 수정한 뒤 리스트에 다시 써야 한다.
+internal static class SavedLevels
+{
+    internal static int Get(List<LevelEntry> levels, string id)
+    {
+        for (int i = 0; i < levels.Count; i++)
+        {
+            if (levels[i].id == id)
+            {
+                return levels[i].level;
+            }
+        }
+
+        return 0;
+    }
+
+    internal static void Add(List<LevelEntry> levels, string id, int amount)
+    {
+        for (int i = 0; i < levels.Count; i++)
+        {
+            LevelEntry entry = levels[i];
+            if (entry.id == id)
+            {
+                entry.level += amount;
+                levels[i] = entry;
+                return;
+            }
+        }
+
+        levels.Add(new LevelEntry { id = id, level = amount });
+    }
+}

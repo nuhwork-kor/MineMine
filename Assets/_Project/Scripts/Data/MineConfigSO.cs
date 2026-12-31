@@ -10,6 +10,7 @@ public sealed class MineConfigSO : ScriptableObject
     [SerializeField, Min(MinimumPositiveValue)] private float _baseMiningRadius = 1.5f;
     [SerializeField, Min(MinimumPositiveValue)] private float _minMiningRadius = 0.8f;
     [SerializeField, Min(MinimumPositiveValue)] private float _tickInterval = 0.25f;
+    [SerializeField, Min(MinimumPositiveValue)] private float _minTickInterval = 0.05f;
     [SerializeField, Min(1)] private int _baseTickDamage = 1;
 
     [Header("Touch")]
@@ -36,6 +37,7 @@ public sealed class MineConfigSO : ScriptableObject
     public float BaseMiningRadius => _baseMiningRadius;
     public float MinMiningRadius => _minMiningRadius;
     public float TickInterval => _tickInterval;
+    public float MinTickInterval => _minTickInterval;
     public int BaseTickDamage => _baseTickDamage;
     public float TouchOffsetY => _touchOffsetY;
     public int DefaultOreCount => _defaultOreCount;
@@ -54,6 +56,7 @@ public sealed class MineConfigSO : ScriptableObject
         _minMiningRadius = Mathf.Max(MinimumPositiveValue, _minMiningRadius);
         _baseMiningRadius = Mathf.Max(_minMiningRadius, _baseMiningRadius);
         _tickInterval = Mathf.Max(MinimumPositiveValue, _tickInterval);
+        _minTickInterval = Mathf.Max(MinimumPositiveValue, _minTickInterval);
         _baseTickDamage = Mathf.Max(1, _baseTickDamage);
         _touchOffsetY = Mathf.Max(0f, _touchOffsetY);
         _defaultOreCount = Mathf.Max(1, _defaultOreCount);

@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+
+public sealed class OreMasteryService : IDisposable
+{
+    private readonly SaveData _data;
+    private readonly WalletService _wallet;
+    private readonly List<OreDataSO> _registeredOres = new();
+    private readonly Dictionary<string, OreDataSO> _oresById = new();
+
+    public event Action MasteryChanged;
+    public IReadOnlyList<OreDataSO> RegisteredOres => _registeredOres;
+
+    public OreMasteryService(SaveData data, WalletService wallet, OreDataSO[] registeredOres)
+    {
+        _data = data ?? throw new ArgumentNullException(nameof(data));
+        _wallet = wallet ?? throw new ArgumentNullException(nameof(wallet));
+        foreach (OreDataSO ore in registeredOres ?? Array.Empty<OreDataSO>())
+        {
+            if (ore != null && !string.IsNullOrWhiteSpace(ore.Id) && _oresById.TryAdd(ore.Id, ore))
+            {
+                _registeredOres.Add(ore);
+            }
+        }
+
+        _wallet.OreCountChanged += HandleOreCountChanged;
+    }
+
+    public int GetMasteryLevel(string oreId) => SavedLevels.Get(_data.oreMasteryLevels, oreId);
+    public int GetCollectedCount(string oreId) => _wallet.GetOreCount(oreId);
+
+    public int GetXpPerLevel(string oreId)
+    {
+        return oreId != null && _oresById.TryGetValue(oreId, out OreDataSO ore) ? ore.MasteryXpPerLevel : 0;
+    }
+
+    public int GetLevelUpCount(string oreId)
+    {
+        int xp = GetXpPerLevel(oreId);
+        // 수집량을 소비하지 않으므로 이미 올린 레벨만 제외한다.
+        return xp > 0 ? Math.Max(0, GetCollectedCount(oreId) / xp - GetMasteryLevel(oreId)) : 0;
+    }
+
+    public bool CanLevelUp(string oreId) => GetLevelUpCount(oreId) > 0;
+
+    public bool HasAnyLevelUpAvailable()
+    {
+        foreach (OreDataSO ore in _registeredOres)
+        {
+            if (CanLevelUp(ore.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool TryLevelUp(string oreId)
+    {
+        if (!CanLevelUp(oreId))
+        {
+            return false;
+        }
+
+        SavedLevels.Add(_data.oreMasteryLevels, oreId, 1);
+        MasteryChanged?.Invoke();
+        return true;
+    }
+
+    public int LevelUpAll()
+    {
+        int total = 0;
+        foreach (OreDataSO ore in _registeredOres)
+        {
+            int count = GetLevelUpCount(ore.Id);
+            if (count > 0)
+            {
+                SavedLevels.Add(_data.oreMasteryLevels, ore.Id, count);
+                total += count;
+            }
+        }
+
+        if (total > 0)
+        {
+            MasteryChanged?.Invoke();
+        }
+
+        return total;
+    }
+
+    public float GetPassiveBonus(MasteryStatType statType)
+    {
+        if (statType == MasteryStatType.None || statType == MasteryStatType.Bomb)
+        {
+            return 0f;
+        }
+
+        float bonus = 0f;
+        foreach (OreDataSO ore in _registeredOres)
+        {
+            if (ore.MasteryStatType == statType)
+            {
+                bonus += GetMasteryLevel(ore.Id) * ore.MasteryBonusPerLevel;
+            }
+        }
+
+        return bonus;
+    }
+
+    public void Dispose()
+    {
+        _wallet.OreCountChanged -= HandleOreCountChanged;
+    }
+
+    private void HandleOreCountChanged(string oreId, int count)
+    {
+        // 수집은 버튼과 배지만 갱신한다. 레벨은 사용자가 선택할 때 올린다.
+        MasteryChanged?.Invoke();
+    }
+}
