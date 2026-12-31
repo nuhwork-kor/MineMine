@@ -12,26 +12,27 @@ public sealed class OrePickupService : MonoBehaviour
     [Tooltip("0은 무제한입니다. 채굴 중 생성과 파괴를 피하기 위해 한 판의 광석 수는 보장합니다.")]
     [SerializeField, Min(0)] private int _maxSize = 0;
 
-    [Header("Magnet")]
+    [Header("Bag Flight")]
+    [SerializeField] private Transform _bagTarget;
     [SerializeField, Min(0f)] private float _initialSpeed = 3f;
     [SerializeField, Min(0f)] private float _acceleration = 25f;
     [SerializeField, Min(0f)] private float _maxSpeed = 18f;
     [SerializeField, Min(0f)] private float _collectRadius = 0.3f;
 
-    private readonly List<(OreInstance Ore, OrePickupView View, Vector2 Position, float Speed)> _activePickups = new();
-    private readonly List<OreInstance> _collectedOres = new();
+    private readonly List<(OrePickupView View, Vector2 Position, float Speed)> _activePickups = new();
     private ObjectPool<OrePickupView> _pool;
     private OreSimulationManager _simulation;
-    private MiningCursorController _cursor;
+    private bool _hasWarnedMissingBagTarget;
 
+    // 광석이 깨지는 시점에 동기적으로 알린다. 활성 개수는 비행 중인 뷰만 센다.
     public event Action<OreInstance> OreCollected;
     public int ActivePickupCount => _activePickups.Count;
 
-    public void Initialize(OreSimulationManager simulation, MiningCursorController cursor)
+    public void Initialize(OreSimulationManager simulation, Transform bagTarget)
     {
-        if (simulation == null || cursor == null || _pickupPrefab == null || _pickupRoot == null)
+        if (simulation == null)
         {
-            Debug.LogError("픽업 프리팹, 부모, 시뮬레이션과 커서를 연결하세요.", this);
+            Debug.LogError("OrePickupService에 광석 시뮬레이션을 연결하세요.", this);
             return;
         }
 
@@ -46,9 +47,41 @@ public sealed class OrePickupService : MonoBehaviour
         }
 
         _simulation = simulation;
-        _cursor = cursor;
-        PreparePool(simulation.ActiveOreCount);
         _simulation.OreBroken += HandleOreBroken;
+
+        if (bagTarget != null)
+        {
+            _bagTarget = bagTarget;
+        }
+
+        if (!HasBagTarget())
+        {
+            return;
+        }
+
+        if (_pickupPrefab == null || _pickupRoot == null)
+        {
+            Debug.LogWarning("픽업 프리팹 또는 부모가 없어 비행 연출을 생략합니다.", this);
+            return;
+        }
+
+        PreparePool(simulation.ActiveOreCount);
+    }
+
+    private bool HasBagTarget()
+    {
+        if (_bagTarget != null)
+        {
+            return true;
+        }
+
+        if (!_hasWarnedMissingBagTarget)
+        {
+            _hasWarnedMissingBagTarget = true;
+            Debug.LogWarning("Bag Target이 없어 픽업 비행을 생략합니다. 광석은 즉시 적립됩니다.", this);
+        }
+
+        return false;
     }
 
     private void PreparePool(int oreCount)
@@ -65,7 +98,6 @@ public sealed class OrePickupService : MonoBehaviour
         if (_activePickups.Capacity < capacity)
         {
             _activePickups.Capacity = capacity;
-            _collectedOres.Capacity = capacity;
         }
 
         // defaultCapacity는 내부 배열만 확보한다. 첫 틱에 한 판이 모두 깨질 수도 있어 뷰도 미리 만든다.
@@ -88,19 +120,32 @@ public sealed class OrePickupService : MonoBehaviour
 
     private void HandleOreBroken(OreInstance ore)
     {
-        OrePickupView view = _pool.Get();
-        view.Bind(ore.Data, ore.Position);
-        _activePickups.Add((ore, view, ore.Position, _initialSpeed));
-    }
-
-    private void Update()
-    {
-        if (_activePickups.Count == 0 || _cursor == null)
+        // 런 종료나 씬 전환으로 비행이 끊겨도 보상이 누락되지 않도록 먼저 적립한다.
+        OreCollected?.Invoke(ore);
+        if (!HasBagTarget() || _pool == null)
         {
             return;
         }
 
-        Vector2 target = _cursor.CursorWorldPosition;
+        OrePickupView view = _pool.Get();
+        view.Bind(ore.Data, ore.Position);
+        _activePickups.Add((view, ore.Position, _initialSpeed));
+    }
+
+    private void Update()
+    {
+        if (_activePickups.Count == 0)
+        {
+            return;
+        }
+
+        if (!HasBagTarget())
+        {
+            ReleaseActivePickups();
+            return;
+        }
+
+        Vector2 target = _bagTarget.position;
         float deltaTime = Time.deltaTime;
         float collectRadiusSquared = _collectRadius * _collectRadius;
         int remaining = 0;
@@ -112,7 +157,6 @@ public sealed class OrePickupService : MonoBehaviour
             if ((pickup.Position - target).sqrMagnitude <= collectRadiusSquared)
             {
                 _pool.Release(pickup.View);
-                _collectedOres.Add(pickup.Ore);
                 continue;
             }
 
@@ -121,27 +165,10 @@ public sealed class OrePickupService : MonoBehaviour
             _activePickups[remaining++] = pickup;
         }
 
-        if (_collectedOres.Count == 0)
-        {
-            return;
-        }
-
-        _activePickups.RemoveRange(remaining, _collectedOres.Count);
-        // 구독자가 활성 개수를 읽거나 새 픽업을 추가해도 현재 순회에 영향을 주지 않는다.
-        try
-        {
-            for (int i = 0; i < _collectedOres.Count; i++)
-            {
-                OreCollected?.Invoke(_collectedOres[i]);
-            }
-        }
-        finally
-        {
-            _collectedOres.Clear();
-        }
+        _activePickups.RemoveRange(remaining, _activePickups.Count - remaining);
     }
 
-    private void DisposePool()
+    private void ReleaseActivePickups()
     {
         for (int i = 0; i < _activePickups.Count; i++)
         {
@@ -153,7 +180,11 @@ public sealed class OrePickupService : MonoBehaviour
         }
 
         _activePickups.Clear();
-        _collectedOres.Clear();
+    }
+
+    private void DisposePool()
+    {
+        ReleaseActivePickups();
         _pool?.Dispose();
         _pool = null;
     }

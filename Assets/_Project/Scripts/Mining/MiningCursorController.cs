@@ -130,7 +130,6 @@ public sealed class MiningCursorController : MonoBehaviour
 
     private void StopMining()
     {
-        // 이미 나온 픽업이 계속 흡입되도록 마지막 수집 위치는 유지한다.
         IsPointerHeld = false;
         _tickTimer = 0f;
         if (_cursorVisual != null)

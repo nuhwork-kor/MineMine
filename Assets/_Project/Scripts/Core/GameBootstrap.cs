@@ -15,6 +15,7 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private OreSimulationManager _simulation;
     [SerializeField] private MiningCursorController _cursor;
     [SerializeField] private OrePickupService _pickupService;
+    [SerializeField] private Transform _bagTarget;
 
     private OrePoolService _pool;
 
@@ -37,7 +38,8 @@ public sealed class GameBootstrap : MonoBehaviour
         }
 
         _cursor.Initialize(_config, _simulation, true);
-        _pickupService.Initialize(_simulation, _cursor);
+        // 가방 위치는 연출에만 필요하므로 연결하지 않아도 적립 구독까지 진행한다.
+        _pickupService.Initialize(_simulation, _bagTarget);
     }
 
     private void OnDestroy()
