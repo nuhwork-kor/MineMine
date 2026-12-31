@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+public sealed class OreSimulationManager : MonoBehaviour
+{
+    [Header("Spatial Grid")]
+    [SerializeField] private float _gridCellSize = 2f;
+
+    private readonly List<(OreInstance Ore, OreView View)> _activeOres = new();
+    private readonly Dictionary<OreInstance, int> _activeIndices = new();
+    private readonly List<OreInstance> _queryBuffer = new();
+    private readonly List<OreInstance> _brokenBuffer = new();
+    private readonly List<(OreDataSO Data, double CumulativeWeight)> _spawnTable = new();
+
+    private MineConfigSO _config;
+    private OrePoolService _pool;
+    private OreSpatialGrid _grid;
+    private bool _isApplyingDamage;
+
+    public event Action<OreInstance> OreBroken;
+    public event Action<OreInstance, int> OreDamaged;
+
+    public int ActiveOreCount => _activeOres.Count;
+    public bool IsInitialized => _config != null && _pool != null;
+
+    public void Initialize(MineConfigSO config, OrePoolService pool)
+    {
+        // 풀을 교체하기 전에 기존 뷰를 대여했던 풀로 돌려보낸다.
+        ClearOres();
+        _config = config;
+        _pool = pool;
+        _grid = IsInitialized ? new OreSpatialGrid(_gridCellSize) : null;
+    }
+
+    public int SpawnOres(IReadOnlyList<OreDataSO> oreTable, int count, Rect spawnArea)
+    {
+        if (!IsInitialized || count <= 0 || oreTable == null || oreTable.Count == 0)
+        {
+            return 0;
+        }
+
+        double totalWeight = BuildSpawnTable(oreTable);
+        if (_spawnTable.Count == 0)
+        {
+            return 0;
+        }
+
+        int spawned = 0;
+        for (int i = 0; i < count; i++)
+        {
+            OreDataSO data = SelectOre(totalWeight);
+            Vector2 position = new Vector2(
+                Random.Range(spawnArea.xMin, spawnArea.xMax),
+                Random.Range(spawnArea.yMin, spawnArea.yMax));
+            OreInstance ore = new OreInstance(data, position);
+            OreView view = _pool.Get();
+            if (view == null)
+            {
+                break;
+            }
+
+            view.Bind(ore);
+            _grid.Insert(ore);
+            _activeIndices.Add(ore, _activeOres.Count);
+            _activeOres.Add((ore, view));
+            spawned++;
+        }
+
+        // 첫 타격에 모든 광석이 깨져도 피해 처리 중에 버퍼가 커지지 않도록 한다.
+        if (_queryBuffer.Capacity < _activeOres.Count)
+        {
+            _queryBuffer.Capacity = _activeOres.Capacity;
+            _brokenBuffer.Capacity = _activeOres.Capacity;
+        }
+
+        return spawned;
+    }
+
+    public int ApplyDamageInCircle(Vector2 center, float radius, int damage)
+    {
+        // 이벤트 구독자가 같은 호출 안에서 다시 피해를 주면 순회 중인 버퍼가 덮어써진다.
+        if (!IsInitialized || radius <= 0f || damage <= 0 || _isApplyingDamage)
+        {
+            return 0;
+        }
+
+        _isApplyingDamage = true;
+        try
+        {
+            _grid.QueryCircle(center, radius, _queryBuffer);
+            for (int i = 0; i < _queryBuffer.Count; i++)
+            {
+                OreInstance ore = _queryBuffer[i];
+                int applied = ore.ApplyDamage(damage);
+                if (applied <= 0)
+                {
+                    continue;
+                }
+
+                _activeOres[_activeIndices[ore]].View.Refresh();
+                if (!ore.IsAlive)
+                {
+                    _brokenBuffer.Add(ore);
+                }
+
+                OreDamaged?.Invoke(ore, applied);
+            }
+
+            int brokenCount = _brokenBuffer.Count;
+            for (int i = 0; i < _brokenBuffer.Count; i++)
+            {
+                ReleaseBrokenOre(_brokenBuffer[i]);
+            }
+
+            return brokenCount;
+        }
+        finally
+        {
+            _queryBuffer.Clear();
+            _brokenBuffer.Clear();
+            _isApplyingDamage = false;
+        }
+    }
+
+    public void ClearOres()
+    {
+        for (int i = 0; i < _activeOres.Count; i++)
+        {
+            _pool.Release(_activeOres[i].View);
+        }
+
+        _grid?.Clear();
+        _activeOres.Clear();
+        _activeIndices.Clear();
+        _queryBuffer.Clear();
+        _brokenBuffer.Clear();
+        _spawnTable.Clear();
+    }
+
+    private void Update()
+    {
+        float deltaTime = Time.deltaTime;
+        for (int i = 0; i < _activeOres.Count; i++)
+        {
+            var active = _activeOres[i];
+            if (!active.Ore.IsHitHighlighted)
+            {
+                continue;
+            }
+
+            active.Ore.Tick(deltaTime);
+            if (!active.Ore.IsHitHighlighted)
+            {
+                active.View.Refresh();
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        OreDamaged = null;
+        OreBroken = null;
+        ClearOres();
+        _pool = null;
+        _config = null;
+        _grid = null;
+    }
+
+    private double BuildSpawnTable(IReadOnlyList<OreDataSO> oreTable)
+    {
+        _spawnTable.Clear();
+        double totalWeight = 0;
+        for (int i = 0; i < oreTable.Count; i++)
+        {
+            OreDataSO data = oreTable[i];
+            if (data == null || data.IsRareEvent || data.SpawnWeight <= 0f)
+            {
+                continue;
+            }
+
+            totalWeight += data.SpawnWeight;
+            _spawnTable.Add((data, totalWeight));
+        }
+
+        return totalWeight;
+    }
+
+    private OreDataSO SelectOre(double totalWeight)
+    {
+        double roll = Random.value * totalWeight;
+        for (int i = 0; i < _spawnTable.Count; i++)
+        {
+            if (roll < _spawnTable[i].CumulativeWeight)
+            {
+                return _spawnTable[i].Data;
+            }
+        }
+
+        // Random.value는 상한인 1도 반환할 수 있다.
+        return _spawnTable[_spawnTable.Count - 1].Data;
+    }
+
+    private void ReleaseBrokenOre(OreInstance ore)
+    {
+        _grid.Remove(ore);
+        int index = _activeIndices[ore];
+        OreView view = _activeOres[index].View;
+
+        // 순서가 중요하지 않으므로 마지막 광석을 빈자리로 옮겨 나머지 인덱스를 유지한다.
+        int lastIndex = _activeOres.Count - 1;
+        if (index != lastIndex)
+        {
+            var last = _activeOres[lastIndex];
+            _activeOres[index] = last;
+            _activeIndices[last.Ore] = index;
+        }
+
+        _activeOres.RemoveAt(lastIndex);
+        _activeIndices.Remove(ore);
+        _pool.Release(view);
+        OreBroken?.Invoke(ore);
+    }
+}
