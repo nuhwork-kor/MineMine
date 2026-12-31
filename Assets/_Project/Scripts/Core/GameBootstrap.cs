@@ -17,6 +17,11 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private OrePickupService _pickupService;
     [SerializeField] private Transform _bagTarget;
 
+    private JsonSaveService _saveService;
+    private SaveData _saveData;
+    private WalletService _wallet;
+    private PlayerProgressService _progress;
+    private SettingsService _settings;
     private OrePoolService _pool;
 
     private void Start()
@@ -29,6 +34,12 @@ public sealed class GameBootstrap : MonoBehaviour
             return;
         }
 
+        _saveService = new JsonSaveService();
+        _saveData = _saveService.Load();
+        _wallet = new WalletService(_saveData);
+        _progress = new PlayerProgressService(_config, _saveData);
+        _settings = new SettingsService(_saveData);
+
         _pool = new OrePoolService(_orePrefab, _oreRoot, _config.DefaultOreCount, 0);
         _simulation.Initialize(_config, _pool);
         if (_simulation.SpawnOres(_oreTable, _config.DefaultOreCount, _spawnArea) == 0)
@@ -37,13 +48,37 @@ public sealed class GameBootstrap : MonoBehaviour
             return;
         }
 
-        _cursor.Initialize(_config, _simulation, true);
+        _cursor.Initialize(_config, _simulation, _settings.IsTouchOffsetEnabled);
         // 가방 위치는 연출에만 필요하므로 연결하지 않아도 적립 구독까지 진행한다.
         _pickupService.Initialize(_simulation, _bagTarget);
+        _wallet.Initialize(_pickupService);
+        _progress.Initialize(_pickupService);
+        _settings.Initialize(_cursor);
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+        {
+            SaveAll();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        SaveAll();
+    }
+
+    private void SaveAll()
+    {
+        _saveService?.Save(_saveData);
     }
 
     private void OnDestroy()
     {
+        _settings?.Dispose();
+        _progress?.Dispose();
+        _wallet?.Dispose();
         _pool?.Dispose();
     }
 }

@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+
+// JsonUtility가 직렬화할 수 있도록 ID별 값은 구조체 리스트로 보관한다.
+[Serializable]
+public sealed class SaveData
+{
+    public const int CurrentVersion = 1;
+
+    public int version = CurrentVersion;
+    public int gold;
+    public List<OreCountEntry> oreCounts = new();
+    public int playerLevel = 1;
+    public int playerXp;
+    public int skillPoints;
+    public List<LevelEntry> skillLevels = new();
+    public int droneLevel;
+    public List<LevelEntry> facilityLevels = new();
+    public List<LevelEntry> oreMasteryLevels = new();
+    public bool isTouchOffsetEnabled = true;
+}
+
+[Serializable]
+public struct OreCountEntry
+{
+    public string oreId;
+    public int count;
+}
+
+[Serializable]
+public struct LevelEntry
+{
+    public string id;
+    public int level;
+}
