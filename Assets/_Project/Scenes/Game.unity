@@ -1251,7 +1251,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 44
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -3669,7 +3669,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1b0cba0a3defc8d49954e5ed5b897e52, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RareEventController
-  _auraPrefab: {fileID: 0}
+  _auraPrefab: {fileID: 629136366335723823, guid: e3cf8522433a7cf4d9bbafb212233045, type: 3}
   _auraScale: 3
   _auraColor: {r: 1, g: 0.85, b: 0.3, a: 0.35}
 --- !u!4 &738597368

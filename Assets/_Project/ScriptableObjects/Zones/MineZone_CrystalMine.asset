@@ -18,4 +18,5 @@ MonoBehaviour:
   _regularOres:
   - {fileID: 11400000, guid: e422a8f1d9e71f14a9b89a2b792be5f7, type: 2}
   _rareEventOres:
-  - {fileID: 11400000, guid: 6ec64141c074f3347b477ef1b8e8e929, type: 2}
+  - {fileID: 11400000, guid: eb0844c6daeea114485faceadad270df, type: 2}
+  _backgroundColor: {r: 0.11, g: 0.13, b: 0.18, a: 1}
