@@ -26,6 +26,10 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private HudView _hudView;
     [SerializeField] private ResultPopupView _resultPopupView;
 
+    [Header("Hub UI")]
+    [SerializeField] private HubView _hubView;
+    [SerializeField] private EncyclopediaView _encyclopediaView;
+
     private JsonSaveService _saveService;
     private SaveData _saveData;
     private WalletService _wallet;
@@ -35,6 +39,8 @@ public sealed class GameBootstrap : MonoBehaviour
     private SettingsService _settings;
     private OrePoolService _pool;
     private HudPresenter _hudPresenter;
+    private HubPresenter _hubPresenter;
+    private EncyclopediaPresenter _encyclopediaPresenter;
 
     private void Start()
     {
@@ -76,9 +82,24 @@ public sealed class GameBootstrap : MonoBehaviour
         _mastery.MasteryChanged += SaveAll;
         _upgrades.UpgradeChanged += SaveAll;
 
-        // MM-05에는 허브 UI가 아직 없으므로 Play 하자마자 첫 런을 시작한다.
-        // MM-07에서 허브가 붙으면 [Enter Mine]이 시작을 맡고 이 호출은 조건부로 바뀐다.
-        _flow.StartRun();
+        bool hasHub = _hubView != null && _encyclopediaView != null;
+        if (hasHub)
+        {
+            _hubPresenter = new HubPresenter();
+            _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
+            _encyclopediaPresenter = new EncyclopediaPresenter();
+            _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery);
+        }
+        else
+        {
+            Debug.LogWarning("Hub UI가 연결되지 않아 바로 런을 시작합니다. (MineMine → Setup Week 2 UI로 구성)", this);
+            if (_hubView != null)
+            {
+                _hubView.SetVisible(false);
+            }
+
+            _flow.StartRun();
+        }
     }
 
     private void HandleRunEnded(RunResult result)
@@ -122,6 +143,8 @@ public sealed class GameBootstrap : MonoBehaviour
             _upgrades.UpgradeChanged -= SaveAll;
         }
 
+        _hubPresenter?.Dispose();
+        _encyclopediaPresenter?.Dispose();
         _hudPresenter?.Dispose();
         _hudPresenter = null;
         _settings?.Dispose();
