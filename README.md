@@ -1,146 +1,313 @@
 # MineMine
 
-> 좁은 광산의 **광석 3~4개**에서 시작해 허브 업그레이드로 **30 → 300 → 1,500+ 개**로 불어나는 픽셀 광석을 원형 스윕으로 쓸어 담는 대량 오브젝트 인크리멘털 채굴 게임
-> 신입 Unity 클라이언트 개발자 포트폴리오 — 최적화 4기둥을 Profiler Before/After로 증명합니다
-> 기간: 2026-12-30 ~ 2027-01-30 (4주)
-
-## 개요
+> 좁은 광산의 광석 4개에서 시작해, 허브 업그레이드로 판을 키워 가며 원형 스윕으로 쓸어 담는 **2D 대량 오브젝트 인크리멘털 채굴 게임**
+> 신입 Unity 클라이언트 개발자 포트폴리오 · 1인 개발 · 4주 (2026-12-30 ~ 2027-01-30)
 
 | 항목 | 내용 |
 | --- | --- |
-| 장르 | **대량 오브젝트 인크리멘털 채굴 (Mass-Object Incremental Mining)** — 광석 3~4개(좁은 시작 지대) → 30 → 300 → 1,500+ 개 |
-| 화면 · 아트 | **가로(Landscape) · 픽셀 아트(Pixel Art)** |
-| 플랫폼 | Mobile (Android 우선, iOS 확장 고려) — 터치 조작 · Safe Area · 해상도 대응 |
-| 기간 | 2026-12-30 ~ 2027-01-30 (4주) |
-| 목표 | 취업 포트폴리오용 완성작 — 신입 면접에서 구조를 직접 설명할 수 있는 단순한 설계 + 측정된 최적화 결과 |
+| 장르 | 대량 오브젝트 인크리멘털 채굴 (Mass-Object Incremental Mining) |
+| 플랫폼 · 화면 | Mobile (Android 우선, iOS 확장 고려) · **Landscape** (`LandscapeRight`, 기본 1920×1080) · 픽셀 아트 |
+| 엔진 · 렌더 | Unity 6.3 LTS (`6000.3.18f1`) · URP `17.3.0` (2D Renderer) |
+| 언어 | C# |
+| 입력 | New Input System `1.19.0` 전용 (`activeInputHandler: 1`, `Pointer.current`) |
+| 구조 | ScriptableObject 데이터 + 이벤트 기반 MVP + Bootstrap 참조 주입 (전역 싱글톤 없음) |
+| 핵심 구현 | `ObjectPool<T>` 풀링 · `OreSpatialGrid` 공간 분할 · 중앙 `Update` 시뮬레이션 · JSON 저장 |
+| 인원 | 1인 개발 |
+| 현재 상태 | 기능 코드 Week 1~4 구현 완료(MM-01~MM-13 머지) · **Profiler 실측 수치 `[측정 전]`** · 실행 빌드/시연 영상 없음 |
 
-## 개발 환경
+---
 
-| 구분 | 내용 |
-| --- | --- |
-| Engine | Unity 6.3 LTS (`6000.3.18f1`) |
-| Render | Universal Render Pipeline (URP) `17.3.0` — 2D Renderer |
-| Language | C# |
-| Input | Input System `1.19.0` (New Input System 전용, `activeInputHandler: 1` → `Pointer.current`만 사용) |
-| 화면 방향 | LandscapeRight (`defaultScreenOrientation: 4`), 기본 해상도 1920×1080 |
-
-## 핵심 루프
+## 핵심 게임플레이 루프
 
 ```text
-10초 기본 런 (원형 스윕 채굴 → 광석 파괴 → 즉시 가방 적립 + 가방 비행 연출, 업그레이드로 연장)
-  → 한 판 고정 판: 남은 광석 0 = 100% 완주(완주 보너스) / 타이머 0 = 런 종료
-  → 결과 / 요약 → 허브 이동 또는 오토 런(판 초기화 + 자동 재시작) → 강화 → 다음 런
+10초 런 (원형 스윕 채굴 → 광석 파괴 → 즉시 가방 적립 + 풀링 비행 연출)
+  → 한 판 고정 판: 남은 광석 0 = 100% 완주 (총 광석 XP × 1.3 완주 보너스) / 타이머 0 = 런 종료
+  → 결과 팝업: [Run Again] / [Auto Run] / [To Hub]
+  → 허브(개인 스킬 · 동료/드론 · 연구소/행운 + 도감)에서 강화 → 다음 런
 ```
 
-- **한 판 고정 판 (리스폰 없음)**: 한 런 동안 깨진 광석은 **다시 자라지 않습니다**. 판의 **남은 광석이 0개(100% 완주)** 가 되면 런을 **조기 완료**로 처리하고 **완주 보너스**를 지급합니다 — 오토 런이 켜져 있으면 곧바로 판 초기화 + 타이머 리셋으로 다음 런을 시작하고, 꺼져 있으면 결과/요약을 띄웁니다.
-- **런 타이머 (확장형)**: 기본 `MineConfigSO.RunDurationSeconds` = **10초**. 업그레이드로 **고정 상한 없이** 계속 연장하며, 후반 비용 곡선을 가파르게 올려 짧은 런 템포를 보호합니다.
-- **런 종료 시 2가지 선택지**: ① **메인 허브로 이동** — 장비·업그레이드·상점이 있는 메인 화면(3탭 허브)으로 돌아가 강화 후 다음 런 시작. ② **오토 런 계속 진행(판 초기화 + 자동 재시작)** — 런 보상을 정산한 뒤 판을 초기화(활성 광석 풀 반환 → 현재 광산 `MineZoneSO.RegularOres`로 재스폰)하고 타이머를 `RunDurationSeconds`(기본 10초) 전체로 리셋해 다음 런을 곧바로 자동 시작합니다. **[광산 나가기]** 를 누를 때까지 반복됩니다. (구 "Free Mine 모드"는 폐기)
-- **오토 런은 자동 채굴이 아닙니다**: 오토 런은 **판 초기화 + 다음 런 타이머 자동 시작**만 뜻합니다. 플레이어가 누르고 문지르지 않으면 광석은 깨지지 않으며, 자동으로 부수는 수단은 **드론(Tab 2)** 과 **폭탄(개인 스킬 노드)** 뿐입니다.
-- **엣지 케이스**: 10초 타이머가 0이 되는 순간 희귀 광석이 깨져 클로즈업 이벤트가 시작되면 런 타이머를 즉시 일시정지하고, 이벤트가 끝날 때까지 판 초기화(오토 런 재시작)를 보류합니다. 판의 마지막 광석이 희귀 광석이었다면 클로즈업·잭팟 정산 후 완주 정산으로 이어집니다.
-
-- **원형 스윕 + 주기 틱 데미지** (Keep on Mining 계열): 누르고 문지르는 동안 원형 커서 반경 안 모든 광석에 `TickInterval`마다 틱 데미지. 광석이 깨지면 **그 즉시 가방에 적립**되고(`OreCollected`), 풀링된 픽업이 가방(`_bagTarget`)을 향해 날아가는 연출이 재생됩니다.
-- **모바일 터치 UX**: `MineConfigSO`에 `minMiningRadius` 노출(매직 넘버 없음). **Touch Offset 토글** — 설정 메뉴 ON/OFF(기본 ON), 켜면 원형 커서를 손가락보다 위로 띄워 광석·이펙트·데미지 숫자 가림을 방지하고, 터치점과 커서를 잇는 얇은 가이드 라인을 표시. JSON `SaveData.isTouchOffsetEnabled`로 영속화.
-- **카메라**: 채굴 중 카메라는 고정입니다. 맵 확장에 따른 줌아웃은 **허브(런 사이)** 에만 반영하고, 플레이 중 실시간 줌인/아웃은 **희귀 광석 클로즈업**에서만 일어납니다.
-- **광물 도감 / 마스터리 (수동 레벨업)**: 모든 광석이 도감에 등록되고, 획득할 때마다 도감 경험치(수집량)가 쌓입니다. **자동 레벨업은 하지 않고**, 임계치 이상 모이면 **레벨업 가능 상태**가 되어 그 광석에만 강조/배지가 표시됩니다. 플레이어가 직접 **개별 `[레벨업]`** 또는 **`[모두 레벨업]`** 을 눌러 마스터리 레벨을 올리면 광석별 패시브 스탯 보너스(`MasteryStatType`·`MasteryBonusPerLevel`)가 적용됩니다(희귀 광석일수록 강함). 정적 정의는 읽기 전용 `OreDataSO`, 런타임 누적·레벨은 `SaveData`(`oreId` 키). 데이터·계산은 Week 2, 도감 UI 탭은 Week 3.
-- **광산(Zone) — `MineZoneSO` 데이터 주도 확장**: 광산 1곳 = `MineZoneSO` 에셋 1개(`ZoneId`, `ZoneName`, `UnlockCost`, `RegularOres`, `RareEventOres`). 새 광산과 그 광산 전용 희귀 광석을 **코드 수정 0줄**로 추가합니다 — Weeks 1–2 `Stone Mine`, Weeks 3–4 `Crystal Mine`.
-- **시그니처 희귀 광석 이벤트 (Week 3~4)**: 런당 기본 1% 확률(`MineConfigSO.RareOreEventChancePerRun`, `Range(0~1)` Inspector 튜닝)로 등장하는 거대 희귀 광석(`OreDataSO.IsRareEvent`, 현재 광산의 `MineZoneSO.RareEventOres`에서만)은 **아우라/발광 VFX + `빰!` 임팩트 사운드 → 낮게 깔리는 `웅웅` 루프 사운드**(깨질 때까지)로 존재감을 드러냅니다. 일반 채굴로 **희귀 광석을 깨면** 타이머가 즉시 일시정지되고 **화면 가득 클로즈업**으로 전환 → 직접 마무리 곡괭이질(균열·히트스톱·흔들림·스파크) → 잭팟 버스트 → 메인 스윕 화면 복귀. 루프 사운드는 파쇄·런 종료·판 초기화·씬 이동 시 반드시 정지합니다. 1주차에는 데이터 모델의 `IsRareEvent` 플래그와 `MineZoneSO` 데이터만 준비합니다.
+- **한 판 고정 판 (리스폰 없음)**: 한 런 동안 깨진 광석은 다시 자라지 않습니다. 남은 광석이 0개가 되면 완주로 처리해 완주 보너스 XP(완주한 런의 총 광석 XP × `MineConfigSO.ClearBonusXpMultiplier`, 기본 1.3)를 추가 지급합니다.
+- **오토 런**: 판 초기화 + 타이머 리셋 후 다음 런을 자동 시작합니다. 자동 채굴이 아니며, 자동으로 광석을 부수는 수단은 드론(Crew)과 폭탄(개인 스킬 노드)뿐입니다. `[Leave Mine]`을 누를 때까지 반복합니다.
+- **원형 스윕 + 주기 틱**: 누르고 문지르는 동안 원형 커서 반경 안의 모든 광석에 `TickInterval`(기본 0.25초)마다 틱 데미지. 한 틱은 치명타 판정 1회를 공유합니다(`MiningCursorController`).
+- **즉시 적립 + 비행 연출**: 광석이 깨지는 순간 `OrePickupService.OreCollected`로 재화·XP가 먼저 적립되고, 풀링된 픽업 뷰가 가방(`_bagTarget`)으로 날아갑니다.
+- **모바일 터치 UX**: **Touch Offset** — 켜면 원형 커서를 손가락보다 `TouchOffsetY`(기본 1.2)만큼 위로 띄우고 가이드 라인을 표시합니다. HUD의 `Touch Offset` 버튼으로 토글, `SaveData.isTouchOffsetEnabled`로 저장합니다.
+- **카메라**: 채굴 중에는 고정. 맵 확장에 따른 줌아웃은 허브에서만(`GameFlowController.RefreshHubCameraZoom`) 적용되고, 플레이 중 줌은 희귀 광석 클로즈업에서만 일어납니다.
+- **광물 도감 / 마스터리 (수동 레벨업)**: 획득량이 임계치(`OreDataSO.MasteryXpPerLevel`)에 도달하면 레벨업 가능 상태만 되고, 자동으로 오르지 않습니다. 도감 탭에서 개별 `Level Up` 또는 `Level Up All`을 눌러야 마스터리 레벨이 오르고 광석별 패시브(`MasteryStatType` × `MasteryBonusPerLevel`)가 적용됩니다(`OreMasteryService`).
+- **희귀 광석 이벤트**: 런 시작 시 `RareOreEventChancePerRun`(기본 0.01) + 행운 보정 확률로 현재 광산의 `RareEventOres` 중 하나가 등장합니다(`GameFlowController.TrySpawnRareOre`). 아우라 VFX + 임팩트음 + 루프음으로 텔레그래프 후, 일반 채굴로 그 광석을 **파쇄하면** 런이 즉시 일시정지되고(`GameFlowState.PausedForEvent`) 화면 가득 클로즈업으로 전환됩니다. `RareEventTapCount`(기본 5)번 탭하면 잭팟(골드 50 · 보너스 XP 10, `RareEventJackpotHoldSeconds` 0.6초 표시) 후 메인 화면으로 복귀합니다.
 
 ### 성장 구조 — 두 갈래 재화
 
 | 성장 축 | 획득 | 사용처 |
 | --- | --- | --- |
-| **재화 (광석/골드)** | 광석 파괴 (`OreDataSO.Value`) | Tab 2 동료/드론 · Tab 3 연구소/행운 · **맵 너비/동시 스폰 수 확장** · **런 시간 연장** |
-| **플레이어 XP → 레벨 → 스킬 포인트** | 광석 파괴로 적립. **100% 완주 시 그 런 총 광석 XP × 완주 보너스 배율(`×1.x`, SO/설정 튜닝)** 추가 지급 | **Tab 1 개인 스킬(분기 노드)** 전용 |
+| **골드** (`OreDataSO.Value`) | 광석 파괴 | 허브 Crew(드론) · Lab(행운 · 광석 가치 · 런 시간 연장 · 광산 확장) · 광산 해금 |
+| **플레이어 XP → 레벨 → 스킬 포인트** | 광석 파괴 + 100% 완주 보너스 | 허브 Skills(개인 스킬 노드 12개, 폭탄 노드 포함) |
 
-- 초기 레벨업 요구 XP는 낮게 잡아 **1~2판 완주 안에 첫 스킬 포인트**가 나오게 합니다.
-- 허브에서 **맵 너비/크기와 동시 스폰 수**를 업그레이드하면 판이 `3~4 → 30 → 300 → 1,500+`로 커집니다. (시연용 `100/500/1,500` 스트레스 테스트 토글은 이 성장 경로와 별개)
+현재 에셋 기준 성장 범위(모두 `ScriptableObject` 에셋 값):
 
-### 3탭 허브 / 강화 시스템
+- **동시 스폰 수**: `MineConfig.DefaultOreCount` 4개 + `Facility_spawn_expansion`(Mine Expansion, Lv0~5, 레벨당 +10개) → **최대 54개**
+- **스폰 영역**: 5×3 + Mine Expansion 레벨당 +1.5 width → 최대 12.5×3
+- **런 시간**: 기본 10초 + `Facility_run_duration`(Run Duration, Lv0~5, 레벨당 +2초) → 최대 20초
+- **드론**: `Facility_drone` Lv0~10 (Lv1 고용, 레벨당 데미지 +1 · 속도 +0.25 · 반경 +0.1)
+- **행운**: `Facility_luck` Lv0~5, 레벨당 +1%p (희귀 등장 확률에 가산)
+- **광석 가치**: `Facility_value_multiplier` Lv0~5, 레벨당 +10%p
+- **플레이어 레벨**: `BaseLevelUpXp` 3, 레벨당 요구 XP +2, 레벨업마다 스킬 포인트 1
+- **폭탄**: 스킬 노드 `bomb_node` 습득 시 `BombService`가 `BombCooldownSeconds`(3초)마다 스폰 영역 중앙에 반경 2 · 피해 3 폭발
 
-런이 끝난 뒤 **[메인 허브로 이동]** 을 고르면 오는 **메인 화면**(장비 · 업그레이드 · 상점). 상단 탭 3개로 전환합니다.
+### 허브 (강화 탭 3개 + 도감 탭)
 
-| 탭 | 이름 | 내용 | 소비 |
-| --- | --- | --- | --- |
-| 1 | **개인 스킬 (Skill Tree)** | 분기형 노드 스킬 트리 12~15개, MVP는 한 화면 고정 레이아웃(팬/줌 없음) — 채굴 반경, 틱 데미지, 공격 속도, 치명타, 자석 범위 + **폭탄(Bomb) 노드**(원형 폭발 피해, `OreSpatialGrid.QueryCircle` 재사용) | 스킬 포인트 |
-| 2 | **동료 / 드론 (Crew / Drones)** | MVP는 3주차에 **드론 1종** — 느린 속도·낮은 데미지·좁은 범위로 시작해 **개수/속도/데미지/범위**를 업그레이드로 강화. 광석과 같은 `ObjectPool<T>`·중앙 `Update` 매니저 공유 | 재화(광석/골드) |
-| 3 | **연구소 / 행운 (Lab / Luck)** | 광물 행운(희귀 광석 스폰 확률 보정), 가치 배율, 런 제한 시간 연장(고정 상한 없음) | 재화(광석/골드) |
-
-- **광물 도감(마스터리)** 은 Week 2에 데이터·계산(수동 레벨업 포함), Week 3에 3탭 허브 옆 **4번째 탭**(또는 허브 하위 뷰)으로 완성합니다 — 3탭 허브 구성은 유지.
-
-### 최적화 4기둥 + 스트레스 테스트 토글
-
-| # | 기둥 | 내용 |
+| 탭 | 내용 | 소비 |
 | --- | --- | --- |
-| 1 | `UnityEngine.Pool.ObjectPool<T>` | 광석(`OreView`)·픽업·데미지 팝업·드론 등 반복 오브젝트 전부 풀링 (`OrePoolService`) |
-| 2 | 중앙 일괄 `Update` 매니저 | `OreSimulationManager` 하나가 활성 광석 리스트를 순회 — 광석마다 `Update()` 없음 (`OreView`에 `Update` 없음) |
-| 3 | 2D 공간 분할 버킷 (`OreSpatialGrid`) | 원형 범위 판정을 전체 O(N) 스캔 대신 셀 버킷 조회로. `QueryCircle(center, radius, resultBuffer)` 호출당 List 할당 0 (폭탄 노드도 재사용) |
-| 4 | Sprite Atlas 배칭 + Zero-GC UI | 픽셀 아트 스프라이트 Atlas로 드로우 콜 배칭. UI 텍스트는 값 변경 시에만 갱신해 GC Alloc 0 |
+| **Skills** | 개인 스킬 노드 12개 (광석 가치, 행운, 채굴 반경, 틱 데미지, 공격 속도, 치명타, 폭탄 노드 등) | 스킬 포인트 |
+| **Crew** | 드론 1종 — Lv1에 고용, 이후 레벨업으로 데미지·속도·반경 강화 (동시 드론 수는 1기) | 골드 |
+| **Lab** | 행운 · 광석 가치 · 런 시간 연장 · 광산 확장 | 골드 |
+| **Encyclopedia** | 광물 도감 — 수집량, 마스터리 레벨, 레벨업 가능 배지, 개별/모두 레벨업 | — |
 
-- **포트폴리오 데모용 스트레스 테스트 토글 (4주차, 정상 성장 경로와 분리)**: `100 / 500 / 1,500` 오브젝트 전환 + `Optimization ON/OFF` 토글로 Profiler Before/After를 라이브 캡처.
+### 광산(Zone) — 에셋 주도 확장
 
-### 픽셀 아트 스프라이트 표준
+광산 1곳 = `MineZoneSO` 에셋 1개(`ZoneId`, `ZoneName`, `UnlockCost`, `RegularOres`, `RareEventOres`, `BackgroundColor`). 코드에 광산별 분기 없이 에셋만 늘리면 됩니다.
 
-| 대상 | 해상도 | 설정 | 비고 |
+| 에셋 | ZoneId | 해금 | 일반 광석 | 희귀 광석 |
+| --- | --- | --- | --- | --- |
+| `MineZone_StoneMine.asset` | `stone_mine` | 0 (기본) | `OreData_Test` (Stone) | `OreData_RareGem` |
+| `MineZone_CrystalMine.asset` | `crystal_mine` | 50 골드 | `OreData_Test` (Stone) | `OreData_RareGem` |
+
+> 두 광산 모두 아직 같은 플레이스홀더 광석 데이터를 참조합니다(아트·광석 데이터 교체 예정). 광산을 선택·해금하면 그 광산의 `BackgroundColor`가 메인 카메라 배경에 적용되고, 선택 상태와 해금 목록은 `SaveData`에 저장됩니다.
+
+---
+
+## 아키텍처
+
+패턴 하나로 전체를 고정하지 않고 **역할마다 가장 단순한 방식**을 골랐습니다. 모든 런타임 서비스는 `GameBootstrap.Start()`가 만들고 참조를 주입하며, 전역 싱글톤은 없습니다.
+
+```mermaid
+flowchart LR
+    subgraph MINING["채굴 시뮬레이션"]
+        CUR["MiningCursorController"]
+        SIM["OreSimulationManager"]
+        GRID["OreSpatialGrid"]
+        POOL["OrePoolService"]
+        DRONE["DroneController"]
+        BOMB["BombService"]
+    end
+
+    subgraph FLOWG["런 흐름"]
+        FLOW["GameFlowController"]
+    end
+
+    subgraph PROGG["성장 · 저장"]
+        WALLET["WalletService"]
+        PROG["PlayerProgressService"]
+        MASTERY["OreMasteryService"]
+        UP["UpgradeService"]
+        SAVE["SaveData / JsonSaveService"]
+        SET["SettingsService"]
+    end
+
+    subgraph FXD["연출 · 이벤트"]
+        PICK["OrePickupService"]
+        RARE["RareEventController"]
+        AUDIO["AudioService"]
+        FEEL["GameFeelService"]
+    end
+
+    subgraph UIG["UI (MVP)"]
+        HUD["HudView / HudPresenter"]
+        HUB["HubView / HubPresenter"]
+        ENC["EncyclopediaView / EncyclopediaPresenter"]
+        RAREUI["RareEventView / RareEventPresenter"]
+        RESULT["ResultPopupView"]
+    end
+
+    CUR -->|"ApplyDamageInCircle"| SIM
+    DRONE -->|"ApplyDamageInCircle"| SIM
+    BOMB -->|"ApplyDamageInCircle"| SIM
+    SIM --> GRID
+    SIM --> POOL
+    SIM -->|"OreBroken"| FLOW
+    SIM -->|"OreBroken"| PICK
+    PICK -->|"OreCollected"| WALLET
+    PICK -->|"OreCollected"| PROG
+    FLOW -->|"BeginCloseUp"| RARE
+    RARE -->|"SetPausedForRareEvent"| FLOW
+    RARE -->|"CloseUpStarted / JackpotAwarded"| RAREUI
+    RARE --> AUDIO
+    RARE --> FEEL
+    FLOW -->|"RunEnded"| RESULT
+    FLOW -->|"StateChanged"| FEEL
+    WALLET --> SAVE
+    PROG --> SAVE
+    MASTERY --> SAVE
+    UP --> SAVE
+    SET --> SAVE
+    SET -->|"SetSoundEnabled"| AUDIO
+    HUD --> FLOW
+    HUB --> UP
+    ENC --> MASTERY
+    RESULT --> FLOW
+```
+
+### 역할별 설계
+
+| 역할 | 방식 | 실제 스크립트 | 왜 |
 | --- | --- | --- | --- |
-| 일반 광석 · 픽업 · 파편 | **32×32 px** | **PPU 32 · Point (no filter) · Compression None** | 단일 Sprite Atlas(`512×512` ~ `1024×1024`)로 묶어 1,500+ 개에서도 배칭·드로우 콜 부담 최소 |
-| 화면 가득 희귀 광석 클로즈업 | **128×128 px** (또는 **256×256 px**) | 전용 스프라이트(클로즈업 때만 로드) · Point (no filter) · Compression None | 메인 게임플레이 Atlas를 키우지 않고 화면 가득에서도 선명 |
+| 데이터 · 밸런싱 | `ScriptableObject` (읽기 전용 설정) | `OreDataSO`, `MineConfigSO`, `MineZoneSO`, `SkillNodeSO`, `FacilityUpgradeSO`, `MasteryStatType` | 수치를 코드 수정 없이 에셋에서 조정. 런타임 HP·위치는 `OreInstance`, 재화·레벨·수집량은 `SaveData`에 둔다 |
+| 광석 시뮬레이션 | 순수 C# + 중앙 매니저 | `OreInstance`, `OreSpatialGrid`, `OreSimulationManager` | `OreView`는 표시만(자체 `Update()` 없음), 틱·하이라이트·자동 채굴은 매니저 하나가 순회 |
+| 오브젝트 풀링 | `UnityEngine.Pool.ObjectPool<T>` | `OrePoolService`(광석), `OrePickupService`(픽업), `GameFeelService`(파티클) · `DroneController`는 내부 `Stack<DroneView>` 재사용 | 런타임 루프에서 `Instantiate`/`Destroy`를 피한다 |
+| 입력 | New Input System | `MiningCursorController` | `Pointer.current`만 사용, 판정은 물리 콜라이더가 아닌 `OreSpatialGrid.QueryCircle` 거리 제곱 비교 |
+| 런 흐름 | 상태 머신 | `GameFlowController` (`GameFlowState`: Hub / Running / Result / PausedForEvent) | 타이머·완주 판정·오토 런·광산 선택·일시정지를 한 곳에서 관리 |
+| 성장 · 경제 | 서비스 클래스 | `WalletService`, `PlayerProgressService`, `OreMasteryService`, `UpgradeService`, `EffectiveStats` | 재화·XP·마스터리·강화 레벨을 각각 분리하고, `UpgradeService.GetEffectiveStats()`가 런 시작 시 한 번 합산 |
+| 저장 · 설정 | JSON DTO | `SaveData`, `JsonSaveService`, `SettingsService` | `Application.persistentDataPath/minemine_save.json`에 버전(`SaveData.CurrentVersion = 1`) 저장, 손상·누락 파일은 기본값으로 복구 |
+| 연출 · 피드백 | 이벤트 구독 | `OrePickupService`, `GameFeelService`(히트스톱·셰이크·파티클), `AudioService`(1회성/루프 소스 분리) | 시뮬레이션 코드가 연출을 모르게 이벤트(`OreBroken`, `StateChanged`, `RunEnded`)로만 연결 |
+| 희귀 이벤트 | 상태 머신 | `RareEventController` (Idle / Telegraph / CloseUp / Jackpot) | 아우라 1개를 재사용하고, 클로즈업 동안 런 흐름을 일시정지 |
+| UI | MVP | `HudView`·`HudPresenter`, `HubView`·`HubPresenter`, `EncyclopediaView`·`EncyclopediaPresenter`, `RareEventView`·`RareEventPresenter`, `ResultPopupView` | View는 표시·입력 전달만, Presenter가 이벤트를 구독해 갱신. `ResultPopupView`는 팝업 1개라 Presenter 없이 View가 직접 구독 |
+| 조립 | Bootstrap 참조 주입 | `GameBootstrap` | 생성·주입·이벤트 구독·저장 시점(런 종료, 레벨업, 강화, 설정 변경, 앱 일시정지/종료)을 한 곳에서 관리 |
+| 에디터 세팅 | 1클릭 메뉴 툴 | `MineMineWeek1SetupTool`, `MineMineWeek2SetupTool`, `MineMineWeek3SetupTool`, `MineMineArtVfxSetupTool` | 씬·SO·UI·프리팹·아트 임포트를 반복 실행해도 중복 없이 구성 |
 
-### 선택 · 스트레치 (MVP 아님 — Week 3~4 여유 시에만)
+### 실제 폴더 · 스크립트 맵
 
-- **핵심 업적 5~10개** (예: 첫 100% 완주, 첫 희귀 광석 파괴, 누적 광석 1,000개 파괴)
-- **완주 전용 보너스 더블 찬스 미니게임(선택형)** — 100% 완주로 얻은 **보너스 재화만** 걸고 `×2 / ×0.5` 도전. 평소 캔 광석·재화는 절대 잃지 않으며, 원할 때만 누르는 선택지(기본 스킵 가능)라 빠른 오토 런 흐름을 끊지 않습니다. 핵심 최적화·마감을 지연시키지 않는 범위에서만 진행합니다.
-
-## 문서
-
-- 게임 기획서(GDD): [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
-- AI 보조자(에이전트) 작업 기준: [`AGENTS.md`](AGENTS.md)
-- 게임 개발 공동 작업 규칙 20조: [`docs/COLLAB_RULES.md`](docs/COLLAB_RULES.md)
-
-## 아키텍처 한눈에 보기
-
-패턴 하나로 전체를 고정하지 않고, **역할마다 가장 단순한 방식**을 골랐습니다.
-
-| 역할 | 방식 | 왜 |
-| --- | --- | --- |
-| 데이터·밸런싱 | `ScriptableObject` (`OreDataSO`, `MineConfigSO`, `MineZoneSO`, `SkillNodeSO`, `FacilityUpgradeSO`) | 수치를 코드 수정 없이 에셋에서 조정. SO는 읽기 전용 설정으로만 사용하고 런타임 체력·위치는 `OreInstance`에, 재화·플레이어 XP·도감 수집량·레벨은 `SaveData`에 둔다. 광산 1곳 = `MineZoneSO` 에셋 1개 — 새 광산·전용 희귀 광석을 코드 수정 0줄로 추가 |
-| 광석 런타임·시뮬레이션 | 순수 C# + 중앙 매니저 (`OreInstance`, `OreSpatialGrid`, `OreSimulationManager`) | `OreView`는 표시만, `Update()`는 매니저 하나만 — 1,500개에서도 개별 Update·전체 스캔 없음 |
-| 오브젝트 풀링 | `UnityEngine.Pool.ObjectPool<T>` (`OrePoolService`) | 광석·픽업·데미지 팝업을 재사용해 Instantiate/Destroy 스파이크와 GC 제거 |
-| UI | MVP (`HudView/Presenter`, `HubTabView/Presenter`, `SettingsView/Presenter`) | View는 표시·입력 전달만, Presenter가 이벤트를 구독해 상태를 갱신 |
-| 시스템 간 알림 | C# `event` | 강한 결합 없이 광석 파괴·획득·타이머를 전달, `OnDestroy`/`Dispose`에서 구독 해제 |
-| 공용 서비스 | Bootstrap 참조 주입 | 전역 싱글톤 없이 `GameBootstrap` 한 곳에서 연결 |
-| 저장 | JSON 파일 (`JsonSaveService`, `SettingsService`) | `Application.persistentDataPath`에 버전 있는 `SaveData` DTO 저장(보유 광석·골드, 플레이어 XP·레벨·스킬 포인트, 강화 레벨, 도감 수집량·마스터리 레벨(`oreId` 키), `isTouchOffsetEnabled` 포함), 깨진 파일은 기본값으로 처리 |
-
-### 폴더 구조
+`Assets/_Project/` 기준 (런타임 스크립트 38개 + 에디터 스크립트 4개):
 
 ```text
 Assets/_Project/
 ├── Scripts/
-│   ├── Core/          GameBootstrap, GameFlowController, RunTimer, AudioService, StressTestController
-│   ├── Data/          OreDataSO, MasteryStatType, MineConfigSO, MineZoneSO, SkillNodeSO, FacilityUpgradeSO
-│   ├── Mining/        OreInstance, OreView, OrePoolService, OreSimulationManager, OreSpatialGrid,
-│   │                  MiningCursorController, OrePickupService, OrePickupView, RareOreEventController, DroneView
-│   ├── Progression/   WalletService, SkillTreeService, FacilityService, OreMasteryService (+ 플레이어 레벨/스킬 포인트 담당 서비스는 Week 2 구현 시 확정)
-│   ├── Save/          SaveData, JsonSaveService, SettingsService
-│   └── UI/            HudView, HudPresenter, ResultPopupView, HubTabView, HubTabPresenter,
-│                      SettingsView, SettingsPresenter, StressTestPanelView, EncyclopediaView, EncyclopediaPresenter
-├── ScriptableObjects/ (Ores/, Zones/, Skills/, Facilities/, Config/)
-├── Prefabs/ (Ores/, Pickups/, FX/, UI/)
-├── Art/ · Audio/ · Scenes/ (Bootstrap.unity, Game.unity)
+│   ├── Audio/          AudioService
+│   ├── Core/           GameBootstrap, GameFlowController (+ GameFlowState, RunResult)
+│   ├── Data/           OreDataSO, MineConfigSO, MineZoneSO, SkillNodeSO, FacilityUpgradeSO, MasteryStatType
+│   ├── Feedback/       GameFeelService
+│   ├── Mining/         OreInstance, OreView, OrePoolService, OreSimulationManager, OreSpatialGrid,
+│   │                   MiningCursorController, OrePickupService, OrePickupView, DroneController, BombService
+│   ├── Progression/    EffectiveStats, WalletService, PlayerProgressService, OreMasteryService, UpgradeService
+│   ├── RareEvent/      RareEventController
+│   ├── Save/           SaveData (+ OreCountEntry, LevelEntry), JsonSaveService, SettingsService
+│   └── UI/             HudView, HudPresenter, HubView (+ HubTab), HubPresenter,
+│                       EncyclopediaView, EncyclopediaPresenter, RareEventView, RareEventPresenter, ResultPopupView
+├── Editor/             MineMineWeek1SetupTool, MineMineWeek2SetupTool, MineMineWeek3SetupTool, MineMineArtVfxSetupTool
+├── ScriptableObjects/
+│   ├── Config/         MineConfig.asset
+│   ├── Zones/          MineZone_StoneMine.asset, MineZone_CrystalMine.asset
+│   ├── Ores/           OreData_Test.asset (Stone), OreData_RareGem.asset (Rare Gem)
+│   ├── Skills/         SkillNode_*.asset 12개 (bomb_node 포함)
+│   └── Facilities/     Facility_drone, Facility_luck, Facility_value_multiplier,
+│                       Facility_run_duration, Facility_spawn_expansion
+├── Prefabs/
+│   ├── Ores/           Ore.prefab
+│   └── Pickups/        Pickup.prefab
+├── Art/
+│   ├── Placeholder/    Ores/ (32×32 png 6장), FX/ (시트 2장), Rare/ (클로즈업 2장)
+│   └── Sprites/Temp/   TempOreSquare.png, TempCursorRing.png
+├── Audio/Placeholder/  SFX 10개 (CC0 플레이스홀더 — 출처는 docs/CREDITS.md)
+└── Scenes/             Game.unity
 ```
 
-## 4주 로드맵
+---
 
-| 주차 | 기간 | 마일스톤 | 핵심 산출물 |
+## 핵심 기술 포인트
+
+### 최적화 4기둥 — 구현된 것과 아직 없는 것
+
+| # | 기둥 | 상태 | 실제 코드 근거 |
 | --- | --- | --- | --- |
-| Week 1 | 2026-12-30 ~ 2027-01-05 | 세팅 · 코어 데이터/풀 · 중앙 Update·공간 분할 · 원형 스윕 채굴 | `OreDataSO`(IsRareEvent · 도감 마스터리 메타데이터 포함), `MineConfigSO`, `MineZoneSO`(Stone Mine), `OrePoolService`, `OreSimulationManager`, `OreSpatialGrid`, `MiningCursorController`, `OrePickupService` (이슈 `MM-01` ~ `MM-03`) |
-| Week 2 | 2027-01-06 ~ 2027-01-12 | 런 루프 · 성장 축 · 3탭 허브 · 저장/설정 | 10초 기본 런 타이머(업그레이드로 연장·상한 없음) + 결과/요약 · **한 판 고정 판·100% 완주 완주 보너스** · 런 종료 분기(허브 이동 / **오토 런 = 판 초기화 + 자동 재시작**) · **플레이어 XP·레벨·스킬 포인트**(완주 시 총 광석 XP × `×1.x`) · **맵 너비/동시 스폰 수 확장**(`3~4 → 30 → 300 → 1,500+`) · **광물 도감 데이터·계산(수동 레벨업)**, `SkillNodeSO`(폭탄 노드 포함)·`FacilityUpgradeSO`, `SettingsService`(터치 오프셋 토글)·`JsonSaveService`, HUD/허브 UI |
-| Week 3 | 2027-01-13 ~ 2027-01-19 | 동료/드론 · 희귀 광석 이벤트 · 연출/밸런싱 | 자동 채굴 드론 1종(느림·약함·좁음 → 업그레이드로 개수/속도/데미지/범위, 같은 `ObjectPool<T>`·중앙 `Update`), `RareOreEventController` — **아우라 VFX + `빰!`→`웅웅` 루프 텔레그래프**, **파쇄 시** 화면 가득 클로즈업 마무리 곡괭이질 → 잭팟 버스트(광산별 전용 희귀 광석), **광물 도감 UI 탭(개별/모두 레벨업·가능 시 강조 배지)**, **Crystal Mine(Zone 2) 데이터 추가 — 코드 수정 0줄 확장 증명**, 히트스톱·셰이크·파티클·SFX, 픽셀 아트·Sprite Atlas |
-| Week 4 | 2027-01-20 ~ 2027-01-30 | 프로파일링 · 빌드 · 시연 · 문서 마무리 | 스트레스 테스트 토글(`100/500/1,500` · Optimization ON/OFF), Profiler Before/After 수치, 실행 빌드, 30~60초 시연 영상, README(성능 표·트러블슈팅) · *(여유 시 선택 스트레치: 업적 5~10개, 완주 전용 더블 찬스 미니게임)* |
+| 1 | **오브젝트 풀링** | 구현됨 | `OrePoolService`가 `ObjectPool<OreView>` 생성(`defaultCapacity = DefaultOreCount`, `maxSize = 0` → 무제한). `OrePickupService._pool`은 `ObjectPool<OrePickupView>`를 한 판 광석 수만큼 미리 대여·반환해 첫 틱 스파이크를 막음. `GameFeelService._pool`은 `ObjectPool<ParticleSystem>`, `DroneController._pool`은 `Stack<DroneView>` |
+| 2 | **중앙 일괄 `Update`** | 구현됨 | `OreSimulationManager.Update()` 하나가 피격 하이라이트 틱 → `_droneController.Tick` → `_bombService.Tick` 순으로 처리. `OreView`, `OrePickupView`, `HudView`에는 `Update()`가 없음 (입력·타이머·연출·픽업 비행·희귀 이벤트용 `Update()`는 각각 1개씩만 존재하며 광석 수에 비례해 늘지 않음) |
+| 3 | **공간 분할 + 재사용 버퍼** | 구현됨 | `OreSpatialGrid`: 셀 크기 2, 64×64 고정 버킷을 비트 마스크(`x & 63`)로 순환. `QueryCircle(center, radius, resultBuffer)`가 호출자의 버퍼 `_queryBuffer`를 비우고 채움(조회 중 할당 없음). `SpawnOre`에서 `_queryBuffer`·`_brokenBuffer` Capacity를 활성 리스트 Capacity 이상으로 미리 확보. `ReleaseBrokenOre`는 swap-and-pop으로 O(1) 제거하며 `_activeIndices`를 갱신 |
+| 4 | **이벤트 시점 UI 갱신 + 풀링 연출** | 구현됨 | UI View들에 `Update()` 없음. `GameFlowController.PublishDisplayedSeconds`가 표시 초가 바뀔 때만 `RunTimerTicked` 발행. `HudPresenter`·`HubPresenter`·`EncyclopediaPresenter`가 이벤트 구독으로만 텍스트 갱신. `OrePickupService.Update`는 남은 픽업을 리스트 앞으로 압축(`RemoveRange`)해 순회 중 삭제를 피함 |
+| — | **Sprite Atlas 배칭** | **미구현 (예정)** | 현재는 플레이스홀더 PNG를 개별 임포트. `.spriteatlas` 에셋 없음 — 실제 아트 교체 시 도입 예정 |
+| — | **스트레스 테스트 토글** (`100 / 500 / 1,500` · Optimization ON/OFF) | **미구현 (예정)** | 토글 UI·OFF 경로 없음. 현재는 `docs/PROFILING_GUIDE.md`대로 `MineConfig` 값을 임시 조정해 100 / 500 / 1,000을 측정 |
 
-### 진행 상태
+> GC Alloc 0을 포함한 어떤 성능 수치도 아직 실측하지 않았습니다. 측정 전에는 수치를 주장하지 않습니다.
 
-- [x] **Week 1** — 저장소 초기 세팅 및 협업·기획 문서 (`AGENTS.md`, `docs/COLLAB_RULES.md`, `docs/GAME_DESIGN.md`, `README.md`)
-- [ ] **Week 1** — 코어 데이터·풀 → 중앙 Update·공간 분할 → 원형 스윕 채굴 *(진행 중: 이슈 `MM-01` ~ `MM-03`)*
-- [ ] **Week 2** — 런 루프 · 성장 축 · 3탭 허브 · 저장/설정
-- [ ] **Week 3** — 동료/드론 · 희귀 광석 이벤트 · 연출/밸런싱
-- [ ] **Week 4** — 프로파일링 · 빌드 · 시연 · 문서 마무리
+### 추가 설계 포인트
+
+- **swap-and-pop 이후에도 안전한 드론 타깃 추적** — `ReleaseBrokenOre`가 마지막 광석을 빈 슬롯으로 옮기므로 `_activeOres`의 순서(인덱스)는 수시로 바뀝니다. `DroneController.Tick`은 목표가 없거나 `!drone.Target.IsAlive`일 때만 다시 찾고, `OreSimulationManager.TryFindNearestOre(position, claimedOres, out target)`가 다른 드론이 노리지 않은 가장 가까운 살아 있는 광석을 고릅니다(`_claimedTargets`는 `DroneCount`만큼 Capacity 예약). 인덱스가 아닌 `OreInstance` 참조와 `IsAlive`로 판단하므로 swap-and-pop과 풀 재사용 뒤에도 이미 깨진 광석을 쫓지 않습니다.
+- **희귀 이벤트 일시정지 순서** — `GameFlowController`는 `[DefaultExecutionOrder(100)]`입니다. 같은 프레임에 커서·드론·폭탄 피해(기본 순서)가 먼저 희귀 광석을 파쇄하면 `BeginCloseUp` → `SetPausedForRareEvent(true)`로 상태가 `PausedForEvent`가 되고, 뒤에 실행되는 `GameFlowController.Update`는 `State != Running`이라 타이머를 줄이지 않습니다. 그래서 타이머가 0이 되는 프레임에 희귀 광석이 깨져도 클로즈업이 먼저 열립니다. `ApplyDamageInCircle`은 한 틱에 함께 깨진 일반 광석을 먼저 정산한 뒤 희귀 광석을 마지막에 `ReleaseBrokenOre`하고, `DroneController.Tick`은 일시정지가 걸리면 같은 프레임의 남은 드론을 멈춥니다. 판 완주 정산은 `_pendingBoardClear`로 다음 `Update`로 미뤄 순회 중 리스트가 바뀌지 않게 합니다.
+- **분리된 Audio / GameFeel 생명주기** — `AudioService`는 1회성 소스(`_oneShotSource`)와 루프 소스(`_loopSource`)를 나눠 `StopRareLoop()`이 파괴음·잭팟을 끊지 않게 했고, `PlayHit`은 `HitMinInterval`(0.04초, unscaled)로 스팸을 막으며 `OnDisable`/`OnDestroy`에서 루프를 정지합니다. `GameBootstrap.HandleRunEnded`는 `StopRareLoop()` 후 `GameFeelService.StopAll()`을 호출하고, `GameFeelService`는 `GameFlowController.StateChanged`를 구독해 `Running`이 아니면 히트스톱 복원(`Time.timeScale` 원복)·셰이크 정지·파티클 반환을 수행합니다. 사운드 설정은 `SaveData.isSoundEnabled`(기본 `true`) → `SettingsService.Initialize(_cursor, _audioService)`가 시작 시 1회 적용 → `SetSoundEnabled` 변경 시 `AudioService.SetSoundEnabled` 전달과 `SoundEnabledChanged` 발행 → `GameBootstrap`이 즉시 저장하는 한 방향 흐름입니다.
+
+---
+
+## 성능 측정 (Profiler)
+
+> **아래 표의 모든 칸은 `[측정 전]`입니다. 사용자 PC에서 실측한 값만 채웁니다.**
+> 측정 절차·임시 설정·원복 방법·결과 표 템플릿은 [`docs/PROFILING_GUIDE.md`](docs/PROFILING_GUIDE.md)에 있습니다.
+
+**측정 조건**: Unity `6000.3.18f1` Editor Play 모드 · Game 뷰 1920×1080 · `Game.unity` · Deep Profile OFF · 워밍업 후 300프레임 구간의 대표 프레임 · 새 세이브(드론·폭탄·스킬 없음) · `MineConfig` 임시 조정으로 N 생성(측정 후 원복).
+
+| 광석 수 N | 조건 | CPU Main Thread (ms) | FPS (환산 = 1000 ÷ ms) | GC Alloc / frame (B) | SetPass Calls | Draw Calls (Batches) | `OreSimulationManager.Update` (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 유휴 (스폰 직후, 입력 없음) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+| 100 | 채굴 중 (원형 스윕) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+| 500 | 유휴 (스폰 직후, 입력 없음) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+| 500 | 채굴 중 (원형 스윕) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+| 1,000 | 유휴 (스폰 직후, 입력 없음) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+| 1,000 | 채굴 중 (원형 스윕) | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] | [측정 전] |
+
+**측정 환경**: OS [측정 전] · CPU [측정 전] · GPU [측정 전] · RAM [측정 전] · Unity 6000.3.18f1 · Editor Play 모드 · Game 뷰 1920×1080
+
+**현재 코드의 측정 한계 (정직하게)**:
+
+- **Before/After(Optimization ON/OFF) 비교는 아직 측정할 수 없습니다.** 비교용 OFF 경로와 스트레스 테스트 토글(`100 / 500 / 1,500`)이 미구현이므로, 위 표는 현재 코드(최적화 경로만 존재)의 N별 절대 수치입니다.
+- 정상 성장 경로의 현재 상한은 **54개**(`DefaultOreCount` 4 + Mine Expansion Lv5 × 10)라 100 / 500 / 1,000은 `MineConfig`의 `Default Ore Count`와 `Spawn Area Width/Height`를 임시로 바꿔 만듭니다.
+- "채굴 중" 조건은 광석 HP를 임시로 크게 두어 측정 구간 동안 N을 고정하므로, 파괴·풀 반환 churn과 `OreBroken` 이벤트 비용은 포함하지 않습니다.
+- Editor Profiler 수치는 Editor 오버헤드를 포함하므로 빌드/실기기 절대 수치가 아니라 같은 조건끼리의 추세 비교용으로 읽어야 합니다.
+
+---
+
+## 진행 상태 · 다음 단계
+
+### 구현 현황
+
+| 주차 | 내용 | 상태 |
+| --- | --- | --- |
+| Week 1 | 코어 데이터·풀, 중앙 Update·공간 분할, 원형 스윕 채굴 (`MM-01`~`MM-03`), 1주차 세팅 툴 | 코드 구현·머지 완료 |
+| Week 2 | 재화·레벨·저장·설정, 10초 런 흐름·HUD·정산, 수동 도감 마스터리, 허브·도감 UI (`MM-04`~`MM-07`) | 코드 구현·머지 완료 |
+| Week 3 | 드론·폭탄·치명타, 광산 2곳·허브 카메라 줌아웃, 희귀 광석 이벤트, Audio·타격감, 플레이스홀더 아트·VFX 툴 (`MM-08`~`MM-12`) | 코드 구현·머지 완료 |
+| Week 4 | 사운드 ON/OFF 저장·광산별 배경 틴트 (`MM-13`), README 개편·Profiler 가이드 (`MM-14`) | 코드/문서 완료 |
+
+**구현됨 (코드가 저장소에 있음)**: 위 Week 1~4 기능 전부 — 38개 런타임 스크립트, 에디터 세팅 툴 4개, `Game.unity`, SO 에셋(광석 2 · 광산 2 · 스킬 12 · 시설 5 · 설정 1), 프리팹 2개, CC0 플레이스홀더 아트·사운드.
+
+**미구현 / 추후 (코드에 없음 — 과장하지 않기 위해 명시)**:
+
+- **Sprite Atlas 배칭** — Atlas 에셋 없음
+- **스트레스 테스트 토글** (`100 / 500 / 1,500` · Optimization ON/OFF) — 없음
+- **설정 화면의 사운드 토글 버튼** — `SettingsService.SetSoundEnabled(bool)`과 저장 경로는 준비돼 있지만 HUD/허브에 버튼은 아직 없음
+- **Profiler 실측 수치** — 위 성능 표 전부 `[측정 전]`
+- **실행 빌드 · 시연 영상 · 배포 링크(Google Drive 등)** — 아직 없음
+- 선택 스트레치(업적, 완주 전용 더블 찬스 미니게임) — 미착수
+
+### 검증 상태 (정직하게)
+
+- **PC Unity 확인 범위**: `main` `6bc6369`에서 컴파일 에러 0과 허브 UI(Skills / Crew / Lab / Encyclopedia 탭) 렌더링을 확인했습니다(2027-01-01 00:02~00:06 KST).
+- **아직 확인하지 않은 것**: 그 이후 커밋(`bfc5271` 아트 `.meta`, PR #29 `MM-13`)의 컴파일·Play, Week 3 희귀 이벤트·오디오·타격감·`Setup Week 3`·`Apply Placeholder Art & VFX` 툴 실행, 광산 선택·해금·사운드/배경색 저장 복원, Profiler 실측.
+- 각 이슈의 수동 체크리스트는 이슈 본문에 있습니다.
+
+### 다음 단계
+
+1. **PC Unity에서 최신 `main` Play 검증** — `Setup Week 3` → `Apply Placeholder Art & VFX` 실행 후 희귀 이벤트, 오디오/타격감, 사운드 저장·광산 배경색, 광산 해금·선택 복원 확인
+2. **Profiler 실측** — [`docs/PROFILING_GUIDE.md`](docs/PROFILING_GUIDE.md)대로 100 / 500 / 1,000 측정 후 이 README의 성능 표 채우기
+3. **아트 교체** — 플레이스홀더 → 실제 픽셀 아트, Sprite Atlas 도입
+4. **스트레스 테스트 토글 구현** — `100 / 500 / 1,500` × Optimization ON/OFF로 Before/After 캡처
+5. **빌드 · 시연** — 실행 빌드, 30~60초 시연 영상, 배포 링크(Google Drive 등)
+
+---
+
+## 빠른 시작 (Quick Setup)
+
+Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.unity`를 엽니다. 씬과 에셋은 저장소에 커밋돼 있고, 처음 클론했거나 배선을 다시 구성할 때는 **Play 모드를 끈 상태**에서 아래 메뉴를 순서대로 한 번씩 실행합니다(여러 번 실행해도 이름 기준으로 기존 에셋·오브젝트를 재사용합니다).
+
+| 순서 | 메뉴 | 하는 일 |
+| --- | --- | --- |
+| 1 | `MineMine → Setup Week 1 Scene` | `MineConfig`·`OreData_Test`·`MineZone_StoneMine`·광석/픽업 프리팹과 `Game.unity`의 코어 오브젝트 구성 |
+| 2 | `MineMine → Setup Week 2 UI` | 스킬·시설 에셋과 HUD · 결과 팝업 · 허브(도감 포함) UI 및 Presenter 배선 |
+| 3 | `MineMine → Setup Week 3` | 희귀 광석·`Crystal Mine`·오디오·타격감·드론·폭탄 컴포넌트와 클로즈업 UI 배선 |
+| 4 | `MineMine → Apply Placeholder Art & VFX` | 플레이스홀더 아트·FX 임포트 설정과 스프라이트 슬롯 연결 (수동으로 바꾼 슬롯까지 덮어쓰려면 `Apply Placeholder Art & VFX (Force)`) |
+
+실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. `Enter Mine`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
+
+---
+
+## 문서
+
+- 게임 기획서 (GDD): [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
+- Profiler 측정 가이드: [`docs/PROFILING_GUIDE.md`](docs/PROFILING_GUIDE.md)
+- AI 보조자(에이전트) 작업 기준: [`AGENTS.md`](AGENTS.md)
+- 게임 개발 공동 작업 규칙 20조: [`docs/COLLAB_RULES.md`](docs/COLLAB_RULES.md)
+- 에셋 출처 · 라이선스: [`docs/CREDITS.md`](docs/CREDITS.md)
