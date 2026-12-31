@@ -20,6 +20,8 @@ public sealed class SaveData
     public string selectedZoneId = "";
     public List<string> unlockedZoneIds = new();
     public bool isTouchOffsetEnabled = true;
+    // 기존 저장 파일에는 이 키가 없으므로 기본값 true로 사운드를 켜 둔 상태를 유지한다.
+    public bool isSoundEnabled = true;
 }
 
 [Serializable]

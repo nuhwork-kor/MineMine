@@ -17,11 +17,16 @@ public sealed class MineZoneSO : ScriptableObject
     [SerializeField, Tooltip("IsRareEvent가 켜진 이 광산 전용 광석만 연결합니다.")]
     private OreDataSO[] _rareEventOres = Array.Empty<OreDataSO>();
 
+    [Header("Theme")]
+    [SerializeField, Tooltip("이 광산을 선택하거나 런을 시작할 때 메인 카메라 배경으로 적용되는 색입니다.")]
+    private Color _backgroundColor = new Color(0.11f, 0.13f, 0.18f, 1f);
+
     public string ZoneId => _zoneId;
     public string ZoneName => _zoneName;
     public int UnlockCost => _unlockCost;
     public IReadOnlyList<OreDataSO> RegularOres => _regularOres ?? Array.Empty<OreDataSO>();
     public IReadOnlyList<OreDataSO> RareEventOres => _rareEventOres ?? Array.Empty<OreDataSO>();
+    public Color BackgroundColor => _backgroundColor;
 
     private void OnValidate()
     {

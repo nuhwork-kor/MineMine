@@ -141,6 +141,16 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         _selectedZoneId = initial != null ? initial.ZoneId : "";
+        ApplyZoneBackground(initial);
+    }
+
+    // 광산별 배경색을 메인 카메라에 반영한다. 새 컴포넌트 없이 카메라 배경색만 바꾼다.
+    private void ApplyZoneBackground(MineZoneSO zone)
+    {
+        if (_camera != null && zone != null)
+        {
+            _camera.backgroundColor = zone.BackgroundColor;
+        }
     }
 
     private MineZoneSO FindZone(string zoneId)
@@ -172,6 +182,7 @@ public sealed class GameFlowController : MonoBehaviour
 
         _selectedZoneId = zoneId;
         _saveData.selectedZoneId = zoneId;
+        ApplyZoneBackground(FindZone(zoneId));
         ZoneSelectionChanged?.Invoke();
         return true;
     }
@@ -244,6 +255,7 @@ public sealed class GameFlowController : MonoBehaviour
             stats.SpawnAreaWidth,
             stats.SpawnAreaHeight);
         MineZoneSO zone = SelectedZone;
+        ApplyZoneBackground(zone);
         IReadOnlyList<OreDataSO> table = zone != null && zone.RegularOres.Count > 0
             ? zone.RegularOres
             : _oreTable;
