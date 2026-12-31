@@ -302,6 +302,12 @@ public static class MineMineWeek3SetupTool
     private static void ConfigureHub(HubView hub)
     {
         var so = new SerializedObject(hub);
+        // MM-17 Hub v3 이후에는 상단 광산 버튼이 없어 이 보정을 건너뛴다.
+        if (so.FindProperty("_zoneButton") == null)
+        {
+            return;
+        }
+
         var root = so.FindProperty("_root").objectReferenceValue as GameObject;
         Transform parent = root != null ? root.transform : hub.transform;
         Transform header = parent.Find("Header");

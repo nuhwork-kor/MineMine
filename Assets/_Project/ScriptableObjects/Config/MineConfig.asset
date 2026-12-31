@@ -28,6 +28,11 @@ MonoBehaviour:
   _rareOreEventChancePerRun: 0.01
   _spawnAreaWidth: 5
   _spawnAreaHeight: 3
+  _spawnEdgeMargin: 1
+  _spawnHudTopClearance: 0.11
+  _spawnHudBottomClearance: 0.11
+  _spawnAreaPerOre: 4
+  _maxOreCount: 1500
   _clearBonusXpMultiplier: 1.3
   _baseXpPerOre: 1
   _baseLevelUpXp: 3

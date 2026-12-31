@@ -55,6 +55,16 @@ public static class MineMineWeek2SetupTool
     private static void RunSetup(Scene scene)
     {
         GameBootstrap bootstrap = FindInScene<GameBootstrap>(scene);
+        // MM-17 Hub v3가 이미 적용된 씬에서는 5탭 허브를 다시 만들지 않는다.
+        var existingHub = FindInScene<HubView>(scene);
+        if (existingHub != null && new SerializedObject(existingHub).FindProperty("_carouselViewport")?.objectReferenceValue != null)
+        {
+            EditorUtility.DisplayDialog(Title,
+                "이 씬에는 이미 Hub v3(캐러셀·환경설정)가 적용되어 있습니다.\n" +
+                "MineMine → Setup Week 4 Hub v3 (Carousel + Settings)을 사용하세요.", "OK");
+            return;
+        }
+
         var setup = bootstrap != null ? new SerializedObject(bootstrap) : null;
         SerializedProperty table = setup?.FindProperty("_oreTable");
         if (table == null || table.arraySize == 0)
@@ -180,7 +190,8 @@ public static class MineMineWeek2SetupTool
             Facility("luck", "Luck", FacilityEffectType.Luck, 5, 15, 1.8f, 0.01f),
             Facility("value_multiplier", "Ore Value", FacilityEffectType.ValueMultiplier, 5, 20, 1.8f, 0.1f),
             Facility("run_duration", "Run Duration", FacilityEffectType.RunDuration, 5, 12, 1.7f, 2f),
-            Facility("spawn_expansion", "Mine Expansion", FacilityEffectType.SpawnExpansion, 5, 15, 2f, 0f, 10, 1.5f)
+            // MM-17: 4개에서 시작해 15레벨(레벨당 +100)로 1,500개 상한까지 늘어난다(MineConfig._maxOreCount에서 상한).
+            Facility("spawn_expansion", "Mine Expansion", FacilityEffectType.SpawnExpansion, 15, 15, 1.7f, 0f, 100, 1.5f)
         };
     }
 

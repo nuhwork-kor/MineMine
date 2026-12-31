@@ -39,8 +39,23 @@ public sealed class MineConfigSO : ScriptableObject
     [SerializeField, Min(0f)] private float _rareEventJackpotHoldSeconds = 0.6f;
 
     [Header("Spawn")]
+    [Tooltip("카메라를 못 찾는 경우에만 쓰는 기본 스폰 영역 크기. 실제 스폰 영역은 카메라 가시 영역에서 아래 여백을 뺀 값이다.")]
     [SerializeField, Min(1f)] private float _spawnAreaWidth = 5f;
     [SerializeField, Min(1f)] private float _spawnAreaHeight = 3f;
+
+    [Header("Spawn Area Margin")]
+    [Tooltip("화면 가장자리에서 띄우는 여백(월드 단위). 광석 1개 두께(32px @ PPU 32 = 1유닛)를 기준으로 한다.")]
+    [SerializeField, Min(0f)] private float _spawnEdgeMargin = 1f;
+    [Tooltip("화면 높이 대비 상단 HUD(타이머·광석 수·골드 등)에 가리지 않게 비워 둘 비율.")]
+    [SerializeField, Range(0f, 0.4f)] private float _spawnHudTopClearance = 0.11f;
+    [Tooltip("화면 높이 대비 하단 버튼 줄에 가리지 않게 비워 둘 비율.")]
+    [SerializeField, Range(0f, 0.4f)] private float _spawnHudBottomClearance = 0.11f;
+
+    [Header("Spawn Scaling")]
+    [Tooltip("광석 1개가 차지할 목표 면적(월드 단위²). 4면 지터(0.25)를 포함해 2×2칸에 들어가 서로 겹치지 않는다.")]
+    [SerializeField, Min(0.25f)] private float _spawnAreaPerOre = 4f;
+    [Tooltip("동시 스폰 수의 상한. 업그레이드 합계가 이 값을 넘으면 여기서 잘린다(기본 1,500).")]
+    [SerializeField, Min(1)] private int _maxOreCount = 1500;
 
     [Header("Spawn Placement")]
     // 칸 크기 대비 흔들림 비율. 0.45를 넘으면 흔들림이 자기 칸을 벗어나 이웃 칸과 겹칠 수 있다.
@@ -75,6 +90,11 @@ public sealed class MineConfigSO : ScriptableObject
     public float RareEventJackpotHoldSeconds => _rareEventJackpotHoldSeconds;
     public float SpawnAreaWidth => _spawnAreaWidth;
     public float SpawnAreaHeight => _spawnAreaHeight;
+    public float SpawnEdgeMargin => _spawnEdgeMargin;
+    public float SpawnHudTopClearance => _spawnHudTopClearance;
+    public float SpawnHudBottomClearance => _spawnHudBottomClearance;
+    public float SpawnAreaPerOre => _spawnAreaPerOre;
+    public int MaxOreCount => _maxOreCount;
     public float SpawnJitterRatio => _spawnJitterRatio;
     public float ClearBonusXpMultiplier => _clearBonusXpMultiplier;
     public int BaseXpPerOre => _baseXpPerOre;
@@ -104,6 +124,11 @@ public sealed class MineConfigSO : ScriptableObject
         _rareEventJackpotHoldSeconds = Mathf.Max(0f, _rareEventJackpotHoldSeconds);
         _spawnAreaWidth = Mathf.Max(1f, _spawnAreaWidth);
         _spawnAreaHeight = Mathf.Max(1f, _spawnAreaHeight);
+        _spawnEdgeMargin = Mathf.Max(0f, _spawnEdgeMargin);
+        _spawnHudTopClearance = Mathf.Clamp(_spawnHudTopClearance, 0f, 0.4f);
+        _spawnHudBottomClearance = Mathf.Clamp(_spawnHudBottomClearance, 0f, 0.4f);
+        _spawnAreaPerOre = Mathf.Max(0.25f, _spawnAreaPerOre);
+        _maxOreCount = Mathf.Max(1, _maxOreCount);
         _spawnJitterRatio = Mathf.Clamp(_spawnJitterRatio, 0f, 0.45f);
         _clearBonusXpMultiplier = Mathf.Max(1f, _clearBonusXpMultiplier);
         _baseXpPerOre = Mathf.Max(0, _baseXpPerOre);

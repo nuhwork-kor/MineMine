@@ -6,6 +6,8 @@ using System.Collections.Generic;
 public sealed class SaveData
 {
     public const int CurrentVersion = 1;
+    public const float DefaultSfxVolume = 1f;
+    public const float DefaultBgmVolume = 0.7f;
 
     public int version = CurrentVersion;
     public int gold;
@@ -22,6 +24,39 @@ public sealed class SaveData
     public bool isTouchOffsetEnabled = true;
     // 기존 저장 파일에는 이 키가 없으므로 기본값 true로 사운드를 켜 둔 상태를 유지한다.
     public bool isSoundEnabled = true;
+    // MM-17 설정. 아래 필드도 기존 저장 파일에 키가 없으면 필드 초기화 기본값이 그대로 유지된다.
+    public float sfxVolume = DefaultSfxVolume;
+    public float bgmVolume = DefaultBgmVolume;
+    public bool isScreenShakeEnabled = true;
+    public bool isHapticsEnabled = true;
+
+    // 서비스들이 들고 있는 이 객체 참조를 유지한 채 기본값으로 되돌린다(세이브 초기화).
+    public void ResetToDefaults()
+    {
+        version = CurrentVersion;
+        gold = 0;
+        oreCounts ??= new List<OreCountEntry>();
+        oreCounts.Clear();
+        playerLevel = 1;
+        playerXp = 0;
+        skillPoints = 0;
+        skillLevels ??= new List<LevelEntry>();
+        skillLevels.Clear();
+        droneLevel = 0;
+        facilityLevels ??= new List<LevelEntry>();
+        facilityLevels.Clear();
+        oreMasteryLevels ??= new List<LevelEntry>();
+        oreMasteryLevels.Clear();
+        selectedZoneId = "";
+        unlockedZoneIds ??= new List<string>();
+        unlockedZoneIds.Clear();
+        isTouchOffsetEnabled = true;
+        isSoundEnabled = true;
+        sfxVolume = DefaultSfxVolume;
+        bgmVolume = DefaultBgmVolume;
+        isScreenShakeEnabled = true;
+        isHapticsEnabled = true;
+    }
 }
 
 [Serializable]

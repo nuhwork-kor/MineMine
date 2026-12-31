@@ -16,11 +16,11 @@ MonoBehaviour:
   _displayName: 스폰량 확장
   _category: 1
   _effectType: 4
-  _maxLevel: 5
+  _maxLevel: 15
   _baseCost: 15
-  _costGrowth: 2
+  _costGrowth: 1.7
   _valuePerLevel: 0
-  _spawnCountPerLevel: 10
+  _spawnCountPerLevel: 100
   _mapWidthPerLevel: 1.5
   _droneBaseDamage: 1
   _droneDamagePerLevel: 1
