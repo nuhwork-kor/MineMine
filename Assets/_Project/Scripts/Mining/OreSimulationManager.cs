@@ -27,6 +27,7 @@ public sealed class OreSimulationManager : MonoBehaviour
 
     public int ActiveOreCount => _activeOres.Count;
     public bool IsInitialized => _config != null && _pool != null;
+    internal bool IsAutoTickEnabled => _isAutoTickEnabled;
 
     public void Initialize(MineConfigSO config, OrePoolService pool)
     {
@@ -70,19 +71,36 @@ public sealed class OreSimulationManager : MonoBehaviour
             Vector2 position = new Vector2(
                 Random.Range(spawnArea.xMin, spawnArea.xMax),
                 Random.Range(spawnArea.yMin, spawnArea.yMax));
-            OreInstance ore = new OreInstance(data, position);
-            OreView view = _pool.Get();
-            if (view == null)
+            if (SpawnOre(data, position) == null)
             {
                 break;
             }
 
-            view.Bind(ore);
-            _grid.Insert(ore);
-            _activeIndices.Add(ore, _activeOres.Count);
-            _activeOres.Add((ore, view));
             spawned++;
         }
+
+        return spawned;
+    }
+
+    // 가중치 테이블을 거치지 않아 광산 전용 희귀 광석도 같은 풀과 그리드에 등록할 수 있다.
+    public OreInstance SpawnOre(OreDataSO data, Vector2 position)
+    {
+        if (!IsInitialized || data == null)
+        {
+            return null;
+        }
+
+        OreView view = _pool.Get();
+        if (view == null)
+        {
+            return null;
+        }
+
+        var ore = new OreInstance(data, position);
+        view.Bind(ore);
+        _grid.Insert(ore);
+        _activeIndices.Add(ore, _activeOres.Count);
+        _activeOres.Add((ore, view));
 
         // 첫 타격에 모든 광석이 깨져도 피해 처리 중에 버퍼가 커지지 않도록 한다.
         if (_queryBuffer.Capacity < _activeOres.Count)
@@ -91,7 +109,7 @@ public sealed class OreSimulationManager : MonoBehaviour
             _brokenBuffer.Capacity = _activeOres.Capacity;
         }
 
-        return spawned;
+        return ore;
     }
 
     public int ApplyDamageInCircle(Vector2 center, float radius, int damage)
@@ -125,9 +143,23 @@ public sealed class OreSimulationManager : MonoBehaviour
             }
 
             int brokenCount = _brokenBuffer.Count;
+            // 한 틱에 함께 깨진 일반 광석까지 정산한 뒤 희귀 광석이 런을 일시정지하게 한다.
+            OreInstance rare = null;
             for (int i = 0; i < _brokenBuffer.Count; i++)
             {
-                ReleaseBrokenOre(_brokenBuffer[i]);
+                OreInstance broken = _brokenBuffer[i];
+                if (broken.IsRareEvent && rare == null)
+                {
+                    rare = broken;
+                    continue;
+                }
+
+                ReleaseBrokenOre(broken);
+            }
+
+            if (rare != null)
+            {
+                ReleaseBrokenOre(rare);
             }
 
             return brokenCount;
@@ -180,7 +212,10 @@ public sealed class OreSimulationManager : MonoBehaviour
         }
 
         _droneController?.Tick(deltaTime);
-        _bombService?.Tick(deltaTime);
+        if (_isAutoTickEnabled)
+        {
+            _bombService?.Tick(deltaTime);
+        }
     }
 
     private void OnDestroy()

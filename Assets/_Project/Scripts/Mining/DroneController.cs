@@ -97,6 +97,11 @@ public sealed class DroneController : MonoBehaviour
                 if (_simulation.IsInitialized && _simulation.ActiveOreCount > 0)
                 {
                     _simulation.ApplyDamageInCircle(drone.Position, _stats.DroneRadius, _stats.DroneDamage);
+                    // 앞선 드론이 희귀 광석을 깼다면 같은 프레임의 나머지 드론도 멈춘다.
+                    if (!_simulation.IsAutoTickEnabled)
+                    {
+                        return;
+                    }
                 }
             }
         }
