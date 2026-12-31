@@ -26,7 +26,6 @@ public sealed class OreView : MonoBehaviour
         if (_instance != null)
         {
             transform.position = _instance.Position;
-            gameObject.SetActive(true);
         }
 
         Refresh();
@@ -39,8 +38,9 @@ public sealed class OreView : MonoBehaviour
             return;
         }
 
-        _spriteRenderer.sprite = _instance != null ? _instance.Data.Sprite : null;
+        bool hasData = _instance != null && _instance.Data != null;
+        _spriteRenderer.sprite = hasData ? _instance.Data.Sprite : null;
         // 표시와 풀의 활성 개수를 분리하기 위해 비활성화는 Release에서만 처리한다.
-        _spriteRenderer.enabled = _instance != null && _instance.IsAlive;
+        _spriteRenderer.enabled = hasData && _instance.IsAlive;
     }
 }
