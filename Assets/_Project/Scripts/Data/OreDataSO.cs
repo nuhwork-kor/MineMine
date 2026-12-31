@@ -7,6 +7,8 @@ public sealed class OreDataSO : ScriptableObject
     [SerializeField] private string _id;
     [SerializeField] private string _displayName;
     [SerializeField] private Sprite _sprite;
+    // 기존 스프라이트를 여러 광물로 재사용할 때 곱해지는 색조다. 기존 에셋은 흰색 기본값으로 변화 없다.
+    [SerializeField] private Color _tintColor = Color.white;
 
     [Header("Mining")]
     [SerializeField, Min(1)] private int _maxHp = 3;
@@ -26,6 +28,7 @@ public sealed class OreDataSO : ScriptableObject
     public string Id => _id;
     public string DisplayName => _displayName;
     public Sprite Sprite => _sprite;
+    public Color TintColor => _tintColor;
     public Sprite CloseUpSprite => _closeUpSprite != null ? _closeUpSprite : _sprite;
     public int MaxHp => _maxHp;
     public int Value => _value;

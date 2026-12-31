@@ -316,7 +316,8 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
-        var position = new Vector2(Random.Range(area.xMin, area.xMax), Random.Range(area.yMin, area.yMax));
+        // 희귀 광석은 일반 광석과 겹치지 않도록 가장 덜 붐비는 지터드 칸 중앙에 놓는다.
+        Vector2 position = _simulation.FindOpenPosition(area);
         OreInstance ore = _simulation.SpawnOre(data, position);
         if (ore == null)
         {

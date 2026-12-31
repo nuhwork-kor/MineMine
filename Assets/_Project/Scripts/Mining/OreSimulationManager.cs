@@ -13,6 +13,7 @@ public sealed class OreSimulationManager : MonoBehaviour
     private readonly List<OreInstance> _queryBuffer = new();
     private readonly List<OreInstance> _brokenBuffer = new();
     private readonly List<(OreDataSO Data, double CumulativeWeight)> _spawnTable = new();
+    private readonly List<int> _cellIndices = new();
 
     private MineConfigSO _config;
     private OrePoolService _pool;
@@ -64,13 +65,23 @@ public sealed class OreSimulationManager : MonoBehaviour
             return 0;
         }
 
+        // 맵 전체 영역을 count에 맞는 칸으로 나눠 칸마다 하나씩 배치한다(지터드 그리드).
+        // 칸 수가 count보다 항상 크거나 같아서 칸이 모자라도 재시도 없이 전부 배치된다.
+        ComputeGrid(count, spawnArea.width, spawnArea.height, out int cols, out int rows);
+        int totalCells = cols * rows;
+        // 칸 수가 count보다 작아지는 경우는 없지만, 혹시 모르면 남은 칸만큼만 배치하고 조용히 끝낸다.
+        int placeCount = Mathf.Min(count, totalCells);
+        PrepareCellIndices(totalCells, placeCount);
+
+        float cellWidth = spawnArea.width / cols;
+        float cellHeight = spawnArea.height / rows;
+        float jitterRatio = _config != null ? _config.SpawnJitterRatio : 0f;
+
         int spawned = 0;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < placeCount; i++)
         {
             OreDataSO data = SelectOre(totalWeight);
-            Vector2 position = new Vector2(
-                Random.Range(spawnArea.xMin, spawnArea.xMax),
-                Random.Range(spawnArea.yMin, spawnArea.yMax));
+            Vector2 position = GetJitteredCellPosition(_cellIndices[i], cols, spawnArea, cellWidth, cellHeight, jitterRatio);
             if (SpawnOre(data, position) == null)
             {
                 break;
@@ -80,6 +91,52 @@ public sealed class OreSimulationManager : MonoBehaviour
         }
 
         return spawned;
+    }
+
+    // 희귀 광석처럼 한 마리만 추가로 놓을 때, 일반 광석과 겹치지 않도록 가장 덜 붐비는 칸 중앙을 고른다.
+    public Vector2 FindOpenPosition(Rect spawnArea)
+    {
+        float jitterRatio = _config != null ? _config.SpawnJitterRatio : 0f;
+        int count = Mathf.Max(1, _activeOres.Count + 1);
+        ComputeGrid(count, spawnArea.width, spawnArea.height, out int cols, out int rows);
+        float cellWidth = spawnArea.width / cols;
+        float cellHeight = spawnArea.height / rows;
+        int totalCells = cols * rows;
+
+        // 각 칸 중앙에서 가장 가까운 광석까지의 거리가 가장 먼 칸을 고른다. 같은 거리면 균등한 확률로 다시 고른다.
+        int bestCell = 0;
+        float bestDistanceSqr = -1f;
+        int bestTies = 0;
+        for (int cell = 0; cell < totalCells; cell++)
+        {
+            Vector2 center = GetCellCenter(cell, cols, spawnArea, cellWidth, cellHeight);
+            float nearestSqr = float.MaxValue;
+            for (int i = 0; i < _activeOres.Count; i++)
+            {
+                float sqr = (_activeOres[i].Ore.Position - center).sqrMagnitude;
+                if (sqr < nearestSqr)
+                {
+                    nearestSqr = sqr;
+                }
+            }
+
+            if (nearestSqr > bestDistanceSqr)
+            {
+                bestDistanceSqr = nearestSqr;
+                bestCell = cell;
+                bestTies = 1;
+            }
+            else if (nearestSqr == bestDistanceSqr)
+            {
+                bestTies++;
+                if (Random.Range(0, bestTies) == 0)
+                {
+                    bestCell = cell;
+                }
+            }
+        }
+
+        return GetJitteredCellPosition(bestCell, cols, spawnArea, cellWidth, cellHeight, jitterRatio);
     }
 
     // 가중치 테이블을 거치지 않아 광산 전용 희귀 광석도 같은 풀과 그리드에 등록할 수 있다.
@@ -234,6 +291,7 @@ public sealed class OreSimulationManager : MonoBehaviour
         _queryBuffer.Clear();
         _brokenBuffer.Clear();
         _spawnTable.Clear();
+        _cellIndices.Clear();
     }
 
     private void Update()
@@ -278,6 +336,66 @@ public sealed class OreSimulationManager : MonoBehaviour
         _pool = null;
         _config = null;
         _grid = null;
+    }
+
+    // 맵 전체를 count개 광석이 고르게 퍼질 cols×rows 칸으로 나눈다.
+    // 빈 칸 낭비가 적고 칸 모양이 정사각형에 가까운 조합을 고른다(예: 4개 → 2×2, 1,000개 → 40×25).
+    private static void ComputeGrid(int count, float width, float height, out int cols, out int rows)
+    {
+        float areaAspect = Mathf.Max(0.0001f, width) / Mathf.Max(0.0001f, height);
+        cols = 1;
+        rows = count;
+        float bestScore = float.MaxValue;
+        for (int candidateCols = 1; candidateCols <= count; candidateCols++)
+        {
+            int candidateRows = (count + candidateCols - 1) / candidateCols;
+            int totalCells = candidateCols * candidateRows;
+            float waste = (totalCells - count) / (float)count;
+            float cellAspect = areaAspect * candidateRows / candidateCols;
+            float score = waste + Mathf.Abs(Mathf.Log(cellAspect)) * 0.5f;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                cols = candidateCols;
+                rows = candidateRows;
+            }
+        }
+    }
+
+    // 칸이 count보다 많으면 칸 번호를 섞어 앞쪽 count개만 쓴다.
+    // 전체를 섞지 않고 앞쪽 count개만 뽑는 부분 Fisher-Yates라 O(count)이고, 한쪽 줄만 비는 현상을 막는다.
+    private void PrepareCellIndices(int totalCells, int placeCount)
+    {
+        _cellIndices.Clear();
+        for (int i = 0; i < totalCells; i++)
+        {
+            _cellIndices.Add(i);
+        }
+
+        for (int i = 0; i < placeCount; i++)
+        {
+            int j = Random.Range(i, totalCells);
+            (_cellIndices[i], _cellIndices[j]) = (_cellIndices[j], _cellIndices[i]);
+        }
+    }
+
+    private static Vector2 GetJitteredCellPosition(int cellIndex, int cols, Rect spawnArea, float cellWidth,
+        float cellHeight, float jitterRatio)
+    {
+        Vector2 center = GetCellCenter(cellIndex, cols, spawnArea, cellWidth, cellHeight);
+        // jitterRatio가 0.45 이하이므로 흔들림이 자기 칸 안에 머물러 이웃 칸 광석과 겹치지 않는다.
+        float offsetX = Random.Range(-1f, 1f) * cellWidth * jitterRatio;
+        float offsetY = Random.Range(-1f, 1f) * cellHeight * jitterRatio;
+        return new Vector2(center.x + offsetX, center.y + offsetY);
+    }
+
+    private static Vector2 GetCellCenter(int cellIndex, int cols, Rect spawnArea, float cellWidth, float cellHeight)
+    {
+        int col = cellIndex % cols;
+        int row = cellIndex / cols;
+        return new Vector2(
+            spawnArea.xMin + (col + 0.5f) * cellWidth,
+            spawnArea.yMin + (row + 0.5f) * cellHeight);
     }
 
     private double BuildSpawnTable(IReadOnlyList<OreDataSO> oreTable)
