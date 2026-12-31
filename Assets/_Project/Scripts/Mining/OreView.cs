@@ -6,6 +6,7 @@ public sealed class OreView : MonoBehaviour
     [SerializeField] private SpriteRenderer _spriteRenderer;
 
     private OreInstance _instance;
+    private Color? _colorBeforeHit;
 
     private void Awake()
     {
@@ -39,8 +40,21 @@ public sealed class OreView : MonoBehaviour
         }
 
         bool hasData = _instance != null && _instance.Data != null;
+        bool isVisible = hasData && _instance.IsAlive;
         _spriteRenderer.sprite = hasData ? _instance.Data.Sprite : null;
         // 표시와 풀의 활성 개수를 분리하기 위해 비활성화는 Release에서만 처리한다.
-        _spriteRenderer.enabled = hasData && _instance.IsAlive;
+        _spriteRenderer.enabled = isVisible;
+
+        // 연속 피격 때도 최초 색을 보존하고, 타이머 만료나 풀 반환 시 복원한다.
+        if (isVisible && _instance.IsHitHighlighted)
+        {
+            _colorBeforeHit ??= _spriteRenderer.color;
+            _spriteRenderer.color = Color.red;
+        }
+        else if (_colorBeforeHit.HasValue)
+        {
+            _spriteRenderer.color = _colorBeforeHit.Value;
+            _colorBeforeHit = null;
+        }
     }
 }
