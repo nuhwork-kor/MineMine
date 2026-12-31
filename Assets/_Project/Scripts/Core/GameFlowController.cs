@@ -1,0 +1,323 @@
+using System;
+using UnityEngine;
+
+public enum GameFlowState
+{
+    Hub,
+    Running,
+    Result,
+    PausedForEvent
+}
+
+// 한 런의 정산 결과. ResultPopupView 표시와 런 종료 시 저장(GameBootstrap)에서 그대로 소비한다.
+[Serializable]
+public struct RunResult
+{
+    public int oresBroken;
+    public int goldEarned;
+    public int oreXp;
+    public int clearBonusXp;
+    public bool isBoardCleared;
+}
+
+/// <summary>
+/// 10초 런의 상태(Hub/Running/Result/PausedForEvent), 타이머, 한 판 고정 판 완주 판정,
+/// 오토 런(판 초기화 + 타이머 리셋 후 다음 런 자동 시작)을 한 곳에서 관리한다.
+/// 오토 런은 자동 채굴이 아니라 판 초기화와 자동 시작만 뜻한다.
+/// </summary>
+public sealed class GameFlowController : MonoBehaviour
+{
+    private const string MissingReferenceMessage =
+        "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장 서비스와 광석 테이블을 모두 연결하세요.";
+
+    private MineConfigSO _config;
+    private OreSimulationManager _simulation;
+    private MiningCursorController _cursor;
+    private WalletService _wallet;
+    private PlayerProgressService _progress;
+    private OreDataSO[] _oreTable;
+
+    private int _oresBroken;
+    private int _oreXp;
+    private int _goldAtRunStart;
+    private int _lastDisplayedSeconds = -1;
+    private bool _pendingBoardClear;
+    private bool _isAutoRunRestart;
+
+    public GameFlowState State { get; private set; } = GameFlowState.Hub;
+    public bool IsAutoRunEnabled { get; private set; }
+    public float RemainingTime { get; private set; }
+    public int RemainingOreCount => _simulation != null ? _simulation.ActiveOreCount : 0;
+    public int TotalOreCount { get; private set; }
+    public RunResult LastRunResult { get; private set; }
+
+    public event Action<GameFlowState> StateChanged;
+    public event Action<int> RunTimerTicked;
+    public event Action<int, int> BoardCountChanged;
+    public event Action<bool> AutoRunChanged;
+    public event Action<RunResult> RunEnded;
+
+    public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
+                           WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable)
+    {
+        if (config == null || simulation == null || cursor == null || wallet == null || progress == null || oreTable == null)
+        {
+            Debug.LogError(MissingReferenceMessage, this);
+            return;
+        }
+
+        // 재초기화로 OreBroken 구독이 겹치지 않게 이전 시뮬레이션에서 먼저 해제한다.
+        if (_simulation != null)
+        {
+            _simulation.OreBroken -= HandleOreBroken;
+        }
+
+        _config = config;
+        _simulation = simulation;
+        _cursor = cursor;
+        _wallet = wallet;
+        _progress = progress;
+        _oreTable = oreTable;
+
+        _simulation.OreBroken += HandleOreBroken;
+        _simulation.ClearOres();
+        _cursor.SetMiningEnabled(false);
+        State = GameFlowState.Hub;
+        StateChanged?.Invoke(GameFlowState.Hub);
+    }
+
+    // Hub·Result에서 시작하거나, 오토 런 재시작으로 EndRun 내부에서만 다시 불린다.
+    public void StartRun()
+    {
+        if (_config == null || (State != GameFlowState.Hub && State != GameFlowState.Result && !_isAutoRunRestart))
+        {
+            return;
+        }
+
+        _simulation.ClearOres();
+        // 스폰 영역은 원점 중심이며 크기는 SO 필드에서 읽는다 (매직 넘버 금지).
+        var area = new Rect(
+            -_config.SpawnAreaWidth * 0.5f,
+            -_config.SpawnAreaHeight * 0.5f,
+            _config.SpawnAreaWidth,
+            _config.SpawnAreaHeight);
+        int spawned = _simulation.SpawnOres(_oreTable, _config.DefaultOreCount, area);
+        if (spawned == 0)
+        {
+            Debug.LogError("Ore Table에 가중치가 양수인 일반 광석이 필요합니다.", this);
+            State = GameFlowState.Hub;
+            StateChanged?.Invoke(GameFlowState.Hub);
+            return;
+        }
+
+        TotalOreCount = spawned;
+        _oresBroken = 0;
+        _oreXp = 0;
+        _goldAtRunStart = _wallet.Gold;
+        _pendingBoardClear = false;
+
+        RemainingTime = _config.RunDurationSeconds;
+        _lastDisplayedSeconds = -1;
+        State = GameFlowState.Running;
+        _cursor.SetMiningEnabled(true);
+        BoardCountChanged?.Invoke(spawned, spawned);
+        StateChanged?.Invoke(GameFlowState.Running);
+
+        // HUD가 런 시작 직후 남은 초를 바로 보여 주도록 표시용 초를 1회 강제로 발행한다.
+        int initialSeconds = Mathf.CeilToInt(RemainingTime);
+        _lastDisplayedSeconds = initialSeconds;
+        RunTimerTicked?.Invoke(initialSeconds);
+    }
+
+    public void SetAutoRunEnabled(bool isEnabled)
+    {
+        if (IsAutoRunEnabled == isEnabled)
+        {
+            return;
+        }
+
+        // 토글 자체는 진행 중인 런을 방해하지 않고, 런 종료 시점에만 적용된다.
+        IsAutoRunEnabled = isEnabled;
+        AutoRunChanged?.Invoke(isEnabled);
+    }
+
+    // HUD [Leave Mine] — 진행 중인 런을 지금 끝내고 결과/요약으로 간다.
+    public void RequestLeaveMine()
+    {
+        if (State != GameFlowState.Running)
+        {
+            return;
+        }
+
+        // 오토 런 중이어도 [광산 나가기]는 결과 팝업으로 나와야 하므로 먼저 끈다.
+        SetAutoRunEnabled(false);
+        EndRun(false);
+    }
+
+    public void RequestGoToHub()
+    {
+        if (State != GameFlowState.Result)
+        {
+            return;
+        }
+
+        State = GameFlowState.Hub;
+        StateChanged?.Invoke(GameFlowState.Hub);
+    }
+
+    public void RequestRunAgain()
+    {
+        if (State != GameFlowState.Result)
+        {
+            return;
+        }
+
+        StartRun();
+    }
+
+    public void RequestAutoRun()
+    {
+        if (State != GameFlowState.Result)
+        {
+            return;
+        }
+
+        SetAutoRunEnabled(true);
+        StartRun();
+    }
+
+    // Week 3 희귀 광석 클로즈업 훅. 일시정지 중에는 Update()가 돌지 않아 타이머와 완주 처리가 보류된다.
+    public void SetPausedForRareEvent(bool isPaused)
+    {
+        if (_config == null)
+        {
+            return;
+        }
+
+        if (isPaused)
+        {
+            if (State != GameFlowState.Running)
+            {
+                return;
+            }
+
+            State = GameFlowState.PausedForEvent;
+            _cursor.SetMiningEnabled(false);
+            StateChanged?.Invoke(State);
+            return;
+        }
+
+        if (State != GameFlowState.PausedForEvent)
+        {
+            return;
+        }
+
+        State = GameFlowState.Running;
+        _cursor.SetMiningEnabled(true);
+        StateChanged?.Invoke(State);
+    }
+
+    private void Update()
+    {
+        if (State != GameFlowState.Running)
+        {
+            return;
+        }
+
+        if (_pendingBoardClear)
+        {
+            EndRun(true);
+            return;
+        }
+
+        RemainingTime -= Time.deltaTime;
+        if (RemainingTime <= 0f)
+        {
+            RemainingTime = 0f;
+            PublishDisplayedSeconds(0);
+            EndRun(false);
+            return;
+        }
+
+        // 표시용 정수 초가 바뀔 때만 발행한다 (10초 런이면 초당 1회, 매 프레임 발행 금지).
+        PublishDisplayedSeconds(Mathf.CeilToInt(RemainingTime));
+    }
+
+    private void PublishDisplayedSeconds(int seconds)
+    {
+        if (_lastDisplayedSeconds == seconds)
+        {
+            return;
+        }
+
+        _lastDisplayedSeconds = seconds;
+        RunTimerTicked?.Invoke(seconds);
+    }
+
+    private void HandleOreBroken(OreInstance ore)
+    {
+        if (State != GameFlowState.Running)
+        {
+            return;
+        }
+
+        _oresBroken++;
+        // XP 적립은 PlayerProgressService가 OreCollected에서 이미 한다. 여기서는 완주 보너스 계산용 합계만 센다.
+        _oreXp += _config.BaseXpPerOre;
+
+        if (_simulation.ActiveOreCount == 0)
+        {
+            // OreBroken은 ApplyDamageInCircle이 활성 목록을 순회하는 도중에 발생한다.
+            // 여기서 바로 ClearOres()/SpawnOres()를 부르면 순회 중인 버퍼가 바뀌므로 다음 Update()에서 처리한다.
+            _pendingBoardClear = true;
+        }
+
+        BoardCountChanged?.Invoke(_simulation.ActiveOreCount, TotalOreCount);
+    }
+
+    private void EndRun(bool isBoardCleared)
+    {
+        if (State != GameFlowState.Running && State != GameFlowState.PausedForEvent)
+        {
+            return;
+        }
+
+        int clearBonusXp = isBoardCleared ? _progress.AddClearBonusXp(_oreXp, _config.ClearBonusXpMultiplier) : 0;
+        var result = new RunResult
+        {
+            oresBroken = _oresBroken,
+            goldEarned = _wallet.Gold - _goldAtRunStart,
+            oreXp = _oreXp,
+            clearBonusXp = clearBonusXp,
+            isBoardCleared = isBoardCleared
+        };
+        LastRunResult = result;
+        _pendingBoardClear = false;
+
+        _simulation.ClearOres();
+        _cursor.SetMiningEnabled(false);
+
+        RunEnded?.Invoke(result);
+
+        if (IsAutoRunEnabled)
+        {
+            // 결과 화면을 거치지 않고 판 초기화 + 타이머 리셋으로 다음 런을 바로 이어 간다.
+            _isAutoRunRestart = true;
+            StartRun();
+            _isAutoRunRestart = false;
+            return;
+        }
+
+        State = GameFlowState.Result;
+        BoardCountChanged?.Invoke(0, TotalOreCount);
+        StateChanged?.Invoke(GameFlowState.Result);
+    }
+
+    private void OnDestroy()
+    {
+        if (_simulation != null)
+        {
+            _simulation.OreBroken -= HandleOreBroken;
+        }
+    }
+}

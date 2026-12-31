@@ -15,6 +15,8 @@ public sealed class MiningCursorController : MonoBehaviour
     private OreSimulationManager _simulation;
     private Vector2 _screenPosition;
     private float _tickTimer;
+    // 허브/결과/희귀 이벤트 중에는 배경을 눌러도 광석이 깎이지 않도록 막는다.
+    private bool _isMiningEnabled = true;
 
     public Vector2 CursorWorldPosition { get; private set; }
     public float CurrentRadius { get; private set; }
@@ -57,8 +59,28 @@ public sealed class MiningCursorController : MonoBehaviour
         }
     }
 
+    public void SetMiningEnabled(bool isEnabled)
+    {
+        _isMiningEnabled = isEnabled;
+        if (!isEnabled && IsPointerHeld)
+        {
+            // 끄는 즉시 커서 링·틱·가이드 라인을 내려 화면에 남지 않게 한다.
+            StopMining();
+        }
+    }
+
     private void Update()
     {
+        if (!_isMiningEnabled)
+        {
+            if (IsPointerHeld)
+            {
+                StopMining();
+            }
+
+            return;
+        }
+
         Pointer pointer = Pointer.current;
         if (pointer == null || !pointer.press.isPressed || _config == null || _simulation == null || _camera == null)
         {
