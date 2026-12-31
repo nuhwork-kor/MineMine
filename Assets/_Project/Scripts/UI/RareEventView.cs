@@ -44,7 +44,7 @@ public sealed class RareEventView : MonoBehaviour
 
         if (_oreImage != null)
         {
-            _oreImage.sprite = data != null ? data.Sprite : null;
+            _oreImage.sprite = data != null ? data.CloseUpSprite : null;
             _oreImage.preserveAspect = true;
         }
 
