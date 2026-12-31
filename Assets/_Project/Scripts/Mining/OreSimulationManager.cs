@@ -172,6 +172,55 @@ public sealed class OreSimulationManager : MonoBehaviour
         }
     }
 
+    // 드론이 다른 드론과 겹치지 않도록, 아직 아무도 노리지 않은 가장 가까운 살아 있는 광석을 찾는다.
+    // 모든 광석이 이미 다른 드론의 목표라면 가장 가까운 광석이라도 반환해 드론이 멈추지 않게 한다.
+    public bool TryFindNearestOre(Vector2 position, List<OreInstance> claimedOres, out OreInstance target)
+    {
+        target = null;
+        if (!IsInitialized || _activeOres.Count == 0)
+        {
+            return false;
+        }
+
+        bool hasClaimed = claimedOres != null && claimedOres.Count > 0;
+        OreInstance nearestClaimed = null;
+        float nearestClaimedSqr = float.MaxValue;
+        float nearestSqr = float.MaxValue;
+        for (int i = 0; i < _activeOres.Count; i++)
+        {
+            OreInstance ore = _activeOres[i].Ore;
+            if (!ore.IsAlive)
+            {
+                continue;
+            }
+
+            float sqrDistance = (ore.Position - position).sqrMagnitude;
+            if (hasClaimed && claimedOres.Contains(ore))
+            {
+                if (sqrDistance < nearestClaimedSqr)
+                {
+                    nearestClaimed = ore;
+                    nearestClaimedSqr = sqrDistance;
+                }
+
+                continue;
+            }
+
+            if (sqrDistance < nearestSqr)
+            {
+                target = ore;
+                nearestSqr = sqrDistance;
+            }
+        }
+
+        if (target == null)
+        {
+            target = nearestClaimed;
+        }
+
+        return target != null;
+    }
+
     public void ClearOres()
     {
         for (int i = 0; i < _activeOres.Count; i++)

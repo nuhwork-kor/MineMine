@@ -4,8 +4,6 @@ using Random = UnityEngine.Random;
 
 public sealed class DroneController : MonoBehaviour
 {
-    private const float ArrivalDistance = 0.1f;
-
     [Header("View")]
     [SerializeField] private Transform _droneRoot;
     [SerializeField] private SpriteRenderer _dronePrefab;
@@ -16,7 +14,7 @@ public sealed class DroneController : MonoBehaviour
         internal readonly Transform Transform;
         internal readonly GameObject GameObject;
         internal Vector2 Position;
-        internal Vector2 Target;
+        internal OreInstance Target;
         internal float TickTimer;
 
         internal DroneView(SpriteRenderer renderer)
@@ -29,10 +27,10 @@ public sealed class DroneController : MonoBehaviour
 
     private readonly Stack<DroneView> _pool = new();
     private readonly Queue<DroneView> _activeDrones = new();
+    private readonly List<OreInstance> _claimedTargets = new();
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
     private Sprite _fallbackSprite;
-    private Rect _patrolArea;
     private EffectiveStats _stats;
 
     public int ActiveDroneCount => _activeDrones.Count;
@@ -53,16 +51,16 @@ public sealed class DroneController : MonoBehaviour
         }
 
         _stats = stats;
-        // 채굴 지름보다 좁은 축은 중앙에 고정해 목표점의 최소·최대 좌표가 뒤집히지 않게 한다.
-        float width = Mathf.Max(0f, spawnArea.width - stats.DroneRadius * 2f);
-        float height = Mathf.Max(0f, spawnArea.height - stats.DroneRadius * 2f);
-        _patrolArea = new Rect(0f, 0f, width, height) { center = spawnArea.center };
+        // 목표를 다시 찾을 때마다 제외 목록이 새로 커지지 않도록 드론 수만큼 미리 잡아 둔다.
+        if (_claimedTargets.Capacity < stats.DroneCount)
+        {
+            _claimedTargets.Capacity = stats.DroneCount;
+        }
 
         for (int i = 0; i < stats.DroneCount; i++)
         {
             DroneView drone = _pool.Count > 0 ? _pool.Pop() : CreateView();
             drone.Position = RandomPoint(spawnArea);
-            drone.Target = RandomPoint(_patrolArea);
             drone.TickTimer = 0f;
             drone.Transform.position = drone.Position;
             drone.GameObject.SetActive(true);
@@ -80,14 +78,17 @@ public sealed class DroneController : MonoBehaviour
         float interval = _config.DroneTickInterval;
         foreach (DroneView drone in _activeDrones)
         {
-            if (_stats.DroneSpeed > 0f)
+            // 목표가 없거나 깨졌을 때만 다시 찾는다. 살아 있는 목표는 매 프레임 재탐색하지 않는다.
+            if (drone.Target == null || !drone.Target.IsAlive)
             {
-                drone.Position = Vector2.MoveTowards(drone.Position, drone.Target, _stats.DroneSpeed * deltaTime);
+                CollectClaimedTargets(drone);
+                drone.Target = _simulation.TryFindNearestOre(drone.Position, _claimedTargets, out OreInstance target) ? target : null;
+            }
+
+            if (drone.Target != null && _stats.DroneSpeed > 0f)
+            {
+                drone.Position = Vector2.MoveTowards(drone.Position, drone.Target.Position, _stats.DroneSpeed * deltaTime);
                 drone.Transform.position = drone.Position;
-                if ((drone.Position - drone.Target).sqrMagnitude <= ArrivalDistance * ArrivalDistance)
-                {
-                    drone.Target = RandomPoint(_patrolArea);
-                }
             }
 
             drone.TickTimer += deltaTime;
@@ -107,11 +108,24 @@ public sealed class DroneController : MonoBehaviour
         }
     }
 
+    private void CollectClaimedTargets(DroneView self)
+    {
+        _claimedTargets.Clear();
+        foreach (DroneView other in _activeDrones)
+        {
+            if (other != self && other.Target != null && other.Target.IsAlive)
+            {
+                _claimedTargets.Add(other.Target);
+            }
+        }
+    }
+
     public void Clear()
     {
         while (_activeDrones.Count > 0)
         {
             DroneView drone = _activeDrones.Dequeue();
+            drone.Target = null;
             if (drone.GameObject != null)
             {
                 drone.GameObject.SetActive(false);
