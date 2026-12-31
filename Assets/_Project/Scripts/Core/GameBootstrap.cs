@@ -28,6 +28,14 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private DroneController _droneController;
     [SerializeField] private BombService _bombService;
 
+    [Header("Rare Event (Week 3)")]
+    [SerializeField] private RareEventController _rareEventController;
+    [SerializeField] private RareEventView _rareEventView;
+
+    [Header("Feedback (Week 3)")]
+    [SerializeField] private AudioService _audioService;
+    [SerializeField] private GameFeelService _gameFeelService;
+
     [Header("Flow & UI")]
     [SerializeField] private GameFlowController _flow;
     [SerializeField] private HudView _hudView;
@@ -48,6 +56,7 @@ public sealed class GameBootstrap : MonoBehaviour
     private HudPresenter _hudPresenter;
     private HubPresenter _hubPresenter;
     private EncyclopediaPresenter _encyclopediaPresenter;
+    private RareEventPresenter _rarePresenter;
 
     private void Start()
     {
@@ -81,8 +90,23 @@ public sealed class GameBootstrap : MonoBehaviour
         _progress.Initialize(_pickupService);
         _settings.Initialize(_cursor);
 
+        // SettingsService에 사운드 토글이 생기면 여기서 저장된 값을 연결한다.
+        _audioService?.SetSoundEnabled(true);
+        _gameFeelService?.Initialize(_flow);
+        _simulation.OreBroken += HandleOreBrokenFeedback;
+
+        // 탭을 받을 화면이 없는 기존 씬에서는 클로즈업에 진입하지 않는다.
+        bool hasRareEvent = _rareEventController != null && _rareEventView != null;
+        if (hasRareEvent)
+        {
+            _rareEventController.Initialize(_config, _simulation, _flow, _wallet, _progress,
+                _audioService, _gameFeelService, _oreRoot);
+            _rarePresenter = new RareEventPresenter();
+            _rarePresenter.Initialize(_rareEventView, _rareEventController);
+        }
+
         _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
-            _droneController, _bombService, _zones, _saveData);
+            _droneController, _bombService, _zones, _saveData, hasRareEvent ? _rareEventController : null);
         _flow.ZoneSelectionChanged += SaveAll;
 
         _hudPresenter = new HudPresenter();
@@ -114,8 +138,19 @@ public sealed class GameBootstrap : MonoBehaviour
         }
     }
 
+    private void HandleOreBrokenFeedback(OreInstance ore)
+    {
+        _audioService?.PlayBreak();
+        if (ore != null)
+        {
+            _gameFeelService?.PlayBreak(ore.Position);
+        }
+    }
+
     private void HandleRunEnded(RunResult result)
     {
+        _audioService?.StopRareLoop();
+        _gameFeelService?.StopAll();
         // 런이 정산될 때마다 저장해 앱이 갑자기 종료되어도 보상을 잃지 않게 한다.
         SaveAll();
     }
@@ -140,6 +175,16 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_simulation != null)
+        {
+            _simulation.OreBroken -= HandleOreBrokenFeedback;
+        }
+
+        _rarePresenter?.Dispose();
+        _rareEventController?.OnRunEnded();
+        _gameFeelService?.StopAll();
+        _audioService?.StopRareLoop();
+
         if (_flow != null)
         {
             _flow.RunEnded -= HandleRunEnded;

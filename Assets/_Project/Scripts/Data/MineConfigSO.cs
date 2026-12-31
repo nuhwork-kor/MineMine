@@ -32,6 +32,12 @@ public sealed class MineConfigSO : ScriptableObject
     [SerializeField, Min(MinimumPositiveValue)] private float _runDurationSeconds = 10f;
     [SerializeField, Range(0f, 1f)] private float _rareOreEventChancePerRun = 0.01f;
 
+    [Header("Rare Event")]
+    [SerializeField, Min(1)] private int _rareEventTapCount = 5;
+    [SerializeField, Min(0)] private int _rareEventGoldReward = 50;
+    [SerializeField, Min(0)] private int _rareEventBonusXp = 10;
+    [SerializeField, Min(0f)] private float _rareEventJackpotHoldSeconds = 0.6f;
+
     [Header("Spawn")]
     [SerializeField, Min(1f)] private float _spawnAreaWidth = 5f;
     [SerializeField, Min(1f)] private float _spawnAreaHeight = 3f;
@@ -59,6 +65,10 @@ public sealed class MineConfigSO : ScriptableObject
     public int DefaultOreCount => _defaultOreCount;
     public float RunDurationSeconds => _runDurationSeconds;
     public float RareOreEventChancePerRun => _rareOreEventChancePerRun;
+    public int RareEventTapCount => _rareEventTapCount;
+    public int RareEventGoldReward => _rareEventGoldReward;
+    public int RareEventBonusXp => _rareEventBonusXp;
+    public float RareEventJackpotHoldSeconds => _rareEventJackpotHoldSeconds;
     public float SpawnAreaWidth => _spawnAreaWidth;
     public float SpawnAreaHeight => _spawnAreaHeight;
     public float ClearBonusXpMultiplier => _clearBonusXpMultiplier;
@@ -83,6 +93,10 @@ public sealed class MineConfigSO : ScriptableObject
         _defaultOreCount = Mathf.Max(1, _defaultOreCount);
         _runDurationSeconds = Mathf.Max(MinimumPositiveValue, _runDurationSeconds);
         _rareOreEventChancePerRun = Mathf.Clamp01(_rareOreEventChancePerRun);
+        _rareEventTapCount = Mathf.Max(1, _rareEventTapCount);
+        _rareEventGoldReward = Mathf.Max(0, _rareEventGoldReward);
+        _rareEventBonusXp = Mathf.Max(0, _rareEventBonusXp);
+        _rareEventJackpotHoldSeconds = Mathf.Max(0f, _rareEventJackpotHoldSeconds);
         _spawnAreaWidth = Mathf.Max(1f, _spawnAreaWidth);
         _spawnAreaHeight = Mathf.Max(1f, _spawnAreaHeight);
         _clearBonusXpMultiplier = Mathf.Max(1f, _clearBonusXpMultiplier);

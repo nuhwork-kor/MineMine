@@ -181,7 +181,10 @@ public sealed class HubPresenter : IDisposable
             }
 
             int level = _upgrades.GetSkillLevel(node.Id);
-            string text = $"{node.DisplayName}  Lv {level}/{node.MaxLevel}\n{node.StatType} +{node.ValuePerLevel}/Lv  ({node.SkillPointCost} SP)";
+            string effect = node.StatType == MasteryStatType.Bomb || node.ValuePerLevel <= 0f
+                ? (level >= node.MaxLevel ? "Bomb unlocked" : "Unlocks bomb")
+                : $"{node.StatType} +{node.ValuePerLevel}/Lv";
+            string text = $"{node.DisplayName}  Lv {level}/{node.MaxLevel}\n{effect}\n({node.SkillPointCost} SP)";
             _view.SetSkillNode(i, text, _upgrades.CanUpgradeSkill(node.Id));
         }
     }

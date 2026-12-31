@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 public enum GameFlowState
 {
@@ -26,6 +27,8 @@ public struct RunResult
 /// 오토 런(판 초기화 + 타이머 리셋 후 다음 런 자동 시작)을 한 곳에서 관리한다.
 /// 오토 런은 자동 채굴이 아니라 판 초기화와 자동 시작만 뜻한다.
 /// </summary>
+// 종료 프레임에도 커서·드론·폭탄의 파쇄에 따른 일시정지를 타이머 정산보다 먼저 반영한다.
+[DefaultExecutionOrder(100)]
 public sealed class GameFlowController : MonoBehaviour
 {
     private const string MissingReferenceMessage =
@@ -44,6 +47,7 @@ public sealed class GameFlowController : MonoBehaviour
     private UpgradeService _upgrades;
     private DroneController _droneController;
     private BombService _bombService;
+    private RareEventController _rareEventController;
     private MineZoneSO[] _zones;
     private SaveData _saveData;
     private string _selectedZoneId;
@@ -77,7 +81,7 @@ public sealed class GameFlowController : MonoBehaviour
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
                            WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades,
                            DroneController drone = null, BombService bomb = null,
-                           MineZoneSO[] zones = null, SaveData saveData = null)
+                           MineZoneSO[] zones = null, SaveData saveData = null, RareEventController rareEvent = null)
     {
         if (config == null || simulation == null || cursor == null || wallet == null ||
             progress == null || oreTable == null || upgrades == null)
@@ -89,6 +93,7 @@ public sealed class GameFlowController : MonoBehaviour
         // 재초기화로 OreBroken 구독이 겹치지 않게 이전 시뮬레이션에서 먼저 해제한다.
         if (_simulation != null)
         {
+            _rareEventController?.OnRunEnded();
             StopAutoMiners();
             _simulation.OreBroken -= HandleOreBroken;
         }
@@ -107,6 +112,7 @@ public sealed class GameFlowController : MonoBehaviour
         _upgrades = upgrades;
         _droneController = drone;
         _bombService = bomb;
+        _rareEventController = rareEvent;
         _camera = _miningCamera != null ? _miningCamera : Camera.main;
         _baseOrthoSize = _camera != null ? _camera.orthographicSize : 0f;
         _hubOrthoSize = _baseOrthoSize;
@@ -226,6 +232,7 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
+        _rareEventController?.OnRunEnded();
         _simulation.ClearOres();
         // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
         EffectiveStats stats = _upgrades.GetEffectiveStats();
@@ -263,11 +270,73 @@ public sealed class GameFlowController : MonoBehaviour
         _cursor.SetMiningEnabled(true);
         BoardCountChanged?.Invoke(spawned, spawned);
         StateChanged?.Invoke(GameFlowState.Running);
+        if (State != GameFlowState.Running)
+        {
+            return;
+        }
+
+        TrySpawnRareOre(stats, area);
 
         // HUD가 런 시작 직후 남은 초를 바로 보여 주도록 표시용 초를 1회 강제로 발행한다.
         int initialSeconds = Mathf.CeilToInt(RemainingTime);
         _lastDisplayedSeconds = initialSeconds;
         RunTimerTicked?.Invoke(initialSeconds);
+    }
+
+    private void TrySpawnRareOre(EffectiveStats stats, Rect area)
+    {
+        MineZoneSO zone = SelectedZone;
+        if (_rareEventController == null || !_rareEventController.isActiveAndEnabled ||
+            zone == null || zone.RareEventOres.Count == 0)
+        {
+            return;
+        }
+
+        float chance = Mathf.Clamp01(_config.RareOreEventChancePerRun + stats.Luck);
+        if (chance <= 0f || (chance < 1f && Random.value >= chance))
+        {
+            return;
+        }
+
+        OreDataSO data = PickRareOre(zone.RareEventOres);
+        if (data == null)
+        {
+            return;
+        }
+
+        var position = new Vector2(Random.Range(area.xMin, area.xMax), Random.Range(area.yMin, area.yMax));
+        OreInstance ore = _simulation.SpawnOre(data, position);
+        if (ore == null)
+        {
+            return;
+        }
+
+        TotalOreCount++;
+        _rareEventController.BeginTelegraph(ore);
+        BoardCountChanged?.Invoke(_simulation.ActiveOreCount, TotalOreCount);
+    }
+
+    private static OreDataSO PickRareOre(IReadOnlyList<OreDataSO> ores)
+    {
+        // 유효 후보가 n개째일 때 1/n 확률로 교체하면 임시 목록 없이 균등하게 하나를 뽑는다.
+        OreDataSO selected = null;
+        int count = 0;
+        for (int i = 0; i < ores.Count; i++)
+        {
+            OreDataSO data = ores[i];
+            if (data == null || !data.IsRareEvent)
+            {
+                continue;
+            }
+
+            count++;
+            if (Random.Range(0, count) == 0)
+            {
+                selected = data;
+            }
+        }
+
+        return selected;
     }
 
     public void SetAutoRunEnabled(bool isEnabled)
@@ -377,7 +446,10 @@ public sealed class GameFlowController : MonoBehaviour
         {
             RemainingTime = 0f;
             PublishDisplayedSeconds(0);
-            EndRun(false);
+            if (State == GameFlowState.Running && !_pendingBoardClear)
+            {
+                EndRun(false);
+            }
             return;
         }
 
@@ -415,6 +487,10 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         BoardCountChanged?.Invoke(_simulation.ActiveOreCount, TotalOreCount);
+        if (ore.IsRareEvent && _rareEventController != null && _rareEventController.IsTracking(ore))
+        {
+            _rareEventController.BeginCloseUp(ore);
+        }
     }
 
     private void EndRun(bool isBoardCleared)
@@ -436,6 +512,7 @@ public sealed class GameFlowController : MonoBehaviour
         LastRunResult = result;
         _pendingBoardClear = false;
 
+        _rareEventController?.OnRunEnded();
         StopAutoMiners();
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
@@ -465,6 +542,7 @@ public sealed class GameFlowController : MonoBehaviour
 
     private void OnDestroy()
     {
+        _rareEventController?.OnRunEnded();
         if (_upgrades != null)
         {
             _upgrades.UpgradeChanged -= HandleUpgradeChanged;
