@@ -88,10 +88,9 @@ public sealed class GameBootstrap : MonoBehaviour
         _pickupService.Initialize(_simulation, _bagTarget);
         _wallet.Initialize(_pickupService);
         _progress.Initialize(_pickupService);
-        _settings.Initialize(_cursor);
-
-        // SettingsService에 사운드 토글이 생기면 여기서 저장된 값을 연결한다.
-        _audioService?.SetSoundEnabled(true);
+        // 저장된 사운드 ON/OFF 값을 한 번에 적용하고, 이후 토글 변경도 SettingsService가 AudioService에 전달한다.
+        _settings.Initialize(_cursor, _audioService);
+        _settings.SoundEnabledChanged += HandleSoundEnabledChanged;
         _gameFeelService?.Initialize(_flow);
         _simulation.OreBroken += HandleOreBrokenFeedback;
 
@@ -145,6 +144,12 @@ public sealed class GameBootstrap : MonoBehaviour
         {
             _gameFeelService?.PlayBreak(ore.Position);
         }
+    }
+
+    private void HandleSoundEnabledChanged(bool isEnabled)
+    {
+        // 사운드 토글 직후 바로 저장해 앱이 갑자기 종료되어도 설정이 남게 한다.
+        SaveAll();
     }
 
     private void HandleRunEnded(RunResult result)
@@ -205,6 +210,11 @@ public sealed class GameBootstrap : MonoBehaviour
         _encyclopediaPresenter?.Dispose();
         _hudPresenter?.Dispose();
         _hudPresenter = null;
+        if (_settings != null)
+        {
+            _settings.SoundEnabledChanged -= HandleSoundEnabledChanged;
+        }
+
         _settings?.Dispose();
         _mastery?.Dispose();
         _progress?.Dispose();
