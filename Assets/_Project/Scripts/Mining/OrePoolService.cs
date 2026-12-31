@@ -19,7 +19,8 @@ public sealed class OrePoolService : IDisposable
             return;
         }
 
-        maxSize = Math.Max(1, maxSize);
+        // 부트스트랩의 0은 무제한이다. 한 판의 광석을 모두 반환해도 뷰를 보관한다.
+        maxSize = maxSize == 0 ? int.MaxValue : Math.Max(1, maxSize);
         defaultCapacity = Math.Min(Math.Max(0, defaultCapacity), maxSize);
 
         _pool = new ObjectPool<OreView>(
@@ -80,6 +81,10 @@ public sealed class OrePoolService : IDisposable
 
     private static void OnDestroy(OreView view)
     {
-        Object.Destroy(view.gameObject);
+        // 씬 종료 시 풀보다 광석의 부모가 먼저 파괴될 수 있다.
+        if (view != null)
+        {
+            Object.Destroy(view.gameObject);
+        }
     }
 }
