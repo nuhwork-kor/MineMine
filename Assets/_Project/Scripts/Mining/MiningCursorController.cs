@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Random = UnityEngine.Random;
 
 public sealed class MiningCursorController : MonoBehaviour
 {
@@ -17,6 +18,8 @@ public sealed class MiningCursorController : MonoBehaviour
     private float _tickTimer;
     private float _tickInterval;
     private int _tickDamage;
+    private float _critChance;
+    private float _critDamageMultiplier;
     // 허브/결과/희귀 이벤트 중에는 배경을 눌러도 광석이 깎이지 않도록 막는다.
     private bool _isMiningEnabled = true;
 
@@ -45,6 +48,7 @@ public sealed class MiningCursorController : MonoBehaviour
         IsTouchOffsetEnabled = isTouchOffsetEnabled;
         _tickDamage = config.BaseTickDamage;
         _tickInterval = config.TickInterval;
+        _critChance = 0f;
         CurrentRadius = Mathf.Max(config.MinMiningRadius, config.BaseMiningRadius);
         _cursorVisual.localScale = Vector3.one * (CurrentRadius * 2f);
         if (_offsetLine != null)
@@ -54,7 +58,7 @@ public sealed class MiningCursorController : MonoBehaviour
         }
     }
 
-    public void ApplyStats(float miningRadius, int tickDamage, float tickInterval)
+    public void ApplyStats(float miningRadius, int tickDamage, float tickInterval, float critChance)
     {
         if (_config == null)
         {
@@ -65,6 +69,8 @@ public sealed class MiningCursorController : MonoBehaviour
         _cursorVisual.localScale = Vector3.one * (CurrentRadius * 2f);
         _tickDamage = Mathf.Max(1, tickDamage);
         _tickInterval = Mathf.Max(_config.MinTickInterval, tickInterval);
+        _critChance = Mathf.Clamp01(critChance);
+        _critDamageMultiplier = Mathf.Max(1f, _config.CritDamageMultiplier);
     }
 
     public void SetTouchOffsetEnabled(bool isEnabled)
@@ -128,7 +134,14 @@ public sealed class MiningCursorController : MonoBehaviour
         while (interval > 0f && _tickTimer >= interval)
         {
             _tickTimer -= interval;
-            _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, _tickDamage);
+            // 같은 틱에 맞는 모든 광석이 하나의 치명타 판정을 공유한다.
+            int damage = _tickDamage;
+            if (_critChance > 0f && Random.value < _critChance)
+            {
+                damage = Mathf.Max(_tickDamage + 1, Mathf.RoundToInt(_tickDamage * _critDamageMultiplier));
+            }
+
+            _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, damage);
         }
     }
 

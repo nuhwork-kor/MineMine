@@ -149,7 +149,8 @@ public sealed class UpgradeService
             SpawnAreaHeight = _config.SpawnAreaHeight,
             Luck = GetBonus(MasteryStatType.Luck),
             ValueMultiplier = 1f + GetBonus(MasteryStatType.ValueMultiplier),
-            CritChance = GetBonus(MasteryStatType.CritChance)
+            CritChance = GetBonus(MasteryStatType.CritChance),
+            BombLevel = GetBombSkillLevel()
         };
 
         foreach (FacilityUpgradeSO facility in _facilities)
@@ -187,6 +188,21 @@ public sealed class UpgradeService
 
         stats.ValueMultiplier = Mathf.Max(0f, stats.ValueMultiplier);
         return stats;
+    }
+
+    private int GetBombSkillLevel()
+    {
+        // 폭탄 노드의 수치 보너스는 0이므로 습득한 스킬 레벨 자체를 합산한다.
+        int level = 0;
+        foreach (SkillNodeSO node in _skillNodes)
+        {
+            if (node.StatType == MasteryStatType.Bomb)
+            {
+                level += GetSkillLevel(node.Id);
+            }
+        }
+
+        return level;
     }
 
     private float GetBonus(MasteryStatType type)

@@ -37,6 +37,8 @@ public sealed class GameFlowController : MonoBehaviour
     private PlayerProgressService _progress;
     private OreDataSO[] _oreTable;
     private UpgradeService _upgrades;
+    private DroneController _droneController;
+    private BombService _bombService;
 
     private int _oresBroken;
     private int _oreXp;
@@ -59,7 +61,8 @@ public sealed class GameFlowController : MonoBehaviour
     public event Action<RunResult> RunEnded;
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
-                           WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades)
+                           WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades,
+                           DroneController drone = null, BombService bomb = null)
     {
         if (config == null || simulation == null || cursor == null || wallet == null ||
             progress == null || oreTable == null || upgrades == null)
@@ -71,6 +74,7 @@ public sealed class GameFlowController : MonoBehaviour
         // 재초기화로 OreBroken 구독이 겹치지 않게 이전 시뮬레이션에서 먼저 해제한다.
         if (_simulation != null)
         {
+            StopAutoMiners();
             _simulation.OreBroken -= HandleOreBroken;
         }
 
@@ -81,10 +85,13 @@ public sealed class GameFlowController : MonoBehaviour
         _progress = progress;
         _oreTable = oreTable;
         _upgrades = upgrades;
+        _droneController = drone;
+        _bombService = bomb;
 
         _simulation.OreBroken += HandleOreBroken;
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
+        StopAutoMiners();
         State = GameFlowState.Hub;
         StateChanged?.Invoke(GameFlowState.Hub);
     }
@@ -101,7 +108,7 @@ public sealed class GameFlowController : MonoBehaviour
         // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
         EffectiveStats stats = _upgrades.GetEffectiveStats();
         _wallet.SetValueMultiplier(stats.ValueMultiplier);
-        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval);
+        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance);
         var area = new Rect(
             -stats.SpawnAreaWidth * 0.5f,
             -stats.SpawnAreaHeight * 0.5f,
@@ -116,6 +123,9 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
+        _droneController?.SetRunStats(stats, area);
+        _bombService?.SetRunStats(stats.BombLevel, area);
+        _simulation.SetAutoTickEnabled(true);
         TotalOreCount = spawned;
         _oresBroken = 0;
         _oreXp = 0;
@@ -208,6 +218,7 @@ public sealed class GameFlowController : MonoBehaviour
             }
 
             State = GameFlowState.PausedForEvent;
+            _simulation.SetAutoTickEnabled(false);
             _cursor.SetMiningEnabled(false);
             StateChanged?.Invoke(State);
             return;
@@ -219,6 +230,7 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         State = GameFlowState.Running;
+        _simulation.SetAutoTickEnabled(true);
         _cursor.SetMiningEnabled(true);
         StateChanged?.Invoke(State);
     }
@@ -300,6 +312,7 @@ public sealed class GameFlowController : MonoBehaviour
         LastRunResult = result;
         _pendingBoardClear = false;
 
+        StopAutoMiners();
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
 
@@ -317,6 +330,13 @@ public sealed class GameFlowController : MonoBehaviour
         State = GameFlowState.Result;
         BoardCountChanged?.Invoke(0, TotalOreCount);
         StateChanged?.Invoke(GameFlowState.Result);
+    }
+
+    private void StopAutoMiners()
+    {
+        _simulation.SetAutoTickEnabled(false);
+        _droneController?.Clear();
+        _bombService?.Clear();
     }
 
     private void OnDestroy()
