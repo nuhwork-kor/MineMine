@@ -7,9 +7,11 @@
 
 ## Project Context & Environment
 - **Genre**: Horizontal (가로) · Pixel Art · **Mass-Object Incremental Mining** (화면에 광석 100 → 500 → 1,500+ 개)
-- **Session Loop**: 기본 10초 런(업그레이드로 연장) → 결과/요약 → 메인 허브 이동(장비·업그레이드·상점 = 3탭 허브: 개인 스킬 / 동료·드론 / 연구소·행운) 또는 광산 계속 진행(Free Mine, [광산 나가기] 전까지 계속 채굴) → 다음 런
+- **Session Loop**: 기본 10초 런(업그레이드로 연장) → 결과/요약 → 메인 허브 이동(장비·업그레이드·상점 = 3탭 허브: 개인 스킬 / 동료·드론 / 연구소·행운) 또는 **오토 런 계속 진행(판 초기화 + 자동 재시작, [광산 나가기] 전까지 반복)** → 다음 런
 - **Core Mining**: 원형 스윕 + 주기 틱 데미지(Keep on Mining 계열) → 광석 파괴 → 풀링 픽업 → 자석 흡입(커서/수집기)
-- **Signature Event (Week 3~4)**: 희귀 광석(`OreDataSO.IsRareEvent`) — 닿으면 일시정지 후 **화면 가득 클로즈업**에서 직접 곡괭이 연타 → 잭팟 버스트. 1주차에는 `IsRareEvent` 플래그만 준비
+- **Signature Event (Week 3~4)**: 희귀 광석(`OreDataSO.IsRareEvent`, 광산별 `MineZoneSO.RareEventOres`) — 닿으면 일시정지 후 **화면 가득 클로즈업**에서 직접 곡괭이 연타 → 잭팟 버스트. 1주차에는 `IsRareEvent` 플래그와 `MineZoneSO` 데이터만 준비
+- **Ore Encyclopedia (광물 도감 / 마스터리)**: 모든 광석이 도감에 등록되고, 획득할 때마다 도감 경험치가 쌓여 마스터리 레벨이 오른다. 광석마다 패시브 스탯 보너스(`MasteryStatType`, `MasteryBonusPerLevel`)를 주며 희귀 광석일수록 강하다. 정적 정의는 읽기 전용 `OreDataSO`, 런타임 누적·레벨은 `SaveData`(`oreId` 키). 데이터·계산은 Week 2, 도감 UI 탭은 Week 3
+- **Mine Zones (데이터 주도 확장)**: 광산 1곳 = `MineZoneSO` 에셋 1개(`ZoneId`, `ZoneName`, `UnlockCost`, `RegularOres`, `RareEventOres`) — 새 광산과 그 광산 전용 희귀 광석은 **코드 수정 0줄**로 추가한다. Weeks 1–2 `Stone Mine` 1곳, Weeks 3–4 `Crystal Mine` 1곳 추가로 확장성 증명
 - **Goal**: Junior Unity Client Developer portfolio — 4-week target: 2026-12-30 ~ 2027-01-30
 - **Interview Rule**: 구조는 **신입 Unity 클라이언트 면접에서 직접 설명할 수 있을 만큼 단순**하게 유지한다. 새 이슈·PR·구조 변경에는 **"면접 설명 한 줄 (왜 이렇게 나눴는가)"** 을 반드시 붙인다.
 - **Engine / Language**: Unity 6.3 LTS (`6000.3.18f1`) / C#
@@ -23,14 +25,14 @@
 Assets/_Project/
 ├── Scripts/
 │   ├── Core/          # GameBootstrap, GameFlowController, RunTimer, AudioService, StressTestController
-│   ├── Data/          # OreDataSO, MineConfigSO, SkillNodeSO, FacilityUpgradeSO
+│   ├── Data/          # OreDataSO, MasteryStatType, MineConfigSO, MineZoneSO, SkillNodeSO, FacilityUpgradeSO
 │   ├── Mining/        # OreInstance, OreView, OrePoolService, OreSimulationManager, OreSpatialGrid,
 │   │                  # MiningCursorController, OrePickupService, OrePickupView, RareOreEventController, DroneView
-│   ├── Progression/   # WalletService, SkillTreeService, FacilityService
+│   ├── Progression/   # WalletService, SkillTreeService, FacilityService, OreMasteryService
 │   ├── Save/          # SaveData, JsonSaveService, SettingsService
 │   └── UI/            # HudView, HudPresenter, ResultPopupView, HubTabView, HubTabPresenter,
-│                      # SettingsView, SettingsPresenter, StressTestPanelView
-├── ScriptableObjects/ (Ores/, Skills/, Facilities/, Config/)
+│                      # SettingsView, SettingsPresenter, StressTestPanelView, EncyclopediaView, EncyclopediaPresenter
+├── ScriptableObjects/ (Ores/, Zones/, Skills/, Facilities/, Config/)
 ├── Prefabs/ (Ores/, Pickups/, FX/, UI/)
 ├── Art/ · Audio/ · Scenes/ (Bootstrap.unity, Game.unity)
 ```
@@ -38,9 +40,10 @@ Keep third-party assets outside `Assets/_Project/`.
 
 ## Architecture Rules (by Responsibility)
 1. **Data & Balancing -> `ScriptableObject` (읽기 전용 설정)**
-   - `OreDataSO`(Id, DisplayName, Sprite, MaxHp, Value, SpawnWeight, **`IsRareEvent`**), `MineConfigSO`(BaseMiningRadius, **MinMiningRadius**, TickInterval, BaseTickDamage, TouchOffsetY, DefaultOreCount, RunDurationSeconds, **RareOreEventChancePerRun** — `[Range(0f, 1f)]` 기본 `0.01f`), `SkillNodeSO`, `FacilityUpgradeSO`.
+   - `OreDataSO`(Id, DisplayName, Sprite, MaxHp, Value, SpawnWeight, **`IsRareEvent`**, **`MasteryStatType`**, **`MasteryBonusPerLevel`**, XP 임계치 — 도감 마스터리 정적 정의), `MineConfigSO`(BaseMiningRadius, **MinMiningRadius**, TickInterval, BaseTickDamage, TouchOffsetY, DefaultOreCount, RunDurationSeconds, **RareOreEventChancePerRun** — `[Range(0f, 1f)]` 기본 `0.01f`), **`MineZoneSO`**(ZoneId, ZoneName, UnlockCost, RegularOres, RareEventOres, 선택 BackgroundTheme), `SkillNodeSO`, `FacilityUpgradeSO`.
    - Store all tuning stats in SO assets; **no magic numbers** in code (`minMiningRadius` 등 노출된 필드로 조정).
-   - Treat SO assets as **read-only configuration**; never write runtime state (HP, position, cooldown) into SO — keep it in `OreInstance` 등 별도 런타임 모델.
+   - Treat SO assets as **read-only configuration**; never write runtime state (HP, position, cooldown, 도감 수집량/마스터리 레벨) into SO — keep it in `OreInstance`, `SaveData` 등 별도 런타임 모델.
+   - **광산(Zone) = `MineZoneSO` 에셋 1개**: 코드에 `if (zone == 1) …` 같은 zone별 분기를 넣지 않는다. 새 광산·전용 희귀 광석은 에셋 추가만으로 늘어난다. 희귀 이벤트 광석은 현재 광산의 `RareEventOres`에서만 뽑는다.
 2. **Runtime Ore State & Simulation -> Pure C# + 중앙 매니저**
    - `OreInstance`(순수 C# 런타임 데이터: HP, 위치, Data 참조) · `OreSpatialGrid`(순수 C# 2D 버킷 그리드) · `OreSimulationManager`(MonoBehaviour 1개가 모든 활성 광석을 중앙 `Update`로 틱/관리).
    - `OreView`는 표시만 담당하며 **`Update()`를 두지 않는다**. 광석마다 `Update()`/컴포넌트 탐색을 붙이지 않는다.
@@ -57,14 +60,19 @@ Keep third-party assets outside `Assets/_Project/`.
    - `OreBroken`, `OreDamaged`, `OreCollected`, `CurrencyChanged`, `RunTimerTicked` 등은 강한 타입 `event Action<...>`.
    - `OnDestroy`/`Dispose`에서 반드시 구독 해제.
 7. **Shared Services -> Bootstrap Reference Injection**
-   - `GameBootstrap`에서 공용 서비스(`OrePoolService`, `OreSimulationManager`, `MiningCursorController`, `OrePickupService`, `SettingsService`, `JsonSaveService`, `WalletService`, `SkillTreeService`, `FacilityService`, `RareOreEventController`, `GameFlowController`, `AudioService`)를 연결한다.
+   - `GameBootstrap`에서 공용 서비스(`OrePoolService`, `OreSimulationManager`, `MiningCursorController`, `OrePickupService`, `SettingsService`, `JsonSaveService`, `WalletService`, `SkillTreeService`, `FacilityService`, `OreMasteryService`, `RareOreEventController`, `GameFlowController`, `AudioService`)를 연결한다.
    - 사전 승인 없이 전역 Singleton·서비스 로케이터를 추가하지 않는다.
 8. **Save / Load -> JSON (`JsonSaveService`)**
-   - `Application.persistentDataPath`에 버전 있는 DTO `SaveData`(보유 광석, 스킬/시설 강화 레벨, `isTouchOffsetEnabled` 포함)를 저장.
+   - `Application.persistentDataPath`에 버전 있는 DTO `SaveData`(보유 광석, 스킬/시설 강화 레벨, **도감 수집량·마스터리 레벨(`oreId` 키)**, `isTouchOffsetEnabled` 포함)를 저장.
    - 누락/손상 파일은 기본값으로 안전하게 처리한다. 설정 접근은 `SettingsService` 한 곳을 통한다.
 9. **Signature Event (Week 3~4) — `RareOreEventController`**
-   - `OreDataSO.IsRareEvent`가 true인 광석에 닿으면 일반 채굴·런 타이머를 일시정지하고 **화면 가득 클로즈업 레이어**(메인 시뮬레이션 뷰 일시정지·숨김)로 전환 → 직접 곡괭이 연타 → 잭팟 버스트 → 메인 스윕 화면 복귀.
+   - `OreDataSO.IsRareEvent`가 true인 광석(현재 광산 `MineZoneSO.RareEventOres` 중에서만 등장)에 닿으면 일반 채굴·런 타이머를 일시정지하고 **화면 가득 클로즈업 레이어**(메인 시뮬레이션 뷰 일시정지·숨김)로 전환 → 직접 곡괭이 연타 → 잭팟 버스트 → 메인 스윕 화면 복귀.
    - 메인 카메라를 1,000개 오브젝트째 확대하는 방식 금지. 클로즈업 연출 오브젝트는 풀로 재사용.
+   - **런 타이머 일시정지 우선순위**: 런 타이머 종료 직전/종료 시점에 희귀 광석 클로즈업 이벤트가 시작되면 런 타이머를 즉시 일시정지하고, 이벤트가 끝날 때까지 **런 종료·판 초기화(오토 런 재시작)를 보류**한다.
+10. **Run Flow · Auto-Run — `GameFlowController` (Week 2)**
+   - 런(기본 10초, 업그레이드로 연장) 종료 시 2가지 선택지: **메인 허브로 이동** / **오토 런 계속 진행(판 초기화 + 자동 재시작)**.
+   - 오토 런: 런 보상 정산 → 활성 광석 풀 반환·판 초기화(현재 광산 `MineZoneSO.RegularOres`로 재스폰, 픽업·이펙트 정리) → 타이머를 `RunDurationSeconds` 전체로 리셋 → 다음 런 자동 시작. **[광산 나가기]** 를 누를 때까지 반복한다. (구 "Free Mine 모드" 없음 — 오토 런으로 대체)
+   - **도감 마스터리 패시브**(`OreMasteryService`: `oreId`별 수집량 → 마스터리 레벨 → `레벨 × MasteryBonusPerLevel`)도 런 시작 시 채굴 스탯에 합산한다.
 
 ## Coding Conventions
 - Types, structs, enums, properties, methods: `PascalCase`
