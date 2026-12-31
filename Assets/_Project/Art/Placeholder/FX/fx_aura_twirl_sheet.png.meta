@@ -1,2 +1,1703 @@
 fileFormatVersion: 2
 guid: 440c32e8af7f8cd4e8c24583ef2be4c0
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3929363390351550395
+    second: fx_aura_twirl_sheet_0
+  - first:
+      213: -4446099425186731982
+    second: fx_aura_twirl_sheet_1
+  - first:
+      213: 3137277438993797430
+    second: fx_aura_twirl_sheet_2
+  - first:
+      213: 2432051055752634787
+    second: fx_aura_twirl_sheet_3
+  - first:
+      213: 1549756488986252767
+    second: fx_aura_twirl_sheet_4
+  - first:
+      213: -6482870907006422570
+    second: fx_aura_twirl_sheet_5
+  - first:
+      213: 1711820143115889837
+    second: fx_aura_twirl_sheet_6
+  - first:
+      213: -3766416260923319169
+    second: fx_aura_twirl_sheet_7
+  - first:
+      213: -4411903783080430514
+    second: fx_aura_twirl_sheet_8
+  - first:
+      213: 338928159884501859
+    second: fx_aura_twirl_sheet_9
+  - first:
+      213: -594937014902645721
+    second: fx_aura_twirl_sheet_10
+  - first:
+      213: 6907629158078353816
+    second: fx_aura_twirl_sheet_11
+  - first:
+      213: -2415032540274004936
+    second: fx_aura_twirl_sheet_12
+  - first:
+      213: -4406366497855089779
+    second: fx_aura_twirl_sheet_13
+  - first:
+      213: -7125667969740259881
+    second: fx_aura_twirl_sheet_14
+  - first:
+      213: 1684795371419622637
+    second: fx_aura_twirl_sheet_15
+  - first:
+      213: -52407778929055507
+    second: fx_aura_twirl_sheet_16
+  - first:
+      213: -3548209456277353453
+    second: fx_aura_twirl_sheet_17
+  - first:
+      213: 8864625919087562415
+    second: fx_aura_twirl_sheet_18
+  - first:
+      213: -2946500790340819691
+    second: fx_aura_twirl_sheet_19
+  - first:
+      213: -2656934165752248261
+    second: fx_aura_twirl_sheet_20
+  - first:
+      213: 775848270995167253
+    second: fx_aura_twirl_sheet_21
+  - first:
+      213: 7696899056792445568
+    second: fx_aura_twirl_sheet_22
+  - first:
+      213: 6493280677289527336
+    second: fx_aura_twirl_sheet_23
+  - first:
+      213: -2537964049214980259
+    second: fx_aura_twirl_sheet_24
+  - first:
+      213: -3701820221927161379
+    second: fx_aura_twirl_sheet_25
+  - first:
+      213: -3865603217203163769
+    second: fx_aura_twirl_sheet_26
+  - first:
+      213: -3444408076922462304
+    second: fx_aura_twirl_sheet_27
+  - first:
+      213: 3087588754103794712
+    second: fx_aura_twirl_sheet_28
+  - first:
+      213: -1989384586946131518
+    second: fx_aura_twirl_sheet_29
+  - first:
+      213: 7759756901890417254
+    second: fx_aura_twirl_sheet_30
+  - first:
+      213: 809710412552240379
+    second: fx_aura_twirl_sheet_31
+  - first:
+      213: 3434611491952068209
+    second: fx_aura_twirl_sheet_32
+  - first:
+      213: 8118539654406077243
+    second: fx_aura_twirl_sheet_33
+  - first:
+      213: -7552733761951531511
+    second: fx_aura_twirl_sheet_34
+  - first:
+      213: -3045169869377326970
+    second: fx_aura_twirl_sheet_35
+  - first:
+      213: -2699100014106184269
+    second: fx_aura_twirl_sheet_36
+  - first:
+      213: 7078902957340936295
+    second: fx_aura_twirl_sheet_37
+  - first:
+      213: 5190338956806743597
+    second: fx_aura_twirl_sheet_38
+  - first:
+      213: 671688064507789490
+    second: fx_aura_twirl_sheet_39
+  - first:
+      213: -7594731300120992460
+    second: fx_aura_twirl_sheet_40
+  - first:
+      213: -3701753112474336686
+    second: fx_aura_twirl_sheet_41
+  - first:
+      213: 148970479943676541
+    second: fx_aura_twirl_sheet_42
+  - first:
+      213: 1037104076892847258
+    second: fx_aura_twirl_sheet_43
+  - first:
+      213: 8278616791630416789
+    second: fx_aura_twirl_sheet_44
+  - first:
+      213: 9002639579856201071
+    second: fx_aura_twirl_sheet_45
+  - first:
+      213: -932099453965031228
+    second: fx_aura_twirl_sheet_46
+  - first:
+      213: 8338783769106717203
+    second: fx_aura_twirl_sheet_47
+  - first:
+      213: 5519972292406028360
+    second: fx_aura_twirl_sheet_48
+  - first:
+      213: 3496975534157694028
+    second: fx_aura_twirl_sheet_49
+  - first:
+      213: -8385429064956222837
+    second: fx_aura_twirl_sheet_50
+  - first:
+      213: -347748046277643452
+    second: fx_aura_twirl_sheet_51
+  - first:
+      213: 4280081112615450326
+    second: fx_aura_twirl_sheet_52
+  - first:
+      213: 7293319514634093661
+    second: fx_aura_twirl_sheet_53
+  - first:
+      213: 8520220878307542002
+    second: fx_aura_twirl_sheet_54
+  - first:
+      213: 1146364291426046950
+    second: fx_aura_twirl_sheet_55
+  - first:
+      213: -4993170344207125039
+    second: fx_aura_twirl_sheet_56
+  - first:
+      213: 7231434196280507609
+    second: fx_aura_twirl_sheet_57
+  - first:
+      213: -2265202431409518874
+    second: fx_aura_twirl_sheet_58
+  - first:
+      213: 7298422904517647852
+    second: fx_aura_twirl_sheet_59
+  - first:
+      213: -28262002986896499
+    second: fx_aura_twirl_sheet_60
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_0
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 548dbaca0d81879c0800000000000000
+      internalID: -3929363390351550395
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_1
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2382da511284c42c0800000000000000
+      internalID: -4446099425186731982
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_2
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 63192117539d98b20800000000000000
+      internalID: 3137277438993797430
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_3
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3a1efb5bc8160c120800000000000000
+      internalID: 2432051055752634787
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_4
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fd5d166d057d18510800000000000000
+      internalID: 1549756488986252767
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_5
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6d1fa2ff1473806a0800000000000000
+      internalID: -6482870907006422570
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_6
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dace7cdb95b91c710800000000000000
+      internalID: 1711820143115889837
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_7
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 717
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f7c1963bd500bbbc0800000000000000
+      internalID: -3766416260923319169
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_8
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e44f94272e4c5c2c0800000000000000
+      internalID: -4411903783080430514
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_9
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 363ea4e9d5d14b400800000000000000
+      internalID: 338928159884501859
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_10
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72c1ff2efeb5eb7f0800000000000000
+      internalID: -594937014902645721
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_11
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 891146ffe14dcdf50800000000000000
+      internalID: 6907629158078353816
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_12
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 83c65f333b41c7ed0800000000000000
+      internalID: -2415032540274004936
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_13
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d835a21240179d2c0800000000000000
+      internalID: -4406366497855089779
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_14
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7ddb0442cba8c1d90800000000000000
+      internalID: -7125667969740259881
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_15
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 617
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dec50b0c678916710800000000000000
+      internalID: 1684795371419622637
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_16
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: de86779176fc54ff0800000000000000
+      internalID: -52407778929055507
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_17
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 31c08e97c4a32cec0800000000000000
+      internalID: -3548209456277353453
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_18
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fae4fed7e4a750b70800000000000000
+      internalID: 8864625919087562415
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_19
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 515e355742deb17d0800000000000000
+      internalID: -2946500790340819691
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_20
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b380dba047ca02bd0800000000000000
+      internalID: -2656934165752248261
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_21
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 518944054ed54ca00800000000000000
+      internalID: 775848270995167253
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_22
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 082272889e0e0da60800000000000000
+      internalID: 7696899056792445568
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_23
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 517
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 82800c48f54cc1a50800000000000000
+      internalID: 6493280677289527336
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_24
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d5f34d9d42757ccd0800000000000000
+      internalID: -2537964049214980259
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_25
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dd18ca90f1e70acc0800000000000000
+      internalID: -3701820221927161379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_26
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 78d8ff3da5e9a5ac0800000000000000
+      internalID: -3865603217203163769
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_27
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0afdc817a110330d0800000000000000
+      internalID: -3444408076922462304
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_28
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 81cf8d4fc9159da20800000000000000
+      internalID: 3087588754103794712
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_29
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2c9407522494464e0800000000000000
+      internalID: -1989384586946131518
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_30
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 66260901ac130bb60800000000000000
+      internalID: 7759756901890417254
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_31
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 417
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bfc7c17845bac3b00800000000000000
+      internalID: 809710412552240379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_32
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 176074f54f03aaf20800000000000000
+      internalID: 3434611491952068209
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_33
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b3bfbc34dc8daa070800000000000000
+      internalID: 8118539654406077243
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_34
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 90e77cbd8ac4f2790800000000000000
+      internalID: -7552733761951531511
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_35
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 680ba0743226db5d0800000000000000
+      internalID: -3045169869377326970
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_36
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b5f2fd66deda8ad0800000000000000
+      internalID: -2699100014106184269
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_37
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 317
+        width: 35
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 768c4cbebb05d3260800000000000000
+      internalID: 7078902957340936295
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_38
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 317
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d26665818c9c70840800000000000000
+      internalID: 5190338956806743597
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_39
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 317
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2b04bd46cb0525900800000000000000
+      internalID: 671688064507789490
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_40
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4356fb30f181a9690800000000000000
+      internalID: -7594731300120992460
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_41
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 25245cc282bb0acc0800000000000000
+      internalID: -3701753112474336686
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_42
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d72ff0bbcdf311200800000000000000
+      internalID: 148970479943676541
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_43
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a9cbe42c9a8846e00800000000000000
+      internalID: 1037104076892847258
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_44
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 59b07b82c1e83e270800000000000000
+      internalID: 8278616791630416789
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_45
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f656336fffccfec70800000000000000
+      internalID: 9002639579856201071
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_46
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4c8241f2c748013f0800000000000000
+      internalID: -932099453965031228
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_47
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 217
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 31a166048af49b370800000000000000
+      internalID: 8338783769106717203
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_48
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8482cdacd81ea9c40800000000000000
+      internalID: 5519972292406028360
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_49
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4483b578b0c78030800000000000000
+      internalID: 3496975534157694028
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_50
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b826c0e71b8f0ab80800000000000000
+      internalID: -8385429064956222837
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_51
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 443f84e8efc8c2bf0800000000000000
+      internalID: -347748046277643452
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_52
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6d67d475817e56b30800000000000000
+      internalID: 4280081112615450326
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_53
+      rect:
+        serializedVersion: 2
+        x: 531
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d548037f473173560800000000000000
+      internalID: 7293319514634093661
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_54
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2f3436b2fb7ed3670800000000000000
+      internalID: 8520220878307542002
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_55
+      rect:
+        serializedVersion: 2
+        x: 731
+        y: 117
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6e354a5df34b8ef00800000000000000
+      internalID: 1146364291426046950
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_56
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 17
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1d5f482e602b4bab0800000000000000
+      internalID: -4993170344207125039
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_57
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 17
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9dc79e576173b5460800000000000000
+      internalID: 7231434196280507609
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_58
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 17
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6e60c73e3626090e0800000000000000
+      internalID: -2265202431409518874
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_59
+      rect:
+        serializedVersion: 2
+        x: 331
+        y: 17
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ced595486f4394560800000000000000
+      internalID: 7298422904517647852
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fx_aura_twirl_sheet_60
+      rect:
+        serializedVersion: 2
+        x: 431
+        y: 17
+        width: 35
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d833357abd79b9ff0800000000000000
+      internalID: -28262002986896499
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      fx_aura_twirl_sheet_0: -3929363390351550395
+      fx_aura_twirl_sheet_1: -4446099425186731982
+      fx_aura_twirl_sheet_10: -594937014902645721
+      fx_aura_twirl_sheet_11: 6907629158078353816
+      fx_aura_twirl_sheet_12: -2415032540274004936
+      fx_aura_twirl_sheet_13: -4406366497855089779
+      fx_aura_twirl_sheet_14: -7125667969740259881
+      fx_aura_twirl_sheet_15: 1684795371419622637
+      fx_aura_twirl_sheet_16: -52407778929055507
+      fx_aura_twirl_sheet_17: -3548209456277353453
+      fx_aura_twirl_sheet_18: 8864625919087562415
+      fx_aura_twirl_sheet_19: -2946500790340819691
+      fx_aura_twirl_sheet_2: 3137277438993797430
+      fx_aura_twirl_sheet_20: -2656934165752248261
+      fx_aura_twirl_sheet_21: 775848270995167253
+      fx_aura_twirl_sheet_22: 7696899056792445568
+      fx_aura_twirl_sheet_23: 6493280677289527336
+      fx_aura_twirl_sheet_24: -2537964049214980259
+      fx_aura_twirl_sheet_25: -3701820221927161379
+      fx_aura_twirl_sheet_26: -3865603217203163769
+      fx_aura_twirl_sheet_27: -3444408076922462304
+      fx_aura_twirl_sheet_28: 3087588754103794712
+      fx_aura_twirl_sheet_29: -1989384586946131518
+      fx_aura_twirl_sheet_3: 2432051055752634787
+      fx_aura_twirl_sheet_30: 7759756901890417254
+      fx_aura_twirl_sheet_31: 809710412552240379
+      fx_aura_twirl_sheet_32: 3434611491952068209
+      fx_aura_twirl_sheet_33: 8118539654406077243
+      fx_aura_twirl_sheet_34: -7552733761951531511
+      fx_aura_twirl_sheet_35: -3045169869377326970
+      fx_aura_twirl_sheet_36: -2699100014106184269
+      fx_aura_twirl_sheet_37: 7078902957340936295
+      fx_aura_twirl_sheet_38: 5190338956806743597
+      fx_aura_twirl_sheet_39: 671688064507789490
+      fx_aura_twirl_sheet_4: 1549756488986252767
+      fx_aura_twirl_sheet_40: -7594731300120992460
+      fx_aura_twirl_sheet_41: -3701753112474336686
+      fx_aura_twirl_sheet_42: 148970479943676541
+      fx_aura_twirl_sheet_43: 1037104076892847258
+      fx_aura_twirl_sheet_44: 8278616791630416789
+      fx_aura_twirl_sheet_45: 9002639579856201071
+      fx_aura_twirl_sheet_46: -932099453965031228
+      fx_aura_twirl_sheet_47: 8338783769106717203
+      fx_aura_twirl_sheet_48: 5519972292406028360
+      fx_aura_twirl_sheet_49: 3496975534157694028
+      fx_aura_twirl_sheet_5: -6482870907006422570
+      fx_aura_twirl_sheet_50: -8385429064956222837
+      fx_aura_twirl_sheet_51: -347748046277643452
+      fx_aura_twirl_sheet_52: 4280081112615450326
+      fx_aura_twirl_sheet_53: 7293319514634093661
+      fx_aura_twirl_sheet_54: 8520220878307542002
+      fx_aura_twirl_sheet_55: 1146364291426046950
+      fx_aura_twirl_sheet_56: -4993170344207125039
+      fx_aura_twirl_sheet_57: 7231434196280507609
+      fx_aura_twirl_sheet_58: -2265202431409518874
+      fx_aura_twirl_sheet_59: 7298422904517647852
+      fx_aura_twirl_sheet_6: 1711820143115889837
+      fx_aura_twirl_sheet_60: -28262002986896499
+      fx_aura_twirl_sheet_7: -3766416260923319169
+      fx_aura_twirl_sheet_8: -4411903783080430514
+      fx_aura_twirl_sheet_9: 338928159884501859
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
