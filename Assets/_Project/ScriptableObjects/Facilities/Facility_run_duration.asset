@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9150ad160f586940bdb6291c7f41f6f, type: 3}
+  m_Name: Facility_run_duration
+  m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
+  _id: run_duration
+  _displayName: Run Duration
+  _category: 1
+  _effectType: 3
+  _maxLevel: 5
+  _baseCost: 12
+  _costGrowth: 1.7
+  _valuePerLevel: 2
+  _spawnCountPerLevel: 0
+  _mapWidthPerLevel: 0
+  _droneBaseDamage: 1
+  _droneDamagePerLevel: 1
+  _droneBaseSpeed: 1.5
+  _droneSpeedPerLevel: 0.25
+  _droneBaseRadius: 0.8
+  _droneRadiusPerLevel: 0.1

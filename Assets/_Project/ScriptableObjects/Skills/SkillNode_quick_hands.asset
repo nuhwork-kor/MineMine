@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d39944f92af635148b5b593e65a966bf, type: 3}
+  m_Name: SkillNode_quick_hands
+  m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
+  _id: quick_hands
+  _displayName: Quick Hands
+  _uiPosition: {x: 180, y: -100}
+  _prerequisiteIds:
+  - mining_basics
+  _maxLevel: 3
+  _skillPointCost: 1
+  _statType: 3
+  _valuePerLevel: 0.1

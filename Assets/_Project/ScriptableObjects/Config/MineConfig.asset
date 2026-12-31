@@ -15,8 +15,21 @@ MonoBehaviour:
   _baseMiningRadius: 1.5
   _minMiningRadius: 0.8
   _tickInterval: 0.25
+  _minTickInterval: 0.05
   _baseTickDamage: 1
+  _critDamageMultiplier: 2
+  _droneTickInterval: 0.25
+  _bombCooldownSeconds: 3
+  _bombRadius: 2
+  _bombDamage: 3
   _touchOffsetY: 1.2
-  _defaultOreCount: 100
+  _defaultOreCount: 4
   _runDurationSeconds: 10
   _rareOreEventChancePerRun: 0.01
+  _spawnAreaWidth: 5
+  _spawnAreaHeight: 3
+  _clearBonusXpMultiplier: 1.3
+  _baseXpPerOre: 1
+  _baseLevelUpXp: 3
+  _levelUpXpIncrement: 2
+  _skillPointsPerLevel: 1
