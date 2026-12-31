@@ -7,6 +7,9 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private MineConfigSO _config;
     [SerializeField] private OreDataSO[] _oreTable;
 
+    [Header("Zones")]
+    [SerializeField] private MineZoneSO[] _zones = Array.Empty<MineZoneSO>();
+
     [Header("Progression Data")]
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private FacilityUpgradeSO[] _facilities = Array.Empty<FacilityUpgradeSO>();
@@ -20,6 +23,10 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private MiningCursorController _cursor;
     [SerializeField] private OrePickupService _pickupService;
     [SerializeField] private Transform _bagTarget;
+
+    [Header("Week 3 Auto Miners")]
+    [SerializeField] private DroneController _droneController;
+    [SerializeField] private BombService _bombService;
 
     [Header("Flow & UI")]
     [SerializeField] private GameFlowController _flow;
@@ -63,6 +70,9 @@ public sealed class GameBootstrap : MonoBehaviour
 
         _pool = new OrePoolService(_orePrefab, _oreRoot, _config.DefaultOreCount, 0);
         _simulation.Initialize(_config, _pool);
+        _droneController?.Initialize(_config, _simulation);
+        _bombService?.Initialize(_config, _simulation);
+        _simulation.SetAutoTickers(_droneController, _bombService);
 
         _cursor.Initialize(_config, _simulation, _settings.IsTouchOffsetEnabled);
         // 가방 위치는 연출에만 필요하므로 연결하지 않아도 적립 구독까지 진행한다.
@@ -71,7 +81,9 @@ public sealed class GameBootstrap : MonoBehaviour
         _progress.Initialize(_pickupService);
         _settings.Initialize(_cursor);
 
-        _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades);
+        _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
+            _droneController, _bombService, _zones, _saveData);
+        _flow.ZoneSelectionChanged += SaveAll;
 
         _hudPresenter = new HudPresenter();
         _hudPresenter.Initialize(_hudView, _flow, _wallet, _progress, _settings);
@@ -131,6 +143,7 @@ public sealed class GameBootstrap : MonoBehaviour
         if (_flow != null)
         {
             _flow.RunEnded -= HandleRunEnded;
+            _flow.ZoneSelectionChanged -= SaveAll;
         }
 
         if (_mastery != null)

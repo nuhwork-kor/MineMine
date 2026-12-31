@@ -18,6 +18,9 @@ public sealed class OreSimulationManager : MonoBehaviour
     private OrePoolService _pool;
     private OreSpatialGrid _grid;
     private bool _isApplyingDamage;
+    private DroneController _droneController;
+    private BombService _bombService;
+    private bool _isAutoTickEnabled;
 
     public event Action<OreInstance> OreBroken;
     public event Action<OreInstance, int> OreDamaged;
@@ -32,6 +35,18 @@ public sealed class OreSimulationManager : MonoBehaviour
         _config = config;
         _pool = pool;
         _grid = IsInitialized ? new OreSpatialGrid(_gridCellSize) : null;
+        _isAutoTickEnabled = false;
+    }
+
+    public void SetAutoTickers(DroneController drone, BombService bomb)
+    {
+        _droneController = drone;
+        _bombService = bomb;
+    }
+
+    public void SetAutoTickEnabled(bool isEnabled)
+    {
+        _isAutoTickEnabled = isEnabled;
     }
 
     // 기존 광석을 비우지 않고 추가하므로, 런 초기화·재스폰 시에는 반드시 ClearOres()를 먼저 호출해야 한다.
@@ -157,10 +172,22 @@ public sealed class OreSimulationManager : MonoBehaviour
                 active.View.Refresh();
             }
         }
+
+        // 피해 처리로 활성 광석 목록이 바뀔 수 있으므로 하이라이트 순회가 끝나고 실행한다.
+        if (!_isAutoTickEnabled)
+        {
+            return;
+        }
+
+        _droneController?.Tick(deltaTime);
+        _bombService?.Tick(deltaTime);
     }
 
     private void OnDestroy()
     {
+        _isAutoTickEnabled = false;
+        _droneController = null;
+        _bombService = null;
         OreDamaged = null;
         OreBroken = null;
         ClearOres();

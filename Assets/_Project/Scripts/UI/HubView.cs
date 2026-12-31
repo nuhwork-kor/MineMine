@@ -17,6 +17,10 @@ public sealed class HubView : MonoBehaviour
     [SerializeField] private Text _playerLevelText;
     [SerializeField] private Button _enterMineButton;
 
+    [Header("Zone Selector")]
+    [SerializeField] private Button _zoneButton;
+    [SerializeField] private Text _zoneText;
+
     [Header("Tabs")]
     [SerializeField] private Button _skillsTabButton;
     [SerializeField] private Button _crewTabButton;
@@ -47,6 +51,7 @@ public sealed class HubView : MonoBehaviour
     private readonly List<(Button Button, UnityAction Handler)> _listeners = new();
 
     public event Action EnterMineClicked;
+    public event Action ZoneSelectorClicked;
     public event Action<HubTab> TabSelected;
     public event Action<int> SkillNodeClicked;
     public event Action DroneUpgradeClicked;
@@ -59,6 +64,7 @@ public sealed class HubView : MonoBehaviour
     private void Awake()
     {
         Listen(_enterMineButton, () => EnterMineClicked?.Invoke());
+        Listen(_zoneButton, () => ZoneSelectorClicked?.Invoke());
         Listen(_skillsTabButton, () => TabSelected?.Invoke(HubTab.Skills));
         Listen(_crewTabButton, () => TabSelected?.Invoke(HubTab.Crew));
         Listen(_labTabButton, () => TabSelected?.Invoke(HubTab.Lab));
@@ -83,6 +89,15 @@ public sealed class HubView : MonoBehaviour
         if (_root != null)
         {
             _root.SetActive(isVisible);
+        }
+    }
+
+    public void SetZone(string zoneText, bool isInteractable)
+    {
+        SetText(_zoneText, zoneText);
+        if (_zoneButton != null)
+        {
+            _zoneButton.interactable = isInteractable;
         }
     }
 

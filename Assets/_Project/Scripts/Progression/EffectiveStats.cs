@@ -15,4 +15,5 @@ public struct EffectiveStats
     public int DroneDamage;
     public float DroneSpeed;
     public float DroneRadius;
+    public int BombLevel;
 }

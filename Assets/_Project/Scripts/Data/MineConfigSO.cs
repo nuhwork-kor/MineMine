@@ -13,6 +13,17 @@ public sealed class MineConfigSO : ScriptableObject
     [SerializeField, Min(MinimumPositiveValue)] private float _minTickInterval = 0.05f;
     [SerializeField, Min(1)] private int _baseTickDamage = 1;
 
+    [Header("Critical Hit")]
+    [SerializeField, Min(1f)] private float _critDamageMultiplier = 2f;
+
+    [Header("Drone")]
+    [SerializeField, Min(MinimumPositiveValue)] private float _droneTickInterval = 0.25f;
+
+    [Header("Bomb")]
+    [SerializeField, Min(MinimumPositiveValue)] private float _bombCooldownSeconds = 3f;
+    [SerializeField, Min(MinimumPositiveValue)] private float _bombRadius = 2f;
+    [SerializeField, Min(1)] private int _bombDamage = 3;
+
     [Header("Touch")]
     [SerializeField, Min(0f)] private float _touchOffsetY = 1.2f;
 
@@ -39,6 +50,11 @@ public sealed class MineConfigSO : ScriptableObject
     public float TickInterval => _tickInterval;
     public float MinTickInterval => _minTickInterval;
     public int BaseTickDamage => _baseTickDamage;
+    public float CritDamageMultiplier => _critDamageMultiplier;
+    public float DroneTickInterval => _droneTickInterval;
+    public float BombCooldownSeconds => _bombCooldownSeconds;
+    public float BombRadius => _bombRadius;
+    public int BombDamage => _bombDamage;
     public float TouchOffsetY => _touchOffsetY;
     public int DefaultOreCount => _defaultOreCount;
     public float RunDurationSeconds => _runDurationSeconds;
@@ -58,6 +74,11 @@ public sealed class MineConfigSO : ScriptableObject
         _tickInterval = Mathf.Max(MinimumPositiveValue, _tickInterval);
         _minTickInterval = Mathf.Max(MinimumPositiveValue, _minTickInterval);
         _baseTickDamage = Mathf.Max(1, _baseTickDamage);
+        _critDamageMultiplier = Mathf.Max(1f, _critDamageMultiplier);
+        _droneTickInterval = Mathf.Max(MinimumPositiveValue, _droneTickInterval);
+        _bombCooldownSeconds = Mathf.Max(MinimumPositiveValue, _bombCooldownSeconds);
+        _bombRadius = Mathf.Max(MinimumPositiveValue, _bombRadius);
+        _bombDamage = Mathf.Max(1, _bombDamage);
         _touchOffsetY = Mathf.Max(0f, _touchOffsetY);
         _defaultOreCount = Mathf.Max(1, _defaultOreCount);
         _runDurationSeconds = Mathf.Max(MinimumPositiveValue, _runDurationSeconds);
