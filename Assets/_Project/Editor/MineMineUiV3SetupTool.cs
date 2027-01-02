@@ -102,7 +102,7 @@ public static class MineMineUiV3SetupTool
         ConfigureCarousel(hubSo, hubRoot);
         ConfigureBottomButtons(hubSo, hubRoot);
         ConfigureOverlays(hubSo, hubRoot);
-        ConfigureSettings(bootSo, hubRoot);
+        ConfigureSettings(bootSo, hubSo, hubRoot);
         ConfigureDroneFallback(bootSo);
 
         hubSo.ApplyModifiedPropertiesWithoutUndo();
@@ -335,8 +335,10 @@ public static class MineMineUiV3SetupTool
         image.color = Surface;
         image.raycastTarget = true;
 
-        Text titleText = EnsureText(panel, "TitleText", 26, TopLeft, new Vector2(100f, 40f), new Vector2(400f, 44f),
+        // 앵커·피벗을 좌상단으로 맞춘다. pivot Center에 +y로 두면 제목 왼쪽이 화면 밖(x=-52)으로 잘린다.
+        Text titleText = EnsureText(panel, "TitleText", 26, TopLeft, new Vector2(100f, -40f), new Vector2(400f, 44f),
             title, TextAnchor.MiddleLeft);
+        SetTopLeftRect(titleText.rectTransform, new Vector2(100f, -40f), new Vector2(400f, 44f));
         titleText.fontStyle = FontStyle.Bold;
 
         closeButton = EnsureButton(panel, "CloseButton", TopRight, new Vector2(-70f, 40f), new Vector2(120f, 48f),
@@ -360,8 +362,8 @@ public static class MineMineUiV3SetupTool
 
             RectTransform buttonRect = (RectTransform)buttons[i].transform;
             Vector2 position = i < nodes.Length && nodes[i] != null ? nodes[i].UiPosition : buttonRect.anchoredPosition;
-            // 패널 상단(화면 위 96px) 바로 아래에 오도록 예전 5탭 기준 위치에서 조금 내린다.
-            SetRect(buttonRect, Top, new Vector2(position.x, position.y - 60f), new Vector2(168f, 84f));
+            // 패널 상단(화면 위 96px) 테두리에 루트 노드가 닿지 않도록 아래로 내린다(MM-18: 상단 여백 62px).
+            SetRect(buttonRect, Top, new Vector2(position.x, position.y - 104f), new Vector2(168f, 84f));
             if (texts[i] != null)
             {
                 SetRect(texts[i].rectTransform, Center, Vector2.zero, new Vector2(168f, 84f));
@@ -440,10 +442,11 @@ public static class MineMineUiV3SetupTool
     }
 
     // ---- ⚙ 환경설정 버튼과 팝업(토글·슬라이더·2단계 초기화 확인) ----
-    private static void ConfigureSettings(SerializedObject bootSo, RectTransform hubRoot)
+    private static void ConfigureSettings(SerializedObject bootSo, SerializedObject hubSo, RectTransform hubRoot)
     {
         Button settingsButton = EnsureButton(hubRoot, "SettingsButton", TopRight, new Vector2(-110f, -46f),
             new Vector2(150f, 52f), ButtonColor, "⚙ 설정", 22);
+        SetReference(hubSo, "_settingsButton", settingsButton);
 
         RectTransform popup = EnsureRect(hubRoot, "SettingsPopup", out _);
         Stretch(popup, 0f, 0f, 0f, 0f);
@@ -533,6 +536,27 @@ public static class MineMineUiV3SetupTool
         // 첫 표시는 SettingsView.Awake의 SetOpen(false)가 닫아 준다.
         popup.gameObject.SetActive(true);
         popup.SetAsLastSibling();
+        // ⚙ 설정 버튼은 오버레이 패널보다 뒤(먼저 그려지는 sibling)에 두어 패널이 열리면 가려지게 한다.
+        PlaceBeforeOverlayPanels(hubRoot, settingsButton.transform);
+    }
+
+    private static void PlaceBeforeOverlayPanels(RectTransform hubRoot, Transform control)
+    {
+        int earliest = int.MaxValue;
+        string[] overlayNames = { "SkillsPanel", "LabPanel", "EncyclopediaPanel" };
+        for (int i = 0; i < overlayNames.Length; i++)
+        {
+            Transform panel = hubRoot.Find(overlayNames[i]);
+            if (panel != null && panel.GetSiblingIndex() < earliest)
+            {
+                earliest = panel.GetSiblingIndex();
+            }
+        }
+
+        if (earliest != int.MaxValue && control.GetSiblingIndex() > earliest)
+        {
+            control.SetSiblingIndex(earliest);
+        }
     }
 
     private static Text EnsureRowLabel(Transform panel, string name, string label, float y)
@@ -733,6 +757,16 @@ public static class MineMineUiV3SetupTool
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;
         rect.pivot = Center;
+        rect.anchoredPosition = anchoredPosition;
+        rect.sizeDelta = sizeDelta;
+    }
+
+    // 좌상단 기준 텍스트: 앵커·피벗 모두 좌상단이라 anchoredPosition이 곧 왼쪽 위 여백이다.
+    private static void SetTopLeftRect(RectTransform rect, Vector2 anchoredPosition, Vector2 sizeDelta)
+    {
+        rect.anchorMin = TopLeft;
+        rect.anchorMax = TopLeft;
+        rect.pivot = TopLeft;
         rect.anchoredPosition = anchoredPosition;
         rect.sizeDelta = sizeDelta;
     }

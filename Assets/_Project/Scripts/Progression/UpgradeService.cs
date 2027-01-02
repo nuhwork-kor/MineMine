@@ -47,10 +47,10 @@ public sealed class UpgradeService
 
     public int GetSkillLevel(string skillId) => SavedLevels.Get(_data.skillLevels, skillId);
 
-    public bool CanUpgradeSkill(string skillId)
+    // 선행 노드가 모두 1레벨 이상인지. 루트 노드(선행 없음)는 항상 true다.
+    public bool IsSkillPrerequisiteMet(string skillId)
     {
-        if (skillId == null || !_skillsById.TryGetValue(skillId, out SkillNodeSO node) ||
-            GetSkillLevel(skillId) >= node.MaxLevel || _progress.SkillPoints < node.SkillPointCost)
+        if (skillId == null || !_skillsById.TryGetValue(skillId, out SkillNodeSO node))
         {
             return false;
         }
@@ -65,6 +65,17 @@ public sealed class UpgradeService
         }
 
         return true;
+    }
+
+    public bool CanUpgradeSkill(string skillId)
+    {
+        if (skillId == null || !_skillsById.TryGetValue(skillId, out SkillNodeSO node) ||
+            GetSkillLevel(skillId) >= node.MaxLevel || _progress.SkillPoints < node.SkillPointCost)
+        {
+            return false;
+        }
+
+        return IsSkillPrerequisiteMet(skillId);
     }
 
     public bool TryUpgradeSkill(string skillId)
@@ -108,27 +119,86 @@ public sealed class UpgradeService
             && !facility.IsMaxLevel(GetFacilityLevel(facilityId)) && _wallet.Gold >= GetNextFacilityCost(facilityId);
     }
 
-    public bool TryUpgradeFacility(string facilityId)
+    // 구매 배수(×1/×10/MAX)용: 지금 골드로 실제로 올릴 수 있는 레벨 수.
+    // maxPurchases가 0 이하이면 골드가 닿는 한도(MAX)까지 센다.
+    public int GetAffordableFacilityLevels(string facilityId, int maxPurchases)
     {
-        if (!CanUpgradeFacility(facilityId))
+        if (facilityId == null || !_facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility))
+        {
+            return 0;
+        }
+
+        int level = GetFacilityLevel(facilityId);
+        int remaining = facility.MaxLevel - level;
+        if (remaining <= 0)
+        {
+            return 0;
+        }
+
+        int limit = maxPurchases > 0 ? Mathf.Min(maxPurchases, remaining) : remaining;
+        int gold = _wallet.Gold;
+        int count = 0;
+        for (int i = 0; i < limit; i++)
+        {
+            int cost = Mathf.Max(0, facility.GetCost(level + i));
+            if (cost > gold)
+            {
+                break;
+            }
+
+            gold -= cost;
+            count++;
+        }
+
+        return count;
+    }
+
+    // 다음 levels레벨을 이어서 올릴 때의 총 비용(최대 레벨을 넘는 레벨은 세지 않는다).
+    public int GetFacilityUpgradeTotalCost(string facilityId, int levels)
+    {
+        if (facilityId == null || !_facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility) || levels <= 0)
+        {
+            return 0;
+        }
+
+        int level = GetFacilityLevel(facilityId);
+        int limit = Mathf.Min(levels, Mathf.Max(0, facility.MaxLevel - level));
+        long total = 0;
+        for (int i = 0; i < limit; i++)
+        {
+            total += Mathf.Max(0, facility.GetCost(level + i));
+        }
+
+        return total > int.MaxValue ? int.MaxValue : (int)total;
+    }
+
+    public bool TryUpgradeFacility(string facilityId) => TryUpgradeFacilityBatch(facilityId, 1);
+
+    // 구매 배수(×10/MAX) 일괄 강화: 골드를 한 번에 차감하고 레벨을 올린 뒤 UpgradeChanged를 마지막에 1회만 보낸다.
+    // 호출마다 이벤트·저장·UI 갱신이 반복되지 않게 한다(골드 부족·최대 레벨이면 살 수 있는 만큼만 올린다).
+    // levels > 0이면 최대 levels레벨, 0 이하이면 골드가 닿는 한도(MAX)까지.
+    public bool TryUpgradeFacilityBatch(string facilityId, int levels)
+    {
+        int count = GetAffordableFacilityLevels(facilityId, levels);
+        if (count <= 0)
         {
             return false;
         }
 
         // 지갑은 0원 결제를 거절하므로 무료 시설은 차감 없이 레벨만 올린다.
-        int cost = GetNextFacilityCost(facilityId);
-        if (cost < 0 || (cost > 0 && !_wallet.TrySpendGold(cost)))
+        int cost = GetFacilityUpgradeTotalCost(facilityId, count);
+        if (cost > 0 && !_wallet.TrySpendGold(cost))
         {
             return false;
         }
 
         if (_facilitiesById[facilityId].EffectType == FacilityEffectType.Drone)
         {
-            _data.droneLevel++;
+            _data.droneLevel += count;
         }
         else
         {
-            SavedLevels.Add(_data.facilityLevels, facilityId, 1);
+            SavedLevels.Add(_data.facilityLevels, facilityId, count);
         }
 
         UpgradeChanged?.Invoke();

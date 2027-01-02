@@ -1,14 +1,27 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 허브 MVP의 Presenter(MM-17 v3). 캐러셀의 현재 인덱스·해금 상태·문구를 포맷하고,
+/// 허브 MVP의 Presenter(MM-17 v3, MM-18 확장). 캐러셀의 현재 인덱스·해금 상태·문구를 포맷하고,
 /// View의 스와이프/버튼 입력을 기존 런 시작·해금·강화 흐름으로 연결한다.
+/// MM-18: 스킬 노드 상태(미해금/구매가능/마스터)와 연구소 서브 탭 필터·구매 배수 비용을 계산해 View에 넘긴다.
 /// 표시 문구는 한글(MM-16)이며 Id 키는 그대로 쓴다.
 /// </summary>
 public sealed class HubPresenter : IDisposable
 {
     private const int MaxSlides = 6;
+    private const int LabMaxMultiplier = 0; // 구매 배수 인덱스 2(MAX)를 뜻하는 값
+
+    // 연구소 서브 탭 인덱스(0..4) → 분류. null은 [전체].
+    private static readonly FacilityLabCategory?[] LabTabCategories =
+    {
+        null,
+        FacilityLabCategory.Drone,
+        FacilityLabCategory.Mining,
+        FacilityLabCategory.LuckRare,
+        FacilityLabCategory.ZoneTime,
+    };
 
     private HubView _view;
     private GameFlowController _flow;
@@ -18,6 +31,12 @@ public sealed class HubPresenter : IDisposable
     private int _carouselIndex;
     private int _slideCount;
     private HubOverlay _openOverlay = HubOverlay.None;
+    private readonly List<FacilityUpgradeSO> _labItems = new();
+    private readonly List<int> _labVisible = new();
+    private int _labTabIndex;
+    private int _labMultiplierIndex;
+    private FacilityLabCategory? _labFilter;
+    private bool _isBatchUpgrading;
 
     public void Initialize(HubView view, GameFlowController flow, WalletService wallet,
                            PlayerProgressService progress, UpgradeService upgrades)
@@ -31,6 +50,25 @@ public sealed class HubPresenter : IDisposable
         _carouselIndex = 0;
         _slideCount = 0;
         _openOverlay = HubOverlay.None;
+        _labTabIndex = 0;
+        _labMultiplierIndex = 0;
+        _labFilter = null;
+
+        // 드론도 연구소 카드 목록에 합쳐 보여 준다(드론 단독 탭 없음).
+        _labItems.Clear();
+        if (_view.DroneFacility != null)
+        {
+            _labItems.Add(_view.DroneFacility);
+        }
+
+        IReadOnlyList<FacilityUpgradeSO> labFacilities = _view.LabFacilities;
+        for (int i = 0; i < labFacilities.Count; i++)
+        {
+            if (labFacilities[i] != null)
+            {
+                _labItems.Add(labFacilities[i]);
+            }
+        }
 
         _flow.StateChanged += HandleStateChanged;
         _flow.ZoneSelectionChanged += RefreshZones;
@@ -45,8 +83,9 @@ public sealed class HubPresenter : IDisposable
         _view.OverlayRequested += HandleOverlayRequested;
         _view.OverlayCloseRequested += HandleOverlayCloseRequested;
         _view.SkillNodeClicked += HandleSkillClicked;
-        _view.DroneUpgradeClicked += HandleDroneClicked;
-        _view.LabUpgradeClicked += HandleLabClicked;
+        _view.LabTabClicked += HandleLabTabClicked;
+        _view.LabMultiplierClicked += HandleLabMultiplierClicked;
+        _view.LabCardClicked += HandleLabCardClicked;
 
         _view.SetVisible(_flow.State == GameFlowState.Hub);
         _view.SetOverlay(HubOverlay.None);
@@ -73,8 +112,9 @@ public sealed class HubPresenter : IDisposable
         _view.OverlayRequested -= HandleOverlayRequested;
         _view.OverlayCloseRequested -= HandleOverlayCloseRequested;
         _view.SkillNodeClicked -= HandleSkillClicked;
-        _view.DroneUpgradeClicked -= HandleDroneClicked;
-        _view.LabUpgradeClicked -= HandleLabClicked;
+        _view.LabTabClicked -= HandleLabTabClicked;
+        _view.LabMultiplierClicked -= HandleLabMultiplierClicked;
+        _view.LabCardClicked -= HandleLabCardClicked;
         _view = null;
     }
 
@@ -94,12 +134,20 @@ public sealed class HubPresenter : IDisposable
     private void HandleGoldChanged(int gold)
     {
         // 런 중 광석마다 허브 전체를 다시 포맷하지 않고 허브 복귀 때 동기화한다.
-        if (_flow.State == GameFlowState.Hub)
+        if (_flow.State != GameFlowState.Hub)
         {
-            _view.SetGold(gold);
-            RefreshUpgrades();
-            RefreshZones();
+            return;
         }
+
+        _view.SetGold(gold);
+        if (_isBatchUpgrading)
+        {
+            // 배치 강화 중에는 골드 차감 직후 한 번만 불리므로 강화 UI는 뒤이은 UpgradeChanged에서 한 번만 갱신한다.
+            return;
+        }
+
+        RefreshUpgrades();
+        RefreshZones();
     }
 
     private void HandleLevelChanged(int level)
@@ -191,19 +239,71 @@ public sealed class HubPresenter : IDisposable
         }
     }
 
-    private void HandleDroneClicked()
+    private void HandleLabTabClicked(int index)
     {
-        if (_view.DroneFacility != null)
+        if (index < 0 || index >= LabTabCategories.Length || _labTabIndex == index)
         {
-            _upgrades.TryUpgradeFacility(_view.DroneFacility.Id);
+            return;
+        }
+
+        _labTabIndex = index;
+        _labFilter = LabTabCategories[index];
+        RefreshLab();
+        _view.ResetLabScroll();
+    }
+
+    private void HandleLabMultiplierClicked(int index)
+    {
+        // 0=×1, 1=×10, 2=MAX
+        if (index < 0 || index > 2 || _labMultiplierIndex == index)
+        {
+            return;
+        }
+
+        _labMultiplierIndex = index;
+        RefreshLab();
+    }
+
+    private void HandleLabCardClicked(int cardIndex)
+    {
+        if (cardIndex < 0 || cardIndex >= _labVisible.Count)
+        {
+            return;
+        }
+
+        FacilityUpgradeSO facility = _labItems[_labVisible[cardIndex]];
+        if (facility == null)
+        {
+            return;
+        }
+
+        // 구매 배수(×1/×10/MAX)만큼 한 번에 강화한다. 골드 차감·레벨 증가·저장·UI 갱신은 UpgradeChanged 1회로 끝난다.
+        bool upgraded;
+        _isBatchUpgrading = true;
+        try
+        {
+            upgraded = _upgrades.TryUpgradeFacilityBatch(facility.Id, GetSelectedLabMaxPurchases());
+        }
+        finally
+        {
+            _isBatchUpgrading = false;
+        }
+
+        if (upgraded)
+        {
+            // 강화 중에는 GoldChanged 갱신을 미뤘으므로 숨겨진 광산 버튼의 해금 가능 금액을 여기서 맞춘다.
+            RefreshZones();
         }
     }
 
-    private void HandleLabClicked(int index)
+    // 0=×1 → 1레벨, 1=×10 → 최대 10레벨, 2=MAX → 0(골드가 닿는 한도)
+    private int GetSelectedLabMaxPurchases()
     {
-        if (index >= 0 && index < _view.LabFacilities.Count && _view.LabFacilities[index] != null)
+        switch (_labMultiplierIndex)
         {
-            _upgrades.TryUpgradeFacility(_view.LabFacilities[index].Id);
+            case 0: return 1;
+            case 1: return 10;
+            default: return LabMaxMultiplier;
         }
     }
 
@@ -317,7 +417,6 @@ public sealed class HubPresenter : IDisposable
     private void RefreshUpgrades()
     {
         RefreshSkills();
-        RefreshDrone();
         RefreshLab();
     }
 
@@ -328,21 +427,48 @@ public sealed class HubPresenter : IDisposable
             SkillNodeSO node = _view.SkillNodes[i];
             if (node == null)
             {
-                _view.SetSkillNode(i, "-", false);
+                _view.SetSkillNode(i, "-", SkillNodeVisual.Locked, false);
                 continue;
             }
 
             int level = _upgrades.GetSkillLevel(node.Id);
+            bool isLearned = level >= 1;
+            bool isMaxed = level >= node.MaxLevel;
+            bool canUpgrade = _upgrades.CanUpgradeSkill(node.Id);
+            SkillNodeVisual visual;
+            if (isMaxed)
+            {
+                visual = SkillNodeVisual.Maxed;
+            }
+            else if (!_upgrades.IsSkillPrerequisiteMet(node.Id))
+            {
+                visual = SkillNodeVisual.Locked;
+            }
+            else if (canUpgrade)
+            {
+                visual = SkillNodeVisual.Available;
+            }
+            else
+            {
+                visual = SkillNodeVisual.Unlocked;
+            }
+
             string text = $"{node.DisplayName}  Lv {level}/{node.MaxLevel}\n{FormatSkillEffect(node, level)}\n({node.SkillPointCost} 스킬 포인트)";
-            _view.SetSkillNode(i, text, _upgrades.CanUpgradeSkill(node.Id));
+            _view.SetSkillNode(i, text, visual, isLearned);
         }
     }
 
     private static string FormatSkillEffect(SkillNodeSO node, int level)
     {
-        if (node.StatType == MasteryStatType.Bomb || node.ValuePerLevel <= 0f)
+        // 폭탄 노드는 이름이 이미 "폭탄 해금"이라 효과 줄에 같은 말을 다시 쓰지 않는다.
+        if (node.StatType == MasteryStatType.Bomb)
         {
-            return level >= node.MaxLevel ? "폭탄 해금됨" : "폭탄 해금";
+            return level >= node.MaxLevel ? "해금 완료" : "범위 폭탄 사용";
+        }
+
+        if (node.ValuePerLevel <= 0f)
+        {
+            return "-";
         }
 
         string statName = GetStatName(node.StatType);
@@ -374,59 +500,138 @@ public sealed class HubPresenter : IDisposable
         }
     }
 
-    private void RefreshDrone()
-    {
-        FacilityUpgradeSO drone = _view.DroneFacility;
-        if (drone == null)
-        {
-            _view.SetDrone("-", "-", "-", false);
-            return;
-        }
-
-        int level = _upgrades.GetFacilityLevel(drone.Id);
-        int cost = _upgrades.GetNextFacilityCost(drone.Id);
-        EffectiveStats stats = _upgrades.GetEffectiveStats();
-        string levelText = level == 0 ? $"{drone.DisplayName} · 미고용" : $"{drone.DisplayName}  Lv {level}/{drone.MaxLevel}";
-        string statsText = level == 0
-            ? "드론을 배치하면 자동으로 광석을 캡니다."
-            : $"드론 피해량 {stats.DroneDamage} · 속도 {stats.DroneSpeed:0.##} · 채굴 범위 {stats.DroneRadius:0.##}";
-        string buttonText = cost == 0 ? "MAX" : level == 0 ? $"배치  {cost}G" : $"강화  {cost}G";
-        _view.SetDrone(levelText, statsText, buttonText, _upgrades.CanUpgradeFacility(drone.Id));
-    }
-
+    // ---- 연구소(드론 통합): 카테고리 필터 + 구매 배수 카드 리스트 ----
     private void RefreshLab()
     {
-        for (int i = 0; i < _view.LabFacilities.Count; i++)
+        _labVisible.Clear();
+        for (int i = 0; i < _labItems.Count; i++)
         {
-            FacilityUpgradeSO facility = _view.LabFacilities[i];
+            FacilityUpgradeSO facility = _labItems[i];
             if (facility == null)
             {
-                _view.SetLabFacility(i, "-", false);
                 continue;
             }
 
+            if (_labFilter.HasValue && facility.LabCategory != _labFilter.Value)
+            {
+                continue;
+            }
+
+            _labVisible.Add(i);
+        }
+
+        _view.SetLabTabsSelected(_labTabIndex, _labMultiplierIndex);
+        _view.SetLabCardCount(_labVisible.Count);
+
+        int maxPurchases = GetSelectedLabMaxPurchases();
+        for (int card = 0; card < _labVisible.Count; card++)
+        {
+            FacilityUpgradeSO facility = _labItems[_labVisible[card]];
             int level = _upgrades.GetFacilityLevel(facility.Id);
-            int cost = _upgrades.GetNextFacilityCost(facility.Id);
-            string next = cost == 0 ? "MAX" : $"다음 {cost}G";
-            string text = $"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}   {next}\n{FormatFacilityEffect(facility)}";
-            _view.SetLabFacility(i, text, _upgrades.CanUpgradeFacility(facility.Id));
+            bool isMaxed = facility.IsMaxLevel(level);
+            int planned = _upgrades.GetAffordableFacilityLevels(facility.Id, maxPurchases);
+            int totalCost = _upgrades.GetFacilityUpgradeTotalCost(facility.Id, planned);
+            string title = $"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}";
+            string statText = FormatFacilityProgress(facility, level);
+
+            string buttonText;
+            bool canBuy;
+            if (isMaxed)
+            {
+                buttonText = "최대 레벨";
+                canBuy = false;
+            }
+            else if (planned <= 0)
+            {
+                // 지금은 못 사도 다음 1레벨 가격은 보여 줘 목표 골드를 알 수 있게 한다.
+                buttonText = $"{GetUpgradeVerb(facility, level)}: {_upgrades.GetNextFacilityCost(facility.Id)}G";
+                canBuy = false;
+            }
+            else
+            {
+                string verb = GetUpgradeVerb(facility, level);
+                buttonText = planned == 1 ? $"{verb}: {totalCost}G" : $"{verb} ×{planned}: {totalCost}G";
+                canBuy = true;
+            }
+
+            _view.SetLabCard(card, facility.Icon, GetLabCategoryColor(facility.LabCategory), title, statText, buttonText, canBuy);
         }
     }
 
-    private string FormatFacilityEffect(FacilityUpgradeSO facility)
+    private static string GetUpgradeVerb(FacilityUpgradeSO facility, int level)
     {
+        // 드론 첫 레벨은 고용이라 문구를 맞춘다.
+        return facility.EffectType == FacilityEffectType.Drone && level == 0 ? "고용" : "강화";
+    }
+
+    // 카드의 "현재 → 다음" 수치. 최대 레벨이면 현재 값만 표시한다.
+    private static string FormatFacilityProgress(FacilityUpgradeSO facility, int level)
+    {
+        bool isMaxed = facility.IsMaxLevel(level);
+        int next = isMaxed ? level : level + 1;
         switch (facility.EffectType)
         {
+            case FacilityEffectType.Drone:
+                if (level <= 0)
+                {
+                    return $"미고용 → 피해량 {DroneDamage(facility, next)} · 속도 {DroneSpeed(facility, next):0.##} · 채굴 범위 {DroneRadius(facility, next):0.##}";
+                }
+
+                if (isMaxed)
+                {
+                    return $"피해량 {DroneDamage(facility, level)} · 속도 {DroneSpeed(facility, level):0.##} · 채굴 범위 {DroneRadius(facility, level):0.##} (최대)";
+                }
+
+                return $"피해량 {DroneDamage(facility, level)} → {DroneDamage(facility, next)} · 속도 {DroneSpeed(facility, level):0.##} → {DroneSpeed(facility, next):0.##} · 채굴 범위 {DroneRadius(facility, level):0.##} → {DroneRadius(facility, next):0.##}";
             case FacilityEffectType.Luck:
-                return $"희귀 출현율 +{facility.ValuePerLevel * 100f:0.#}%p/Lv";
+            {
+                string current = $"희귀 출현율 +{facility.ValuePerLevel * level * 100f:0.#}%";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%";
+            }
             case FacilityEffectType.ValueMultiplier:
-                return $"광석 가치 +{facility.ValuePerLevel * 100f:0.#}%p/Lv";
+            {
+                string current = $"광석 가치 +{facility.ValuePerLevel * level * 100f:0.#}%";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%";
+            }
             case FacilityEffectType.RunDuration:
-                return $"런 시간 +{facility.ValuePerLevel:0.#}초/Lv";
+            {
+                string current = $"런 시간 +{facility.ValuePerLevel * level:0.#}초";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next:0.#}초";
+            }
             case FacilityEffectType.SpawnExpansion:
-                return $"스폰량 +{facility.SpawnCountPerLevel}/Lv (최대 {_flow.StatsOreCap:N0}개) · 맵 너비 +{facility.MapWidthPerLevel:0.#}/Lv";
+            {
+                string current = $"스폰량 +{facility.SpawnCountPerLevel * level} · 맵 너비 +{facility.MapWidthPerLevel * level:0.#}";
+                if (isMaxed)
+                {
+                    return current + " (최대)";
+                }
+
+                return $"{current} → 스폰량 +{facility.SpawnCountPerLevel * next} · 맵 너비 +{facility.MapWidthPerLevel * next:0.#}";
+            }
             default:
                 return "-";
+        }
+    }
+
+    private static int DroneDamage(FacilityUpgradeSO facility, int level) =>
+        facility.DroneBaseDamage + Mathf.Max(0, level - 1) * facility.DroneDamagePerLevel;
+
+    private static float DroneSpeed(FacilityUpgradeSO facility, int level) =>
+        facility.DroneBaseSpeed + Mathf.Max(0, level - 1) * facility.DroneSpeedPerLevel;
+
+    private static float DroneRadius(FacilityUpgradeSO facility, int level) =>
+        facility.DroneBaseRadius + Mathf.Max(0, level - 1) * facility.DroneRadiusPerLevel;
+
+    // 전용 아이콘이 없는 카드의 아이콘 자리 색(분류별 구분).
+    private static Color GetLabCategoryColor(FacilityLabCategory category)
+    {
+        switch (category)
+        {
+            case FacilityLabCategory.Drone: return new Color32(86, 190, 255, 255);
+            case FacilityLabCategory.Mining: return new Color32(240, 184, 76, 255);
+            case FacilityLabCategory.LuckRare: return new Color32(186, 132, 255, 255);
+            case FacilityLabCategory.ZoneTime: return new Color32(76, 205, 150, 255);
+            default: return new Color32(120, 140, 165, 255);
         }
     }
 }

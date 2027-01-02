@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: bomb_node
   _displayName: 폭탄 해금
-  _uiPosition: {x: 180, y: -300}
+  _uiPosition: {x: 360, y: -300}
   _prerequisiteIds:
   - mining_basics
   _maxLevel: 1

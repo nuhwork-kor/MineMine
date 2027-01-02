@@ -3,6 +3,9 @@ using UnityEngine;
 public enum FacilityCategory { Crew, Lab }
 public enum FacilityEffectType { Drone, Luck, ValueMultiplier, RunDuration, SpawnExpansion }
 
+// 연구소 서브 탭 분류(MM-18). Auto(0)는 에셋에 값이 없는 기존 시설을 효과 타입으로 자동 분류하는 기본값이다.
+public enum FacilityLabCategory { Auto, Drone, Mining, LuckRare, ZoneTime }
+
 [CreateAssetMenu(fileName = "FacilityUpgrade", menuName = "MineMine/Data/FacilityUpgrade")]
 public sealed class FacilityUpgradeSO : ScriptableObject
 {
@@ -10,6 +13,10 @@ public sealed class FacilityUpgradeSO : ScriptableObject
     [SerializeField] private string _id;
     [SerializeField] private string _displayName;
     [SerializeField] private FacilityCategory _category = FacilityCategory.Lab;
+    [Tooltip("연구소 서브 탭 분류. Auto면 EffectType으로 자동 분류한다(기존 에셋 호환).")]
+    [SerializeField] private FacilityLabCategory _labCategory = FacilityLabCategory.Auto;
+    [Tooltip("연구소 카드의 아이콘(선택). 비어 있으면 분류 색 타일로 표시한다.")]
+    [SerializeField] private Sprite _icon;
 
     [Header("Upgrade")]
     [SerializeField] private FacilityEffectType _effectType = FacilityEffectType.Luck;
@@ -35,6 +42,10 @@ public sealed class FacilityUpgradeSO : ScriptableObject
     public string DisplayName => _displayName;
     public FacilityCategory Category => _category;
     public FacilityEffectType EffectType => _effectType;
+    public Sprite Icon => _icon;
+
+    // 실제로 노출할 연구소 분류. Auto로 남아 있으면 효과 타입에서 유추해 기존 에셋도 그대로 동작한다.
+    public FacilityLabCategory LabCategory => _labCategory != FacilityLabCategory.Auto ? _labCategory : DeriveLabCategory();
     public int MaxLevel => _maxLevel;
     public int BaseCost => _baseCost;
     public float CostGrowth => _costGrowth;
@@ -50,6 +61,23 @@ public sealed class FacilityUpgradeSO : ScriptableObject
 
     public int GetCost(int currentLevel) => Mathf.RoundToInt(_baseCost * Mathf.Pow(_costGrowth, Mathf.Max(0, currentLevel)));
     public bool IsMaxLevel(int level) => level >= _maxLevel;
+
+    private FacilityLabCategory DeriveLabCategory()
+    {
+        switch (_effectType)
+        {
+            case FacilityEffectType.Drone:
+                return FacilityLabCategory.Drone;
+            case FacilityEffectType.Luck:
+                return FacilityLabCategory.LuckRare;
+            case FacilityEffectType.RunDuration:
+            case FacilityEffectType.SpawnExpansion:
+                return FacilityLabCategory.ZoneTime;
+            default:
+                // 광석 가치처럼 광석을 더 많이/높게 캐는 시설은 채굴 탭에 둔다.
+                return FacilityLabCategory.Mining;
+        }
+    }
 
     private void OnValidate()
     {
