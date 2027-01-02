@@ -57,11 +57,26 @@
 - 두 장 모두 **AI 생성 자체 초안**이라 CC0 외부 팩과 달리 출처 표기 의무가 없다. 실제 아트로 교체할 때는 이 표에서 해당 행을 지우거나 새 행을 추가한다.
 - 전체 화면 클로즈업용이라 맵 위 32×32 광석(`_sprite`)과 분리된 `OreDataSO._closeUpSprite` 슬롯에 연결한다(임포트 PPU 100 유지 — 32로 두면 월드에서 거대해진다).
 
+### 1-E. v4.5 확정 폰트·아트 — `Assets/_Project/Fonts/`, `Assets/_Project/Art/Sprites/` (자체 제작 · OFL 1.1)
+
+| 레포 경로 | 원본 파일 | 출처 · 작성자 | 라이선스 | 비고 |
+| --- | --- | --- | --- | --- |
+| `Fonts/Galmuri11-Bold.ttf` | `Galmuri-v2.40.4.zip` → `Galmuri11-Bold.ttf` | Galmuri — quiple/galmuri (© Lee Minseo / quiple) | **SIL Open Font License 1.1** | v4.5 한글 굵은 도트 UI 폰트(제목·버튼용). Release **v2.40.4**, https://github.com/quiple/galmuri/releases/tag/v2.40.4 |
+| `Fonts/Galmuri11.ttf` | `Galmuri-v2.40.4.zip` → `Galmuri11.ttf` | Galmuri — quiple/galmuri (© Lee Minseo / quiple) | **SIL Open Font License 1.1** | 같은 팩의 일반 굵기(본문용) — 동일 라이선스 |
+| `Fonts/LICENSE.txt` | `Galmuri-v2.40.4.zip` → `LICENSE.txt` | © 2019–2025 Lee Minseo (quiple@quiple.dev) | SIL OFL 1.1 전문(원문 그대로) | OFL 조건 2항(폰트와 함께 라이선스 사본 동봉)에 따라 폰트 옆에 그대로 커밋 |
+| `Art/Sprites/HubBackgrounds/hub_bg_{stone,coal,iron,crystal,magma,ancient}.png` | `downloads/minemine-hub-v45/hub_bgs_nopath/hub_bg_01~06_*.png` | 어시스턴트 자체 제작 (v4.5 허브 시안 확정본) | 자체 제작 아트 (외부 팩 아님 · CC0 아님) | 허브 전용 배경 6장 · 1344×756 RGB · 경로 없는 확정본, `06_ancient`는 판타지+인도 제거 확정본 |
+| `Art/Sprites/Entrances/entrance_{stone,coal,iron,crystal,magma,ancient}.png` | `downloads/minemine-hub-v45/cutouts_feathered/entrance_*.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 기존 6장을 **투명 누끼+좌우 페더** 버전으로 덮어쓰기(파일명 유지 → 기존 `.meta` GUID 유지, RGBA·해상도 동일) |
+| `Art/Sprites/UI/Bold/ui_bold_*.png` (12종) | `work/minemine-bold-ui/gen_bold_ui.py` (Python/PIL 픽셀 드로잉) | 어시스턴트 자체 제작 | 자체 제작 아트 | 굵은 도트 9-slice UI 세트(패널 3·버튼 4·노드 2·게이지 3) · 안티앨리어싱 0(알파 0/255) |
+
+- Galmuri 폰트는 **SIL OFL 1.1** — 상업·임베드·번들 배포 허용. 폰트 자체를 단독 판매하거나 Reserved Font Name을 쓰는 수정본을 같은 이름으로 배포하면 안 된다. 게임에 번들할 때는 `Fonts/LICENSE.txt`를 함께 배포한다.
+- `HubBackgrounds`·`Entrances`·`UI/Bold` 아트는 전부 이 프로젝트를 위해 AI/스크립트로 자체 제작한 것이라 외부 출처 표기 의무가 없다(1-D와 같은 자체 초안 계열).
+- 이 PR에는 **`.meta` 파일을 넣지 않았다**(AGENTS.md: `.meta`는 Unity가 PC에서 생성). `Entrances/*.png`는 파일명이 같아 기존 `.meta`가 그대로 유지된다(교체 후 Unity에서 `Alpha Is Transparency`만 켜는 것을 권장 — 알파 있는 RGBA로 바뀌었기 때문).
+
 ## 2. 직접 받아 교체하면 좋은 추천 업그레이드 (레포에 커밋 안 함)
 
 | 용도 | 후보 | 라이선스 | 규격 · 크기 | 받는 곳 | 비고 |
 | --- | --- | --- | --- | --- | --- |
-| **한글 UI 폰트** (MM-16, `Assets/_Project/Fonts/`) | **Pretendard** (orioncactus) 또는 **Noto Sans KR** (Google Fonts) | 둘 다 **SIL Open Font License 1.1 (OFL)** — 상업·임베드 허용 | Pretendard: 정적 `.otf`/`.ttf` 제공 · Noto Sans KR: `.ttf`/`.otf` 가변·정적 | https://github.com/orioncactus/pretendard · https://fonts.google.com/noto/specimen/Noto+Sans+KR | 레포에 폰트 바이너리를 커밋하지 않는다(큰 바이너리 방지, 크기는 배포 버전마다 다름). 파일 1개를 `Assets/_Project/Fonts/`에 넣고 Unity 임포트 후 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)`를 다시 실행하면 모든 UI Text에 자동 연결된다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고(한글 □ 깨짐). |
+| **한글 UI 폰트** (MM-16, `Assets/_Project/Fonts/`) | **Pretendard** (orioncactus) 또는 **Noto Sans KR** (Google Fonts) | 둘 다 **SIL Open Font License 1.1 (OFL)** — 상업·임베드 허용 | Pretendard: 정적 `.otf`/`.ttf` 제공 · Noto Sans KR: `.ttf`/`.otf` 가변·정적 | https://github.com/orioncactus/pretendard · https://fonts.google.com/noto/specimen/Noto+Sans+KR | **v4.5에서 Galmuri11 Bold/Regular(OFL 1.1)를 `Assets/_Project/Fonts/`에 커밋했다(1-E 참고).** Pretendard/Noto는 예비 후보로만 남겨 둔다. 파일 1개를 `Assets/_Project/Fonts/`에 넣고 Unity 임포트 후 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)`를 다시 실행하면 모든 UI Text에 자동 연결된다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고(한글 □ 깨짐). |
 | 광석·보석 스프라이트 최종 후보 | **Kelano Studio — Ore & Gem: 50 Minerals \| 32x32** | 페이지 원문: 상업·개인 사용 가능 / 수정·리컬러 자유 / **Credit appreciated but not required** / 에셋팩 재판매 금지 · `No generative AI` 태그 | 32×32 투명 PNG 50종 + 애니메이션(Spin·Shimmer 12f, Charge·Float 8f) | https://kelano-studio.itch.io/ore-gem-50-minerals-32x32 | Name your own price(0원 가능). zip은 아직 내려받지 않음(다운로드 페이지 확인만 함 — CC0 표기는 아니므로 레포 커밋 전 라이선스 문구를 다시 확인할 것) |
 | `빰!` 팡파레 원샷 | **TaDa!.aif — jimhancock** (Freesound #256128) | CC0 1.0 | AIFF 5.94초 · 24-bit 스테레오 · 1.5MB | https://freesound.org/people/jimhancock/sounds/256128/ | 앞부분만 잘라(예: 0~1.5초) 쓰면 좋다. 원본은 Freesound 무료 로그인 후 WAV/AIFF 다운로드 |
 | `웅웅` 루프 최종 후보 | **Qvantor — Spaceship & UFO SFX: Engines, Ambience Loops, Machine Hums** (`UFO Hover Loop`) | CC0 (itch 본문 "CC0: free for any use, commercial too, no credit needed") | 18종 심리스 루프 중 10초 루프 · zip 119MB | https://freesound.org/people/Qvantor/sounds/883861/ · https://qvantor.itch.io/spaceship-ufo-machine-hum-sfx | `AI-assisted audio` 태그 있음. 미리듣기 MP3: `downloads/minemine-assets/listen/09_hum_ufo_hover_loop_qvantor_preview.mp3`(10.0초) |
@@ -72,7 +87,7 @@
 
 - `MineMineUiV2SetupTool`은 `Assets/_Project/Fonts/` 아래의 **아무 `.ttf`/`.otf`(Font 에셋)** 를 찾아 우선순위(`Pretendard` → `NotoSansKR` → 나머지 첫 폰트)로 골라 `GameCanvas` 아래 모든 `Text`에 연결한다. 폴더가 없으면 만들고, 폰트가 없으면 `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`로 명시적으로 폴백하고 Console 경고를 남긴다.
 - Android 빌드에서 OS 폰트(`Font.CreateDynamicFontFromOSFont`)에 기대지 않는다 — 폰트 파일을 번들하는 경로 하나만 둔다.
-- 권장: **Pretendard Regular**(OFL 1.1) `.ttf` 1개를 `Assets/_Project/Fonts/`에 넣고 Unity를 열어 임포트한 뒤 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` 재실행. 폰트 바이너리는 저장소 용량 때문에 커밋하지 않는다.
+- 권장: **Pretendard Regular**(OFL 1.1) `.ttf` 1개를 `Assets/_Project/Fonts/`에 넣고 Unity를 열어 임포트한 뒤 `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` 재실행. 폰트 바이너리는 저장소 용량 때문에 커밋하지 않는다. (v4.5에서 Galmuri11 Bold/Regular로 확정 — 위 1-E 참고.)
 
 ### 레포에 넣지 않은 로컬 초안 (참고)
 
