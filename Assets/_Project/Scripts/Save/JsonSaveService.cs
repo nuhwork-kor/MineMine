@@ -59,26 +59,88 @@ public sealed class JsonSaveService
 
     private static void Sanitize(SaveData data)
     {
+        int loadedVersion = data.version;
         data.playerLevel = Mathf.Max(1, data.playerLevel);
         data.gold = Mathf.Max(0, data.gold);
         data.playerXp = Mathf.Max(0, data.playerXp);
         data.skillPoints = Mathf.Max(0, data.skillPoints);
         data.droneLevel = Mathf.Max(0, data.droneLevel);
+        data.pickaxeLevel = Mathf.Clamp(data.pickaxeLevel < 1 ? 1 : data.pickaxeLevel, 1, PickaxeDataSO.MaxLevel);
         // 볼륨 슬라이더 범위(0~1)를 벗어난 값이 저장 파일에 있어도 안전하게 보정한다.
         data.sfxVolume = Mathf.Clamp01(data.sfxVolume);
         data.bgmVolume = Mathf.Clamp01(data.bgmVolume);
 
-        data.oreCounts ??= new List<OreCountEntry>();
-        for (int i = 0; i < data.oreCounts.Count; i++)
-        {
-            OreCountEntry entry = data.oreCounts[i];
-            entry.count = Mathf.Max(0, entry.count);
-            data.oreCounts[i] = entry;
-        }
+        data.oreCounts = SanitizeOres(data.oreCounts);
+        data.oreInventory = SanitizeOres(data.oreInventory);
 
         data.skillLevels = SanitizeLevels(data.skillLevels);
         data.facilityLevels = SanitizeLevels(data.facilityLevels);
         data.oreMasteryLevels = SanitizeLevels(data.oreMasteryLevels);
+        data.unlockedZoneIds ??= new List<string>();
+
+        if (loadedVersion < 2)
+        {
+            MigrateToV2(data);
+        }
+
+        data.version = SaveData.CurrentVersion;
+    }
+
+    // v1(골드 경제) → v2(원석 직결 경제) 1회 마이그레이션.
+    // - 보유 원석이 없던 저장은 누적 수집 수를 그대로 보유 원석의 출발점으로 삼는다(이미 캔 원석을 잃지 않게).
+    // - 골드는 더 이상 쓰지 않으므로 0으로 정리한다(필드 자체는 JSON 호환용으로 남긴다).
+    // - 단일 드론 레벨(droneLevel)은 공격력 강화 레벨로 옮기고, 드론을 갖고 있던 저장은 드론 수 1을 보장한다.
+    private static void MigrateToV2(SaveData data)
+    {
+        for (int i = 0; i < data.oreCounts.Count; i++)
+        {
+            OreCountEntry collected = data.oreCounts[i];
+            if (string.IsNullOrEmpty(collected.oreId) || collected.count <= 0)
+            {
+                continue;
+            }
+
+            int index = FindOreIndex(data.oreInventory, collected.oreId);
+            if (index < 0)
+            {
+                data.oreInventory.Add(new OreCountEntry { oreId = collected.oreId, count = collected.count });
+            }
+            else if (data.oreInventory[index].count < collected.count)
+            {
+                OreCountEntry entry = data.oreInventory[index];
+                entry.count = collected.count;
+                data.oreInventory[index] = entry;
+            }
+        }
+
+        if (data.droneLevel > 0)
+        {
+            if (FindLevelIndex(data.facilityLevels, "drone_damage") < 0)
+            {
+                data.facilityLevels.Add(new LevelEntry { id = "drone_damage", level = data.droneLevel });
+            }
+
+            if (FindLevelIndex(data.facilityLevels, "drone_count") < 0)
+            {
+                data.facilityLevels.Add(new LevelEntry { id = "drone_count", level = 1 });
+            }
+        }
+
+        data.droneLevel = 0;
+        data.gold = 0;
+    }
+
+    private static List<OreCountEntry> SanitizeOres(List<OreCountEntry> ores)
+    {
+        ores ??= new List<OreCountEntry>();
+        for (int i = 0; i < ores.Count; i++)
+        {
+            OreCountEntry entry = ores[i];
+            entry.count = Mathf.Max(0, entry.count);
+            ores[i] = entry;
+        }
+
+        return ores;
     }
 
     private static List<LevelEntry> SanitizeLevels(List<LevelEntry> levels)
@@ -92,5 +154,31 @@ public sealed class JsonSaveService
         }
 
         return levels;
+    }
+
+    private static int FindOreIndex(List<OreCountEntry> ores, string oreId)
+    {
+        for (int i = 0; i < ores.Count; i++)
+        {
+            if (ores[i].oreId == oreId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindLevelIndex(List<LevelEntry> levels, string id)
+    {
+        for (int i = 0; i < levels.Count; i++)
+        {
+            if (levels[i].id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

@@ -13,12 +13,19 @@ MonoBehaviour:
   m_Name: Facility_value_multiplier
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: value_multiplier
-  _displayName: 광석 가치
+  _displayName: 원석 추가 획득
   _category: 1
+  _labCategory: 2
   _effectType: 2
   _maxLevel: 5
   _baseCost: 20
-  _costGrowth: 1.8
+  _costGrowth: 1.4
+  _baseOreCost:
+  - OreId: coal_scorched
+    Amount: 4
+  - OreId: coal_lignite
+    Amount: 2
+  _oreCostZoneId: coal_mine
   _valuePerLevel: 0.1
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
@@ -28,3 +35,4 @@ MonoBehaviour:
   _droneSpeedPerLevel: 0.25
   _droneBaseRadius: 0.8
   _droneRadiusPerLevel: 0.1
+  _bonusDropChancePerLevel: 0

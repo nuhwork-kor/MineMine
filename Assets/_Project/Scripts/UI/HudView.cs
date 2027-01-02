@@ -75,11 +75,12 @@ public sealed class HudView : MonoBehaviour
         }
     }
 
-    public void SetGold(int gold)
+    // v4 원석 직결 경제: 골드 대신 보유 원석 총량을 보여 준다(_goldText 슬롯 재사용).
+    public void SetOreTotal(int total)
     {
         if (_goldText != null)
         {
-            _goldText.text = "Gold " + gold;
+            _goldText.text = "Ores " + total;
         }
     }
 

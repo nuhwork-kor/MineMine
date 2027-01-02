@@ -10,7 +10,12 @@ public sealed class MineZoneSO : ScriptableObject
     [SerializeField] private string _zoneName;
 
     [Header("Unlock")]
+    [Tooltip("v3 이하 골드 해금 비용(호환용 유지). v4 해금은 _unlockOreCost 원석으로만 한다.")]
     [SerializeField, Min(0)] private int _unlockCost;
+
+    [Header("Unlock (v4 Ore Cost)")]
+    [Tooltip("해금에 필요한 원석(최대 5종). 직전 광산의 일반 원석만 쓰고, 기본 광산은 비어 있다.")]
+    [SerializeField] private OreCostEntry[] _unlockOreCost = Array.Empty<OreCostEntry>();
 
     [Header("Ore Tables")]
     [SerializeField] private OreDataSO[] _regularOres = Array.Empty<OreDataSO>();
@@ -26,6 +31,8 @@ public sealed class MineZoneSO : ScriptableObject
     public string ZoneId => _zoneId;
     public string ZoneName => _zoneName;
     public int UnlockCost => _unlockCost;
+    public IReadOnlyList<OreCostEntry> UnlockOreCost => _unlockOreCost ?? Array.Empty<OreCostEntry>();
+    public bool IsUnlockedByDefault => _unlockCost <= 0 && UnlockOreCost.Count == 0;
     public IReadOnlyList<OreDataSO> RegularOres => _regularOres ?? Array.Empty<OreDataSO>();
     public IReadOnlyList<OreDataSO> RareEventOres => _rareEventOres ?? Array.Empty<OreDataSO>();
     public Color BackgroundColor => _backgroundColor;
@@ -34,5 +41,6 @@ public sealed class MineZoneSO : ScriptableObject
     private void OnValidate()
     {
         _unlockCost = Mathf.Max(0, _unlockCost);
+        _unlockOreCost ??= Array.Empty<OreCostEntry>();
     }
 }

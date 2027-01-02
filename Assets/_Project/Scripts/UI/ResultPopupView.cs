@@ -133,7 +133,7 @@ public sealed class ResultPopupView : MonoBehaviour
 
         if (_goldEarnedText != null)
         {
-            _goldEarnedText.text = "Gold Earned  +" + result.goldEarned;
+            _goldEarnedText.text = "Ores Collected  +" + result.oresCollected;
         }
 
         if (_xpText != null)

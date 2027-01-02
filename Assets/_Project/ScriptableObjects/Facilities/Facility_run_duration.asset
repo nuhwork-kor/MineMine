@@ -15,10 +15,17 @@ MonoBehaviour:
   _id: run_duration
   _displayName: 런 시간 연장
   _category: 1
+  _labCategory: 4
   _effectType: 3
   _maxLevel: 5
   _baseCost: 12
-  _costGrowth: 1.7
+  _costGrowth: 1.45
+  _baseOreCost:
+  - OreId: stone_pebble
+    Amount: 4
+  - OreId: stone_granite
+    Amount: 2
+  _oreCostZoneId: stone_mine
   _valuePerLevel: 2
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
@@ -28,3 +35,4 @@ MonoBehaviour:
   _droneSpeedPerLevel: 0.25
   _droneBaseRadius: 0.8
   _droneRadiusPerLevel: 0.1
+  _bonusDropChancePerLevel: 0

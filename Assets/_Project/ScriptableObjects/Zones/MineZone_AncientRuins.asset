@@ -15,6 +15,17 @@ MonoBehaviour:
   _zoneId: ancient_ruins
   _zoneName: "\uACE0\uB300 \uC720\uC801"
   _unlockCost: 300000
+  _unlockOreCost:
+  - OreId: magma_basalt
+    Amount: 20
+  - OreId: magma_sulfur
+    Amount: 14
+  - OreId: magma_hematite
+    Amount: 10
+  - OreId: magma_obsidian
+    Amount: 6
+  - OreId: magma_ruby
+    Amount: 4
   _regularOres:
   - {fileID: 11400000, guid: 5cf52ed0ac011a341b9e23b34051bfed, type: 2}
   - {fileID: 11400000, guid: 188324689f97b834dbcb9b4c742e9a91, type: 2}

@@ -20,5 +20,5 @@ MonoBehaviour:
   - heavy_swing
   _maxLevel: 1
   _skillPointCost: 1
-  _statType: 1
-  _valuePerLevel: 0.3
+  _statType: 8
+  _valuePerLevel: 0

@@ -13,6 +13,8 @@ public sealed class GameBootstrap : MonoBehaviour
     [Header("Progression Data")]
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private FacilityUpgradeSO[] _facilities = Array.Empty<FacilityUpgradeSO>();
+    [Tooltip("v4 곡괭이 Lv 1~30 밸런스·스프라이트·원석 비용 표. 비어 있으면 기본값 인스턴스로 시작한다.")]
+    [SerializeField] private PickaxeDataSO _pickaxeData;
 
     [Header("Ore Pool")]
     [SerializeField] private OreView _orePrefab;
@@ -52,6 +54,8 @@ public sealed class GameBootstrap : MonoBehaviour
     private PlayerProgressService _progress;
     private OreMasteryService _mastery;
     private UpgradeService _upgrades;
+    private PickaxeService _pickaxe;
+    private PickaxeDataSO _runtimePickaxeData;
     private SettingsService _settings;
     private HapticsService _haptics;
     private OrePoolService _pool;
@@ -78,12 +82,22 @@ public sealed class GameBootstrap : MonoBehaviour
         _wallet = new WalletService(_saveData);
         _progress = new PlayerProgressService(_config, _saveData);
         _mastery = new OreMasteryService(_saveData, _wallet, _oreTable);
-        _upgrades = new UpgradeService(_config, _saveData, _wallet, _progress, _mastery, _skillNodes, _facilities);
+        PickaxeDataSO pickaxeData = _pickaxeData;
+        if (pickaxeData == null)
+        {
+            // 에디터 툴을 아직 돌리지 않은 씬에서도 기본 밸런스로 동작하게 한다(씬/에셋 수정 없음).
+            pickaxeData = ScriptableObject.CreateInstance<PickaxeDataSO>();
+            _runtimePickaxeData = pickaxeData;
+            Debug.LogWarning("GameBootstrap._pickaxeData가 비어 있어 기본 PickaxeDataSO로 시작합니다. MineMine → Setup v4 Core를 실행하세요.", this);
+        }
+
+        _pickaxe = new PickaxeService(pickaxeData, _zones, _wallet, _saveData);
+        _upgrades = new UpgradeService(_config, _saveData, _wallet, _progress, _mastery, _pickaxe, _skillNodes, _facilities, _zones);
         _settings = new SettingsService(_saveData);
 
         _pool = new OrePoolService(_orePrefab, _oreRoot, _config.DefaultOreCount, 0);
         _simulation.Initialize(_config, _pool);
-        _droneController?.Initialize(_config, _simulation);
+        _droneController?.Initialize(_config, _simulation, _wallet);
         _bombService?.Initialize(_config, _simulation);
         _simulation.SetAutoTickers(_droneController, _bombService);
 
@@ -93,6 +107,11 @@ public sealed class GameBootstrap : MonoBehaviour
         _wallet.Initialize(_pickupService);
         _progress.Initialize(_pickupService);
         _haptics = new HapticsService(_settings);
+        if (_bombService != null)
+        {
+            _bombService.Exploded += HandleBombExploded;
+        }
+
         _gameFeelService?.Initialize(_flow);
         _simulation.OreBroken += HandleOreBrokenFeedback;
         // 저장된 설정(터치 오프셋·사운드·볼륨·화면 흔들림)을 서비스에 한 번에 적용하고, 이후 변경도 SettingsService가 전달한다.
@@ -110,7 +129,7 @@ public sealed class GameBootstrap : MonoBehaviour
         if (hasRareEvent)
         {
             _rareEventController.Initialize(_config, _simulation, _flow, _wallet, _progress,
-                _audioService, _gameFeelService, _oreRoot);
+                _audioService, _gameFeelService, _oreRoot, _haptics);
             _rareEventController.JackpotAwarded += HandleJackpotAwarded;
             _rarePresenter = new RareEventPresenter();
             _rarePresenter.Initialize(_rareEventView, _rareEventController);
@@ -128,6 +147,7 @@ public sealed class GameBootstrap : MonoBehaviour
         _flow.RunEnded += HandleRunEnded;
         _mastery.MasteryLevelUp += SaveAll;
         _upgrades.UpgradeChanged += SaveAll;
+        _pickaxe.PickaxeChanged += SaveAll;
 
         bool hasHub = _hubView != null && _encyclopediaView != null;
         if (hasHub)
@@ -160,12 +180,21 @@ public sealed class GameBootstrap : MonoBehaviour
         if (ore != null)
         {
             _gameFeelService?.PlayBreak(ore.Position);
-            _haptics?.PlayLight();
+            // v4: 일반 광석 1개 파쇄에는 진동(햅틱)을 울리지 않는다.
         }
     }
 
-    private void HandleJackpotAwarded(OreDataSO ore, int gold, int xp)
+    // v4: 진동은 폭탄/강력 스킬이 발동될 때 이펙트·사운드와 함께만 울린다.
+    private void HandleBombExploded(Vector2 position)
     {
+        _gameFeelService?.PlayBreak(position);
+        _audioService?.PlayImpact();
+        _haptics?.PlayMedium();
+    }
+
+    private void HandleJackpotAwarded(OreDataSO ore, int bonusOre, int xp)
+    {
+        // 잭팟처럼 큰 순간에만 중간 강도 진동을 울린다.
         _haptics?.PlayMedium();
     }
 
@@ -232,6 +261,11 @@ public sealed class GameBootstrap : MonoBehaviour
             _simulation.OreBroken -= HandleOreBrokenFeedback;
         }
 
+        if (_bombService != null)
+        {
+            _bombService.Exploded -= HandleBombExploded;
+        }
+
         _rarePresenter?.Dispose();
         if (_rareEventController != null && _hasRareEvent)
         {
@@ -256,6 +290,17 @@ public sealed class GameBootstrap : MonoBehaviour
         if (_upgrades != null)
         {
             _upgrades.UpgradeChanged -= SaveAll;
+        }
+
+        if (_pickaxe != null)
+        {
+            _pickaxe.PickaxeChanged -= SaveAll;
+        }
+
+        if (_runtimePickaxeData != null)
+        {
+            Destroy(_runtimePickaxeData);
+            _runtimePickaxeData = null;
         }
 
         _hubPresenter?.Dispose();

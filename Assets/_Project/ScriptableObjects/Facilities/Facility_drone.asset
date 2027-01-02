@@ -12,14 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e9150ad160f586940bdb6291c7f41f6f, type: 3}
   m_Name: Facility_drone
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
-  _id: drone
-  _displayName: 드론 배치
+  _id: drone_damage
+  _displayName: 드론 공격력
   _category: 0
-  _effectType: 0
-  _maxLevel: 10
+  _labCategory: 1
+  _effectType: 5
+  _maxLevel: 20
   _baseCost: 10
-  _costGrowth: 1.6
-  _valuePerLevel: 0
+  _costGrowth: 1.25
+  _baseOreCost:
+  - OreId: stone_gravel
+    Amount: 4
+  - OreId: stone_pebble
+    Amount: 2
+  _oreCostZoneId: stone_mine
+  _valuePerLevel: 1
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
   _droneBaseDamage: 1
@@ -28,3 +35,4 @@ MonoBehaviour:
   _droneSpeedPerLevel: 0.25
   _droneBaseRadius: 0.8
   _droneRadiusPerLevel: 0.1
+  _bonusDropChancePerLevel: 0

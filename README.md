@@ -305,6 +305,9 @@ Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.un
 | 6 | `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` | 한글 5탭 허브 · 상단 바(경험치 바 · 사운드/터치 오프셋 토글) · 3×2 광산 선택 카드 · 도감 광산 필터(1~6, 6행) 배선. `Assets/_Project/Fonts/`에 한글 폰트(.ttf/.otf)를 넣으면 모든 UI Text에 자동 연결 (MM-16) |
 | 7 | `MineMine → Setup Week 4 Hub v3 (Carousel + Settings)` | 6번 위에 **메인 광산 캐러셀 · 좌하단 `스킬`·`연구소`·`도감` 오버레이 · ⚙ 환경설정 팝업 · 컴팩트 상태 바**를 덮어씌우고, 드론 임시 스프라이트(흰 사각형)를 연결 (MM-17) |
 | 8 | `MineMine → Setup Week 4 Skill Lines & Lab v2` | 7번 위에 **스킬 트리 상단 여백 · 연결선 컨테이너 · 하단 행 정렬 · `남은 스킬 포인트: N SP` 배지**와 **연구소 서브 탭 5개 + 구매 배수 `×1`/`×10`/`MAX` + 스크롤 카드 24칸**을 적용하고, 예전 드론 헤더·시설 행을 정리. 오버레이 제목(TitleText) 좌상단 정렬과 `⚙ 설정` 버튼 정리(오버레이보다 뒤·열리면 숨김)도 함께 적용 (MM-18). 7번을 다시 실행했다면 8번도 다시 실행 |
+| 9 | `MineMine → Setup v4 Core (Ore Economy · Pickaxe 30 · Drone 8)` | **v4 코어(PR #41)**: `PickaxeData.asset`(곡괭이 Lv 1~30) 생성 · `GameBootstrap._pickaxeData` 연결 · 드론 8종 시설 에셋 생성 및 `_facilities`/`_droneFacility`/`_labFacilities` 배선(기존 `Facility_drone.asset`은 `drone_damage`로 재사용) · 광산 5곳 `_unlockOreCost`·시설 `_baseOreCost` 재확인. `Art/Sprites/Pickaxes/`에 곡괭이 30장(`pickaxe_01`~`pickaxe_30`)이 있으면 레벨별 외형까지 연결(없으면 경고 후 스프라이트만 비움) |
+
+> **v4 코어(PR #41) 필수 단계**: 기존 골드 경제를 원석 직결 경제로 바꾸면서 드론 8종은 새 시설 에셋이 필요합니다. `Play` 전에 **9번 `Setup v4 Core`**를 한 번 실행해야 드론 8종 카드와 드론이 정상 연결됩니다(실행 전에는 Console에 `Setup v4 Core` 안내 경고가 뜨고 드론 수 0으로 시작). 기존 저장 파일은 첫 로드 때 v2로 자동 마이그레이션됩니다(누적 수집 수 → 보유 원석, `droneLevel` → `drone_damage`, 골드 0).
 
 한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf` 1개를 넣고 Unity로 임포트한 뒤 6번 `Setup Week 4 UI`, 7번 `Hub v3`, 8번 `Skill Lines & Lab v2`를 차례로 실행하면 됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
 

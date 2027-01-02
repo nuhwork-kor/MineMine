@@ -15,6 +15,17 @@ MonoBehaviour:
   _zoneId: iron_silver_mine
   _zoneName: "\uCCA0\xB7\uC740 \uAD11\uC0B0"
   _unlockCost: 2500
+  _unlockOreCost:
+  - OreId: coal_scorched
+    Amount: 12
+  - OreId: coal_lignite
+    Amount: 8
+  - OreId: coal_bituminous
+    Amount: 5
+  - OreId: coal_graphite
+    Amount: 3
+  - OreId: coal_anthracite
+    Amount: 2
   _regularOres:
   - {fileID: 11400000, guid: d23af212a6206654a97afa7d14c00fc0, type: 2}
   - {fileID: 11400000, guid: 22564f971ef5b9646acedd48332532fd, type: 2}

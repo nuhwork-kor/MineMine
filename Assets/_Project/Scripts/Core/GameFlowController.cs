@@ -16,7 +16,8 @@ public enum GameFlowState
 public struct RunResult
 {
     public int oresBroken;
-    public int goldEarned;
+    // v4: 골드 대신 이번 런에서 보유 원석이 늘어난 수.
+    public int oresCollected;
     public int oreXp;
     public int clearBonusXp;
     public bool isBoardCleared;
@@ -55,7 +56,8 @@ public sealed class GameFlowController : MonoBehaviour
 
     private int _oresBroken;
     private int _oreXp;
-    private int _goldAtRunStart;
+    private int _oreTotalAtRunStart;
+    private string _pendingRevealZoneId = "";
     private int _lastDisplayedSeconds = -1;
     private bool _pendingBoardClear;
     private bool _isAutoRunRestart;
@@ -77,6 +79,11 @@ public sealed class GameFlowController : MonoBehaviour
     public event Action<bool> AutoRunChanged;
     public event Action<RunResult> RunEnded;
     public event Action ZoneSelectionChanged;
+    // v4: 연구소에서 광산을 해금했을 때 캐러셀이 그 광산으로 이동하며 연출을 재생하도록 알린다.
+    public event Action<string> ZoneRevealQueued;
+
+    // 해금 직후 아직 캐러셀 해금 연출을 재생하지 않은 광산 ID. 연출을 소비하면 빈 문자열이 된다.
+    public string PendingRevealZoneId => _pendingRevealZoneId;
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
                            WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades,
@@ -133,6 +140,7 @@ public sealed class GameFlowController : MonoBehaviour
         _simulation.OreBroken += HandleOreBroken;
         _simulation.ClearOres();
         _pendingBoardClear = false;
+        _pendingRevealZoneId = "";
         TotalOreCount = 0;
         RemainingTime = 0f;
         _cursor.SetMiningEnabled(false);
@@ -151,7 +159,12 @@ public sealed class GameFlowController : MonoBehaviour
         MineZoneSO initial = FindZone(_saveData.selectedZoneId);
         if (initial == null)
         {
-            initial = Array.Find(_zones, zone => zone.UnlockCost <= 0);
+            initial = Array.Find(_zones, zone => zone.IsUnlockedByDefault);
+        }
+
+        if (initial == null && _zones.Length > 0)
+        {
+            initial = _zones[0];
         }
 
         _selectedZoneId = initial != null ? initial.ZoneId : "";
@@ -184,7 +197,95 @@ public sealed class GameFlowController : MonoBehaviour
     public bool IsZoneUnlocked(string zoneId)
     {
         MineZoneSO zone = FindZone(zoneId);
-        return zone != null && (zone.UnlockCost <= 0 || _saveData.unlockedZoneIds.Contains(zoneId));
+        return zone != null && (zone.IsUnlockedByDefault || _saveData.unlockedZoneIds.Contains(zoneId));
+    }
+
+    // v4 순차 해금: 광산 목록 순서에서 아직 잠긴 첫 광산 = 항상 "바로 다음 잠긴 광산 1개"만 돌려준다.
+    public MineZoneSO GetNextLockedZone()
+    {
+        for (int i = 0; i < Zones.Count; i++)
+        {
+            MineZoneSO zone = _zones[i];
+            if (zone == null)
+            {
+                continue;
+            }
+
+            if (zone.IsUnlockedByDefault || _saveData.unlockedZoneIds.Contains(zone.ZoneId))
+            {
+                continue;
+            }
+
+            return zone;
+        }
+
+        return null;
+    }
+
+    // 해금 비용 검증 기준: 광산 순서상 바로 이전 광산의 일반 원석만 쓴다.
+    private MineZoneSO GetPreviousZone(MineZoneSO zone)
+    {
+        if (zone == null)
+        {
+            return null;
+        }
+
+        for (int i = 1; i < Zones.Count; i++)
+        {
+            if (_zones[i] == zone)
+            {
+                return _zones[i - 1];
+            }
+        }
+
+        return null;
+    }
+
+    // v4: 확인 팝업 없이 한 번 호출로 바로 다음 잠긴 광산만 원석으로 즉시 해금한다.
+    // 해금되면 ZoneUnlockedPendingReveal에 광산 ID를 세워 두어, 연구소를 닫을 때 캐러셀이 그 광산으로 이동·연출한다.
+    public bool TryUnlockZone(string zoneId)
+    {
+        MineZoneSO zone = FindZone(zoneId);
+        if (State != GameFlowState.Hub || zone == null || IsZoneUnlocked(zoneId))
+        {
+            return false;
+        }
+
+        // 순차 해금: 지금 풀 수 있는 광산은 바로 다음 잠긴 광산 1개뿐이다.
+        if (GetNextLockedZone() != zone)
+        {
+            return false;
+        }
+
+        IReadOnlyList<OreCostEntry> cost = zone.UnlockOreCost;
+        MineZoneSO previousZone = GetPreviousZone(zone);
+        if (!OreCostRules.IsValid(cost, previousZone, out _) || !_wallet.TrySpendOres(cost))
+        {
+            return false;
+        }
+
+        _saveData.unlockedZoneIds.Add(zoneId);
+        ZoneUnlockedPendingReveal(zoneId);
+        // 선택 이벤트에서 차감된 원석, 해금 목록, 선택 ID를 함께 저장한다.
+        return TrySelectZone(zoneId);
+    }
+
+    // 해금 연출 대기 플래그. 연구소를 닫은 뒤 캐러셀이 이 광산으로 스르륵 이동하며 해금 연출을 재생한다.
+    public void ZoneUnlockedPendingReveal(string zoneId)
+    {
+        _pendingRevealZoneId = zoneId ?? "";
+        if (!string.IsNullOrEmpty(_pendingRevealZoneId))
+        {
+            ZoneRevealQueued?.Invoke(_pendingRevealZoneId);
+        }
+    }
+
+    // 대기 중인 해금 연출 광산 ID를 돌려주고 플래그를 비운다.
+    public string ConsumePendingRevealZoneId()
+    {
+        string zoneId = _pendingRevealZoneId;
+        _pendingRevealZoneId = "";
+        return zoneId;
     }
 
     public bool TrySelectZone(string zoneId)
@@ -199,20 +300,6 @@ public sealed class GameFlowController : MonoBehaviour
         ApplyZoneBackground(FindZone(zoneId));
         ZoneSelectionChanged?.Invoke();
         return true;
-    }
-
-    public bool TryUnlockZone(string zoneId)
-    {
-        MineZoneSO zone = FindZone(zoneId);
-        if (State != GameFlowState.Hub || zone == null || IsZoneUnlocked(zoneId) ||
-            !_wallet.TrySpendGold(zone.UnlockCost))
-        {
-            return false;
-        }
-
-        // 선택 이벤트에서 차감된 골드와 해금 목록, 선택 ID를 함께 저장한다.
-        _saveData.unlockedZoneIds.Add(zoneId);
-        return TrySelectZone(zoneId);
     }
 
     private void EnterHub()
@@ -278,12 +365,17 @@ public sealed class GameFlowController : MonoBehaviour
         // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
         EffectiveStats stats = _upgrades.GetEffectiveStats();
         _wallet.SetValueMultiplier(stats.ValueMultiplier);
-        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance);
+        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance, stats.PickaxeSprite);
         // 런 시작 직전에 맵 크기에 맞춰 카메라를 맞춘 뒤(플레이 중에는 고정), 현재 가시 영역에서 스폰 영역을 뺀다.
+        float orthoSize = _baseOrthoSize;
         if (_camera != null && _camera.orthographic)
         {
-            _camera.orthographicSize = ComputeRequiredOrthoSize(stats);
+            orthoSize = ComputeRequiredOrthoSize(stats);
+            _camera.orthographicSize = orthoSize;
         }
+
+        // v4: 카메라 크기에 맞춰 광석 월드 크기를 다시 계산한다(초반 큰 돌 · 수량이 늘어도 최소 가독 크기 유지).
+        _simulation.SetOreScale(SpawnAreaCalculator.GetOreWorldScale(orthoSize, _config));
 
         Rect area = ComputeSpawnArea(stats);
         stats.SpawnAreaWidth = area.width;
@@ -307,7 +399,7 @@ public sealed class GameFlowController : MonoBehaviour
         TotalOreCount = spawned;
         _oresBroken = 0;
         _oreXp = 0;
-        _goldAtRunStart = _wallet.Gold;
+        _oreTotalAtRunStart = _wallet.GetTotalOreAmount();
         _pendingBoardClear = false;
 
         RemainingTime = stats.RunDurationSeconds;
@@ -551,7 +643,7 @@ public sealed class GameFlowController : MonoBehaviour
         var result = new RunResult
         {
             oresBroken = _oresBroken,
-            goldEarned = _wallet.Gold - _goldAtRunStart,
+            oresCollected = Mathf.Max(0, _wallet.GetTotalOreAmount() - _oreTotalAtRunStart),
             oreXp = _oreXp,
             clearBonusXp = clearBonusXp,
             isBoardCleared = isBoardCleared

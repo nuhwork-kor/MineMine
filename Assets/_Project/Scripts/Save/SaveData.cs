@@ -5,17 +5,24 @@ using System.Collections.Generic;
 [Serializable]
 public sealed class SaveData
 {
-    public const int CurrentVersion = 1;
+    // v2: 골드 폐지 → oreInventory(보유 원석) · pickaxeLevel(곡괭이 Lv 1~30) 추가.
+    public const int CurrentVersion = 2;
     public const float DefaultSfxVolume = 1f;
     public const float DefaultBgmVolume = 0.7f;
 
     public int version = CurrentVersion;
+    // 기존 저장 파일과의 JSON 파싱 호환용. v4부터 골드는 적립·소비하지 않는다(JsonSaveService가 마이그레이션).
     public int gold;
+    // 도감 누적 수집 수(마스터리 경험치).
     public List<OreCountEntry> oreCounts = new();
+    // 보유 원석(강화·진화·광산 해금에 실제로 쓰이는 재고).
+    public List<OreCountEntry> oreInventory = new();
+    public int pickaxeLevel = 1;
     public int playerLevel = 1;
     public int playerXp;
     public int skillPoints;
     public List<LevelEntry> skillLevels = new();
+    // v3 이하 드론 단일 강화 레벨. 마이그레이션 후에는 쓰지 않는다(파싱 호환용 유지).
     public int droneLevel;
     public List<LevelEntry> facilityLevels = new();
     public List<LevelEntry> oreMasteryLevels = new();
@@ -37,6 +44,9 @@ public sealed class SaveData
         gold = 0;
         oreCounts ??= new List<OreCountEntry>();
         oreCounts.Clear();
+        oreInventory ??= new List<OreCountEntry>();
+        oreInventory.Clear();
+        pickaxeLevel = 1;
         playerLevel = 1;
         playerXp = 0;
         skillPoints = 0;

@@ -18,5 +18,5 @@ MonoBehaviour:
   _prerequisiteIds: []
   _maxLevel: 3
   _skillPointCost: 1
-  _statType: 2
-  _valuePerLevel: 1
+  _statType: 6
+  _valuePerLevel: 0.05

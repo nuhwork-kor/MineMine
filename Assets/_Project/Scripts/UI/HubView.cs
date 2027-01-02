@@ -20,6 +20,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 {
     private const float HiddenSlideOffset = 1.51f;
     private const float SkillNodeBorderThickness = 3f;
+    private const float ZoneRevealDuration = 0.7f;
 
     [Header("Root")]
     [SerializeField] private GameObject _root;
@@ -110,6 +111,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     private float _targetPosition;
     private float _smoothVelocity;
     private float _lastLaidOutPosition = float.NaN;
+    private int _revealIndex = -1;
+    private float _revealRemaining;
     private bool _isDragging;
     private float _dragStartLocalX;
     private float _dragLocalDelta;
@@ -123,6 +126,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public event Action<int> LabTabClicked;
     public event Action<int> LabMultiplierClicked;
     public event Action<int> LabCardClicked;
+    // v4: 광산 해금 연출이 시작될 때(캐러셀이 그 광산으로 이동하며 펄스). 아트/사운드 훅은 이 이벤트에 붙인다.
+    public event Action<int> ZoneUnlockRevealStarted;
 
     public IReadOnlyList<SkillNodeSO> SkillNodes => _skillNodes ?? Array.Empty<SkillNodeSO>();
     public FacilityUpgradeSO DroneFacility => _droneFacility;
@@ -187,7 +192,11 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
     }
 
-    public void SetGold(int gold) => SetText(_goldText, "골드 " + gold);
+    // v4 원석 직결 경제: 골드 대신 보유 원석 총량을 보여 준다(_goldText 슬롯 재사용).
+    public void SetOreTotal(int total)
+    {
+        SetText(_goldText, "원석 " + total);
+    }
 
     public void SetSkillPoints(int skillPoints)
     {
@@ -295,6 +304,20 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         ApplySlideLayout(GetVisualPosition());
+    }
+
+    // v4: 연구소에서 해금한 광산으로 캐러셀이 스르륵 이동한 뒤 그 슬라이드를 잠깐 펼치는 해금 연출.
+    public void PlayZoneUnlockReveal(int index)
+    {
+        if (index < 0 || index >= _slideCount)
+        {
+            return;
+        }
+
+        _revealIndex = index;
+        _revealRemaining = ZoneRevealDuration;
+        _lastLaidOutPosition = float.NaN;
+        ZoneUnlockRevealStarted?.Invoke(index);
     }
 
     public void SetOverlay(HubOverlay overlay)
@@ -477,6 +500,16 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     private void Update()
     {
+        if (_revealRemaining > 0f)
+        {
+            _revealRemaining = Mathf.Max(0f, _revealRemaining - Time.unscaledDeltaTime);
+            _lastLaidOutPosition = float.NaN;
+            if (_revealRemaining <= 0f)
+            {
+                _revealIndex = -1;
+            }
+        }
+
         if (_slideCount <= 0 || _openOverlay != HubOverlay.None || _isDragging)
         {
             return;
@@ -544,6 +577,12 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
             slide.anchoredPosition = new Vector2(offset * _slideSpacing, 0f);
             float scale = Mathf.Lerp(1f, 0.86f, Mathf.Clamp01(Mathf.Abs(offset)));
+            if (i == _revealIndex && _revealRemaining > 0f)
+            {
+                float progress = 1f - _revealRemaining / ZoneRevealDuration;
+                scale *= 1f + 0.14f * Mathf.Sin(progress * Mathf.PI);
+            }
+
             slide.localScale = new Vector3(scale, scale, 1f);
         }
     }

@@ -22,6 +22,7 @@ public sealed class OreSimulationManager : MonoBehaviour
     private DroneController _droneController;
     private BombService _bombService;
     private bool _isAutoTickEnabled;
+    private float _oreWorldScale;
 
     public event Action<OreInstance> OreBroken;
     public event Action<OreInstance, int> OreDamaged;
@@ -38,6 +39,7 @@ public sealed class OreSimulationManager : MonoBehaviour
         _pool = pool;
         _grid = IsInitialized ? new OreSpatialGrid(_gridCellSize) : null;
         _isAutoTickEnabled = false;
+        _oreWorldScale = 0f;
     }
 
     public void SetAutoTickers(DroneController drone, BombService bomb)
@@ -49,6 +51,21 @@ public sealed class OreSimulationManager : MonoBehaviour
     public void SetAutoTickEnabled(bool isEnabled)
     {
         _isAutoTickEnabled = isEnabled;
+    }
+
+    // v4: 런 시작 시 카메라 크기에 맞춰 계산한 광석 월드 크기. 이후 스폰되는 모든 광석 뷰에 적용된다.
+    public void SetOreScale(float scale)
+    {
+        _oreWorldScale = scale > 0f ? scale : 0f;
+        if (_oreWorldScale <= 0f)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _activeOres.Count; i++)
+        {
+            _activeOres[i].View.SetWorldScale(_oreWorldScale);
+        }
     }
 
     // 기존 광석을 비우지 않고 추가하므로, 런 초기화·재스폰 시에는 반드시 ClearOres()를 먼저 호출해야 한다.
@@ -154,6 +171,11 @@ public sealed class OreSimulationManager : MonoBehaviour
         }
 
         var ore = new OreInstance(data, position);
+        if (_oreWorldScale > 0f)
+        {
+            view.SetWorldScale(_oreWorldScale);
+        }
+
         view.Bind(ore);
         _grid.Insert(ore);
         _activeIndices.Add(ore, _activeOres.Count);
@@ -273,6 +295,64 @@ public sealed class OreSimulationManager : MonoBehaviour
         if (target == null)
         {
             target = nearestClaimed;
+        }
+
+        return target != null;
+    }
+
+    // v4 스마트 타겟팅: 가까운 광석을 우선하되 체력이 낮고 고티어(가치 높은) 광석에 가산점을 준다.
+    // 후보 탐색은 활성 목록 1회 순회로 끝나고 List 할당이 없다.
+    public bool TryFindDroneTarget(Vector2 position, List<OreInstance> claimedOres, bool smartTargeting,
+        out OreInstance target)
+    {
+        if (!smartTargeting)
+        {
+            return TryFindNearestOre(position, claimedOres, out target);
+        }
+
+        target = null;
+        if (!IsInitialized || _activeOres.Count == 0)
+        {
+            return false;
+        }
+
+        float hpWeight = _config != null ? _config.SmartTargetHpWeight : 0f;
+        float valueWeight = _config != null ? _config.SmartTargetValueWeight : 0f;
+        bool hasClaimed = claimedOres != null && claimedOres.Count > 0;
+        OreInstance fallback = null;
+        float bestScore = float.MaxValue;
+        float fallbackScore = float.MaxValue;
+        for (int i = 0; i < _activeOres.Count; i++)
+        {
+            OreInstance ore = _activeOres[i].Ore;
+            if (!ore.IsAlive)
+            {
+                continue;
+            }
+
+            float sqrDistance = (ore.Position - position).sqrMagnitude;
+            float score = sqrDistance + ore.CurrentHp * hpWeight - Mathf.Sqrt(Mathf.Max(0f, ore.Data.Value)) * valueWeight;
+            if (hasClaimed && claimedOres.Contains(ore))
+            {
+                if (score < fallbackScore)
+                {
+                    fallback = ore;
+                    fallbackScore = score;
+                }
+
+                continue;
+            }
+
+            if (score < bestScore)
+            {
+                bestScore = score;
+                target = ore;
+            }
+        }
+
+        if (target == null)
+        {
+            target = fallback;
         }
 
         return target != null;

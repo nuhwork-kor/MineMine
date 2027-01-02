@@ -15,6 +15,17 @@ MonoBehaviour:
   _zoneId: crystal_mine
   _zoneName: "\uC218\uC815 \uB3D9\uAD74"
   _unlockCost: 12000
+  _unlockOreCost:
+  - OreId: iron_dolomite
+    Amount: 14
+  - OreId: iron_ore
+    Amount: 10
+  - OreId: iron_nickel
+    Amount: 6
+  - OreId: iron_silver_ore
+    Amount: 4
+  - OreId: iron_mithril
+    Amount: 2
   _regularOres:
   - {fileID: 11400000, guid: d2c801661e3634d4bb8fdd4b9dbb0e05, type: 2}
   - {fileID: 11400000, guid: 93159e2689aba844395a02593f7aca70, type: 2}

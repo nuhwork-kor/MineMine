@@ -3,6 +3,8 @@ using UnityEngine;
 /// <summary>
 /// 진동/햅틱 호출을 한 곳에 모은다. 설정이 OFF거나 에디터·미지원 기기에서는 아무 일도 하지 않는다.
 /// Android는 짧은 원샷 진동(API 26+ VibrationEffect, 그 이전 vibrate(ms)), iOS는 Handheld.Vibrate를 쓴다.
+/// v4: 일반 광석 1개 파쇄에는 진동을 울리지 않는다. 호출은 희귀 광석 클로즈업 터치와
+/// 폭탄·강력 스킬(폭발)·잭팟처럼 굵직한 순간에만 제한한다.
 /// </summary>
 public sealed class HapticsService
 {
@@ -36,7 +38,7 @@ public sealed class HapticsService
             return;
         }
 
-        // 광석이 연달아 깨질 때 진동이 촘촘히 겹치지 않게 최소 간격을 둔다.
+        // 희귀 클로즈업 연타나 폭탄처럼 짧은 간격으로 겹칠 수 있는 순간에 진동이 촘촘히 울리지 않게 최소 간격을 둔다.
         float now = Time.unscaledTime;
         if (now - _lastPlayTime < MinIntervalSeconds)
         {

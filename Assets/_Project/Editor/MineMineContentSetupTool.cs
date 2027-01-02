@@ -44,7 +44,7 @@ public static class MineMineContentSetupTool
     {
         ("drone", "드론 배치"),
         ("luck", "행운 증폭"),
-        ("value_multiplier", "광석 가치"),
+        ("value_multiplier", "원석 추가 획득"),
         ("run_duration", "런 시간 연장"),
         ("spawn_expansion", "스폰량 확장"),
     };

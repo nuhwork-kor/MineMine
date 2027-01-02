@@ -19,5 +19,5 @@ MonoBehaviour:
   - strong_arm
   _maxLevel: 3
   _skillPointCost: 1
-  _statType: 2
-  _valuePerLevel: 2
+  _statType: 4
+  _valuePerLevel: 0.04

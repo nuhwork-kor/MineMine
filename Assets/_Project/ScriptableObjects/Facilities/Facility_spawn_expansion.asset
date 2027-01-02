@@ -15,10 +15,19 @@ MonoBehaviour:
   _id: spawn_expansion
   _displayName: 스폰량 확장
   _category: 1
+  _labCategory: 4
   _effectType: 4
   _maxLevel: 15
   _baseCost: 15
-  _costGrowth: 1.7
+  _costGrowth: 1.38
+  _baseOreCost:
+  - OreId: coal_scorched
+    Amount: 3
+  - OreId: coal_lignite
+    Amount: 2
+  - OreId: coal_bituminous
+    Amount: 1
+  _oreCostZoneId: coal_mine
   _valuePerLevel: 0
   _spawnCountPerLevel: 100
   _mapWidthPerLevel: 1.5
@@ -28,3 +37,4 @@ MonoBehaviour:
   _droneSpeedPerLevel: 0.25
   _droneBaseRadius: 0.8
   _droneRadiusPerLevel: 0.1
+  _bonusDropChancePerLevel: 0

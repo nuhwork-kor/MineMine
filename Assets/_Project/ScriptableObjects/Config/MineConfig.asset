@@ -22,10 +22,18 @@ MonoBehaviour:
   _bombCooldownSeconds: 3
   _bombRadius: 2
   _bombDamage: 3
+  _bombDamagePerLevel: 3
+  _bombRadiusPerLevel: 0.5
+  _maxDroneCount: 5
+  _smartTargetHpWeight: 0.6
+  _smartTargetValueWeight: 1.5
+  _overclockDurationSeconds: 4
+  _overclockMaxStacks: 5
   _touchOffsetY: 1.2
   _defaultOreCount: 4
   _runDurationSeconds: 10
   _rareOreEventChancePerRun: 0.01
+  _rareEventBonusOreReward: 3
   _spawnAreaWidth: 5
   _spawnAreaHeight: 3
   _spawnEdgeMargin: 1
@@ -33,6 +41,10 @@ MonoBehaviour:
   _spawnHudBottomClearance: 0.11
   _spawnAreaPerOre: 4
   _maxOreCount: 1500
+  _minCameraOrthoSize: 2.2
+  _oreCellFill: 0.8
+  _minOreScreenFraction: 0.02
+  _maxOreScreenFraction: 0.16
   _clearBonusXpMultiplier: 1.3
   _baseXpPerOre: 1
   _baseLevelUpXp: 3

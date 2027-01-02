@@ -4,6 +4,11 @@ using Random = UnityEngine.Random;
 
 public sealed class MiningCursorController : MonoBehaviour
 {
+    private const float SwingRestAngle = 0f;
+    private const float SwingRaisedAngle = 30f;
+    private const float SwingDownAngle = -55f;
+    private const float SwingWindupEnd = 0.68f;
+
     [Header("References")]
     [SerializeField] private Camera _camera;
     [SerializeField] private Transform _cursorVisual;
@@ -14,7 +19,9 @@ public sealed class MiningCursorController : MonoBehaviour
 
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
+    private PickaxeCursorView _pickaxeView;
     private Vector2 _screenPosition;
+    private Vector2 _pointerWorldPosition;
     private float _tickTimer;
     private float _tickInterval;
     private int _tickDamage;
@@ -56,9 +63,11 @@ public sealed class MiningCursorController : MonoBehaviour
             _offsetLine.useWorldSpace = true;
             _offsetLine.positionCount = 2;
         }
+
+        EnsurePickaxeView();
     }
 
-    public void ApplyStats(float miningRadius, int tickDamage, float tickInterval, float critChance)
+    public void ApplyStats(float miningRadius, int tickDamage, float tickInterval, float critChance, Sprite pickaxeSprite = null)
     {
         if (_config == null)
         {
@@ -71,6 +80,11 @@ public sealed class MiningCursorController : MonoBehaviour
         _tickInterval = Mathf.Max(_config.MinTickInterval, tickInterval);
         _critChance = Mathf.Clamp01(critChance);
         _critDamageMultiplier = Mathf.Max(1f, _config.CritDamageMultiplier);
+        EnsurePickaxeView();
+        if (_pickaxeView != null)
+        {
+            _pickaxeView.SetSprite(pickaxeSprite);
+        }
     }
 
     public void SetTouchOffsetEnabled(bool isEnabled)
@@ -87,7 +101,7 @@ public sealed class MiningCursorController : MonoBehaviour
         _isMiningEnabled = isEnabled;
         if (!isEnabled && IsPointerHeld)
         {
-            // 끄는 즉시 커서 링·틱·가이드 라인을 내려 화면에 남지 않게 한다.
+            // 끄는 즉시 커서 링·틱·가이드 라인·곡괭이를 내려 화면에 남지 않게 한다.
             StopMining();
         }
     }
@@ -143,12 +157,55 @@ public sealed class MiningCursorController : MonoBehaviour
 
             _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, damage);
         }
+
+        // 휘두름 각도는 현재 공속 틱(_tickTimer/_tickInterval)에 맞춰 계산한다(별도 Update 없음).
+        UpdatePickaxeView();
+    }
+
+    private void EnsurePickaxeView()
+    {
+        if (_pickaxeView != null)
+        {
+            return;
+        }
+
+        var go = new GameObject("PickaxeCursorView");
+        go.transform.SetParent(transform, false);
+        _pickaxeView = go.AddComponent<PickaxeCursorView>();
+        _pickaxeView.Initialize();
+    }
+
+    private void UpdatePickaxeView()
+    {
+        if (_pickaxeView == null || _camera == null)
+        {
+            return;
+        }
+
+        float interval = Mathf.Max(0.0001f, _tickInterval);
+        // _tickTimer는 방금 타격한 직후 0에 가깝고 다음 타격이 다가올수록 interval에 가까워진다.
+        float toHit = 1f - Mathf.Clamp01(_tickTimer / interval);
+        float angle;
+        if (toHit < SwingWindupEnd)
+        {
+            float t = toHit / SwingWindupEnd;
+            angle = Mathf.Lerp(SwingRestAngle, SwingRaisedAngle, Mathf.SmoothStep(0f, 1f, t));
+        }
+        else
+        {
+            float t = (toHit - SwingWindupEnd) / (1f - SwingWindupEnd);
+            angle = Mathf.Lerp(SwingRaisedAngle, SwingDownAngle, Mathf.SmoothStep(0f, 1f, t));
+        }
+
+        // 플레이어 손가락 위치(pointerWorld)에 표시하고, 카메라 orthographicSize에 비례해 스케일을 잡는다.
+        _pickaxeView.Show(_pointerWorldPosition, _camera.orthographicSize, angle);
     }
 
     private void UpdateCursorPosition()
     {
         Vector3 cameraPosition = _camera.transform.position;
         Vector2 pointerWorld = _camera.ScreenToWorldPoint(new Vector3(_screenPosition.x, _screenPosition.y, -cameraPosition.z));
+        _pointerWorldPosition = pointerWorld;
         Vector2 center = pointerWorld;
         if (IsTouchOffsetEnabled)
         {
@@ -193,5 +250,7 @@ public sealed class MiningCursorController : MonoBehaviour
         {
             _offsetLine.enabled = false;
         }
+
+        _pickaxeView?.Hide();
     }
 }

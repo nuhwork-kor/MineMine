@@ -35,28 +35,43 @@ public sealed class DroneController : MonoBehaviour
     private readonly List<OreInstance> _claimedTargets = new();
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
+    private WalletService _wallet;
     private Sprite _runtimeFallbackSprite;
     private bool _ownsRuntimeFallbackSprite;
     private EffectiveStats _stats;
+    private bool _isDroneBreakWindow;
+    private int _overclockStacks;
+    private float _overclockRemaining;
 
     public int ActiveDroneCount => _activeDrones.Count;
+    public int OverclockStacks => _overclockStacks;
 
-    public void Initialize(MineConfigSO config, OreSimulationManager simulation)
+    public void Initialize(MineConfigSO config, OreSimulationManager simulation, WalletService wallet = null)
     {
         Clear();
+        if (_simulation != null)
+        {
+            _simulation.OreBroken -= HandleOreBroken;
+        }
+
         _config = config;
         _simulation = simulation;
+        _wallet = wallet;
+        if (_simulation != null)
+        {
+            _simulation.OreBroken += HandleOreBroken;
+        }
     }
 
     public void SetRunStats(EffectiveStats stats, Rect spawnArea)
     {
         Clear();
+        _stats = stats;
         if (_config == null || _simulation == null || stats.DroneCount <= 0 || stats.DroneDamage <= 0)
         {
             return;
         }
 
-        _stats = stats;
         // 목표를 다시 찾을 때마다 제외 목록이 새로 커지지 않도록 드론 수만큼 미리 잡아 둔다.
         if (_claimedTargets.Capacity < stats.DroneCount)
         {
@@ -74,6 +89,7 @@ public sealed class DroneController : MonoBehaviour
         }
     }
 
+    // 중앙 Update(OreSimulationManager)가 모든 드론을 한 번에 틱한다. 드론별 Update()는 없다.
     public void Tick(float deltaTime)
     {
         if (_config == null || _simulation == null || deltaTime <= 0f)
@@ -81,19 +97,38 @@ public sealed class DroneController : MonoBehaviour
             return;
         }
 
-        float interval = _config.DroneTickInterval;
+        // 오버클럭(특수 4): 연속 파쇄로 쌓은 스택이 유지 시간 동안 이속·공속을 올린다.
+        if (_overclockStacks > 0)
+        {
+            _overclockRemaining -= deltaTime;
+            if (_overclockRemaining <= 0f)
+            {
+                _overclockStacks = 0;
+                _overclockRemaining = 0f;
+            }
+        }
+
+        float overclockMultiplier = 1f + _overclockStacks * _stats.OverclockBonusPerStack;
+        float interval = _stats.DroneTickInterval / overclockMultiplier;
+        if (interval <= 0f)
+        {
+            interval = _config.DroneTickInterval;
+        }
+
+        float moveSpeed = _stats.DroneSpeed * overclockMultiplier;
         foreach (DroneView drone in _activeDrones)
         {
             // 목표가 없거나 깨졌을 때만 다시 찾는다. 살아 있는 목표는 매 프레임 재탐색하지 않는다.
             if (drone.Target == null || !drone.Target.IsAlive)
             {
                 CollectClaimedTargets(drone);
-                drone.Target = _simulation.TryFindNearestOre(drone.Position, _claimedTargets, out OreInstance target) ? target : null;
+                drone.Target = _simulation.TryFindDroneTarget(drone.Position, _claimedTargets,
+                    _stats.DroneSmartTargeting, out OreInstance target) ? target : null;
             }
 
-            if (drone.Target != null && _stats.DroneSpeed > 0f)
+            if (drone.Target != null && moveSpeed > 0f)
             {
-                drone.Position = Vector2.MoveTowards(drone.Position, drone.Target.Position, _stats.DroneSpeed * deltaTime);
+                drone.Position = Vector2.MoveTowards(drone.Position, drone.Target.Position, moveSpeed * deltaTime);
                 drone.Transform.position = drone.Position;
             }
 
@@ -103,7 +138,18 @@ public sealed class DroneController : MonoBehaviour
                 drone.TickTimer -= interval;
                 if (_simulation.IsInitialized && _simulation.ActiveOreCount > 0)
                 {
-                    _simulation.ApplyDamageInCircle(drone.Position, _stats.DroneRadius, _stats.DroneDamage);
+                    int damage = RollDamage();
+                    // 이 드론의 타격으로 깨진 광석에만 추가 드랍·오버클럭 스택을 적용한다.
+                    _isDroneBreakWindow = true;
+                    try
+                    {
+                        _simulation.ApplyDamageInCircle(drone.Position, _stats.DroneRadius, damage);
+                    }
+                    finally
+                    {
+                        _isDroneBreakWindow = false;
+                    }
+
                     // 앞선 드론이 희귀 광석을 깼다면 같은 프레임의 나머지 드론도 멈춘다.
                     if (!_simulation.IsAutoTickEnabled)
                     {
@@ -111,6 +157,43 @@ public sealed class DroneController : MonoBehaviour
                     }
                 }
             }
+        }
+    }
+
+    private int RollDamage()
+    {
+        int damage = _stats.DroneDamage;
+        // 드론 행운/치명타: 이번 틱에 맞는 모든 광석이 하나의 치명타 판정을 공유한다(플레이어 커서와 같은 규칙).
+        if (_stats.DroneCritChance > 0f && Random.value < _stats.DroneCritChance)
+        {
+            float multiplier = _config != null ? Mathf.Max(1f, _config.CritDamageMultiplier) : 2f;
+            damage = Mathf.Max(damage + 1, Mathf.RoundToInt(damage * multiplier));
+        }
+
+        return damage;
+    }
+
+    private void HandleOreBroken(OreInstance ore)
+    {
+        if (!_isDroneBreakWindow || ore == null)
+        {
+            return;
+        }
+
+        if (_stats.OverclockBonusPerStack > 0f && _stats.OverclockMaxStacks > 0)
+        {
+            if (_overclockStacks < _stats.OverclockMaxStacks)
+            {
+                _overclockStacks++;
+            }
+
+            _overclockRemaining = _stats.OverclockDurationSeconds;
+        }
+
+        if (_wallet != null && _stats.DroneBonusDropChance > 0f && ore.Data != null &&
+            Random.value < _stats.DroneBonusDropChance)
+        {
+            _wallet.AddOre(ore.Data.Id, 1);
         }
     }
 
@@ -138,6 +221,10 @@ public sealed class DroneController : MonoBehaviour
                 _pool.Push(drone);
             }
         }
+
+        _isDroneBreakWindow = false;
+        _overclockStacks = 0;
+        _overclockRemaining = 0f;
     }
 
     private DroneView CreateView()
@@ -180,6 +267,12 @@ public sealed class DroneController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_simulation != null)
+        {
+            _simulation.OreBroken -= HandleOreBroken;
+            _simulation = null;
+        }
+
         Clear();
         while (_pool.Count > 0)
         {

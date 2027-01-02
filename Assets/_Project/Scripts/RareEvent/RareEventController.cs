@@ -19,6 +19,7 @@ public sealed class RareEventController : MonoBehaviour
     private PlayerProgressService _progress;
     private AudioService _audio;
     private GameFeelService _gameFeel;
+    private HapticsService _haptics;
     private SpriteRenderer _aura;
     private Sprite _fallbackSprite;
     private OreInstance _ore;
@@ -35,7 +36,7 @@ public sealed class RareEventController : MonoBehaviour
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, GameFlowController flow,
         WalletService wallet, PlayerProgressService progress, AudioService audio, GameFeelService gameFeel,
-        Transform worldRoot)
+        Transform worldRoot, HapticsService haptics = null)
     {
         OnRunEnded();
         _config = config;
@@ -44,6 +45,7 @@ public sealed class RareEventController : MonoBehaviour
         _progress = progress;
         _audio = audio;
         _gameFeel = gameFeel;
+        _haptics = haptics;
 
         // 한 판에 하나만 등장하므로 아우라도 하나를 준비해 모든 런에서 재사용한다.
         Transform parent = worldRoot != null ? worldRoot : transform;
@@ -117,6 +119,8 @@ public sealed class RareEventController : MonoBehaviour
 
         _audio?.PlayHit();
         _gameFeel?.PlayHit(_ore.Position, false);
+        // v4: 진동(햅틱)은 희귀 광석 클로즈업 터치에서만 울린다(일반 광석 파쇄에서는 울리지 않는다).
+        _haptics?.PlayLight();
         int totalTaps = _config.RareEventTapCount;
         if (CurrentStage + 1 >= totalTaps)
         {
@@ -133,14 +137,19 @@ public sealed class RareEventController : MonoBehaviour
         // 보상 이벤트 중 재입력되거나 잭팟 표시 중 연타해도 한 번만 지급한다.
         _state = EventState.Jackpot;
         _jackpotTimer = _config.RareEventJackpotHoldSeconds;
-        int gold = _config.RareEventGoldReward;
+        // v4: 골드 폐지 → 잭팟은 희귀 광석을 보유 원석에 추가로 준다.
+        int bonusOre = _config.RareEventBonusOreReward;
+        if (bonusOre > 0 && _ore != null && _ore.Data != null)
+        {
+            _wallet.AddOre(_ore.Data.Id, bonusOre);
+        }
+
         int xp = _config.RareEventBonusXp;
-        _wallet.AddGold(gold);
         // 파쇄 XP 합계와 분리해 완주 배율이 잭팟에 다시 적용되지 않게 한다.
         _progress.AddOreXp(xp);
         _audio?.PlayJackpot();
         _gameFeel?.PlayJackpot(_ore.Position);
-        JackpotAwarded?.Invoke(_ore.Data, gold, xp);
+        JackpotAwarded?.Invoke(_ore.Data, bonusOre, xp);
     }
 
     private void Update()
