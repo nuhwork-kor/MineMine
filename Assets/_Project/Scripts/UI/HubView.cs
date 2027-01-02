@@ -7,14 +7,19 @@ using UnityEngine.UI;
 
 public enum HubOverlay { None, Skills, Lab, Encyclopedia }
 
+// 스킬 노드의 표시 상태(MM-18). 색은 View가 이 값으로 칠하고, 판정은 Presenter가 한다.
+public enum SkillNodeVisual { Locked, Unlocked, Available, Maxed }
+
 /// <summary>
 /// 허브 UI v3(광산 캐러셀 + 좌하단 3버튼 + 오버레이)의 표시와 입력 전달만 담당한다.
 /// 현재 인덱스·해금 상태·문구 포맷은 HubPresenter가 하고, 이 View는 드래그/스냅 표시만 한다.
+/// MM-18: 스킬 연결선·상태별 색과 연구소 서브 탭/카드 리스트도 표시만 하고 값은 Presenter가 준다.
 /// 표시 문구는 한글(MM-16)이며 코드·저장 식별자(Id)는 바꾸지 않는다.
 /// </summary>
 public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     private const float HiddenSlideOffset = 1.51f;
+    private const float SkillNodeBorderThickness = 3f;
 
     [Header("Root")]
     [SerializeField] private GameObject _root;
@@ -50,6 +55,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private Button _encyclopediaButton;
 
     [Header("Overlays")]
+    [Tooltip("메인 화면 전용 ⚙ 설정 버튼. 오버레이가 열리면 숨기고 닫으면 되돌린다(닫기 버튼과 겹침 방지).")]
+    [SerializeField] private Button _settingsButton;
     [SerializeField] private GameObject _skillsPanel;
     [SerializeField] private GameObject _labPanel;
     [SerializeField] private GameObject _encyclopediaPanel;
@@ -61,18 +68,43 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private Button[] _skillNodeButtons = Array.Empty<Button>();
     [SerializeField] private Text[] _skillNodeTexts = Array.Empty<Text>();
+    [Tooltip("스킬 오버레이 상단의 남은 스킬 포인트 배지(남은 스킬 포인트: N SP).")]
+    [SerializeField] private Text _skillPointsBadgeText;
+    [Tooltip("선행 연결선을 생성할 컨테이너. SkillsPanel의 첫 자식이어야 노드 카드 뒤에 그려진다.")]
+    [SerializeField] private RectTransform _skillLinesRoot;
+    [Tooltip("노드 상태 색. 잠금 = 어두운 배경 + 흐린 글씨, 구매 가능 = 밝은 강조 테두리, 마스터 = 완료 색.")]
+    [SerializeField] private Color _skillLineLockedColor = new Color32(84, 94, 112, 200);
+    [SerializeField] private Color _skillLineUnlockedColor = new Color32(47, 205, 150, 255);
+    [SerializeField] private float _skillLineThickness = 6f;
+    [SerializeField] private Color _skillNodeLockedBackground = new Color32(13, 17, 25, 255);
+    [SerializeField] private Color _skillNodeLockedBorder = new Color32(44, 52, 66, 255);
+    [SerializeField] private Color _skillNodeUnlockedBackground = new Color32(27, 41, 59, 255);
+    [SerializeField] private Color _skillNodeUnlockedBorder = new Color32(58, 86, 114, 255);
+    [SerializeField] private Color _skillNodeAvailableBorder = new Color32(47, 205, 150, 255);
+    [SerializeField] private Color _skillNodeMaxedBackground = new Color32(16, 64, 56, 255);
+    [SerializeField] private Color _skillNodeMaxedBorder = new Color32(47, 205, 150, 255);
+    [SerializeField, Range(0f, 1f)] private float _skillNodeLockedTextAlpha = 0.45f;
 
     [Header("Lab Overlay (Drone + Facilities)")]
     [SerializeField] private FacilityUpgradeSO _droneFacility;
-    [SerializeField] private Text _droneLevelText;
-    [SerializeField] private Text _droneStatsText;
-    [SerializeField] private Text _droneButtonText;
-    [SerializeField] private Button _droneUpgradeButton;
     [SerializeField] private FacilityUpgradeSO[] _labFacilities = Array.Empty<FacilityUpgradeSO>();
-    [SerializeField] private Button[] _labButtons = Array.Empty<Button>();
-    [SerializeField] private Text[] _labTexts = Array.Empty<Text>();
+    [SerializeField] private Button[] _labTabButtons = Array.Empty<Button>();
+    [SerializeField] private Image[] _labTabBackgrounds = Array.Empty<Image>();
+    [SerializeField] private Button[] _labMultiplierButtons = Array.Empty<Button>();
+    [SerializeField] private Image[] _labMultiplierBackgrounds = Array.Empty<Image>();
+    [SerializeField] private LabCardView[] _labCards = Array.Empty<LabCardView>();
+    [SerializeField] private ScrollRect _labScrollRect;
+    [SerializeField] private Text _labEmptyText;
+    [SerializeField] private Color _labTabSelectedColor = new Color32(15, 117, 105, 255);
+    [SerializeField] private Color _labTabNormalColor = new Color32(45, 81, 112, 255);
 
     private readonly List<(Button Button, UnityAction Handler)> _listeners = new();
+    private readonly List<(LabCardView Card, Action Handler)> _cardListeners = new();
+    private readonly List<SkillLine> _skillLines = new();
+    private Image[] _skillNodeBorders = Array.Empty<Image>();
+    private Image[] _skillNodeBodies = Array.Empty<Image>();
+    private bool _skillVisualsReady;
+    private bool _skillLinesBuilt;
     private int _slideCount;
     private float _displayPosition;
     private float _targetPosition;
@@ -88,12 +120,19 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public event Action<HubOverlay> OverlayRequested;
     public event Action OverlayCloseRequested;
     public event Action<int> SkillNodeClicked;
-    public event Action DroneUpgradeClicked;
-    public event Action<int> LabUpgradeClicked;
+    public event Action<int> LabTabClicked;
+    public event Action<int> LabMultiplierClicked;
+    public event Action<int> LabCardClicked;
 
     public IReadOnlyList<SkillNodeSO> SkillNodes => _skillNodes ?? Array.Empty<SkillNodeSO>();
     public FacilityUpgradeSO DroneFacility => _droneFacility;
     public IReadOnlyList<FacilityUpgradeSO> LabFacilities => _labFacilities ?? Array.Empty<FacilityUpgradeSO>();
+
+    private struct SkillLine
+    {
+        public Image Image;
+        public int ParentIndex;
+    }
 
     private void Awake()
     {
@@ -106,7 +145,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         Listen(_skillsCloseButton, () => OverlayCloseRequested?.Invoke());
         Listen(_labCloseButton, () => OverlayCloseRequested?.Invoke());
         Listen(_encyclopediaCloseButton, () => OverlayCloseRequested?.Invoke());
-        Listen(_droneUpgradeButton, () => DroneUpgradeClicked?.Invoke());
 
         for (int i = 0; i < _skillNodeButtons.Length; i++)
         {
@@ -114,10 +152,30 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             Listen(_skillNodeButtons[i], () => SkillNodeClicked?.Invoke(index));
         }
 
-        for (int i = 0; i < _labButtons.Length; i++)
+        for (int i = 0; i < _labTabButtons.Length; i++)
         {
             int index = i;
-            Listen(_labButtons[i], () => LabUpgradeClicked?.Invoke(index));
+            Listen(_labTabButtons[i], () => LabTabClicked?.Invoke(index));
+        }
+
+        for (int i = 0; i < _labMultiplierButtons.Length; i++)
+        {
+            int index = i;
+            Listen(_labMultiplierButtons[i], () => LabMultiplierClicked?.Invoke(index));
+        }
+
+        for (int i = 0; i < _labCards.Length; i++)
+        {
+            LabCardView card = _labCards[i];
+            if (card == null)
+            {
+                continue;
+            }
+
+            int index = i;
+            Action handler = () => LabCardClicked?.Invoke(index);
+            card.Clicked += handler;
+            _cardListeners.Add((card, handler));
         }
     }
 
@@ -130,7 +188,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     }
 
     public void SetGold(int gold) => SetText(_goldText, "골드 " + gold);
-    public void SetSkillPoints(int skillPoints) => SetText(_skillPointsText, "스킬 포인트 " + skillPoints);
+
+    public void SetSkillPoints(int skillPoints)
+    {
+        SetText(_skillPointsText, "스킬 포인트 " + skillPoints);
+        SetText(_skillPointsBadgeText, "남은 스킬 포인트: " + skillPoints + " SP");
+    }
+
     public void SetPlayerLevel(int level) => SetText(_playerLevelText, "레벨 " + level);
 
     public void SetXp(int current, int required)
@@ -257,6 +321,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         SetActive(_skillsButton != null ? _skillsButton.gameObject : null, showMain);
         SetActive(_labButton != null ? _labButton.gameObject : null, showMain);
         SetActive(_encyclopediaButton != null ? _encyclopediaButton.gameObject : null, showMain);
+        // ⚙ 설정은 메인 화면 전용이라 오버레이가 열리면 숨겨 닫기 버튼과 겹치지 않게 한다.
+        SetActive(_settingsButton != null ? _settingsButton.gameObject : null, showMain);
+
+        if (overlay == HubOverlay.Lab)
+        {
+            ResetLabScroll();
+        }
 
         if (showMain)
         {
@@ -265,25 +336,75 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
     }
 
-    public void SetSkillNode(int index, string text, bool canUpgrade)
+    // 스킬 노드 1개: 문구·상태 색을 칠하고, 이 노드를 선행으로 둔 연결선 색도 함께 바꾼다.
+    // isLearned는 "이 노드를 1레벨 이상 습득했는지"로, 연결선 점등 조건(선행 레벨 >= 1)이다.
+    public void SetSkillNode(int index, string text, SkillNodeVisual visual, bool isLearned)
     {
-        SetRow(_skillNodeTexts, _skillNodeButtons, index, text, canUpgrade);
+        EnsureSkillVisuals();
+        int count = Mathf.Min(_skillNodeTexts.Length, _skillNodeButtons.Length);
+        if (index < 0 || index >= count)
+        {
+            return;
+        }
+
+        SetText(_skillNodeTexts[index], text);
+
+        Button button = _skillNodeButtons[index];
+        bool canBuy = visual == SkillNodeVisual.Available;
+        if (button != null && button.interactable != canBuy)
+        {
+            button.interactable = canBuy;
+        }
+
+        ApplySkillNodeStyle(index, visual);
+        ApplySkillLineColors(index, isLearned);
     }
 
-    public void SetDrone(string levelText, string statsText, string buttonText, bool canUpgrade)
+    // 연구소 서브 탭(0=전체, 1=드론, 2=채굴, 3=행운·희귀, 4=광산·시간)과 구매 배수(0=×1, 1=×10, 2=MAX) 선택 표시.
+    public void SetLabTabsSelected(int tabIndex, int multiplierIndex)
     {
-        SetText(_droneLevelText, levelText);
-        SetText(_droneStatsText, statsText);
-        SetText(_droneButtonText, buttonText);
-        if (_droneUpgradeButton != null && _droneUpgradeButton.interactable != canUpgrade)
+        for (int i = 0; i < _labTabBackgrounds.Length; i++)
         {
-            _droneUpgradeButton.interactable = canUpgrade;
+            SetImageColor(_labTabBackgrounds[i], i == tabIndex ? _labTabSelectedColor : _labTabNormalColor);
+        }
+
+        for (int i = 0; i < _labMultiplierBackgrounds.Length; i++)
+        {
+            SetImageColor(_labMultiplierBackgrounds[i], i == multiplierIndex ? _labTabSelectedColor : _labTabNormalColor);
         }
     }
 
-    public void SetLabFacility(int index, string text, bool canUpgrade)
+    public void SetLabCardCount(int count)
     {
-        SetRow(_labTexts, _labButtons, index, text, canUpgrade);
+        int clamped = Mathf.Clamp(count, 0, _labCards.Length);
+        for (int i = 0; i < _labCards.Length; i++)
+        {
+            if (_labCards[i] != null)
+            {
+                _labCards[i].SetVisible(i < clamped);
+            }
+        }
+
+        SetActive(_labEmptyText != null ? _labEmptyText.gameObject : null, clamped == 0);
+    }
+
+    public void SetLabCard(int index, Sprite icon, Color fallbackIconColor, string title, string statText,
+        string buttonLabel, bool canBuy)
+    {
+        if (index < 0 || index >= _labCards.Length || _labCards[index] == null)
+        {
+            return;
+        }
+
+        _labCards[index].Bind(icon, fallbackIconColor, title, statText, buttonLabel, canBuy);
+    }
+
+    public void ResetLabScroll()
+    {
+        if (_labScrollRect != null)
+        {
+            _labScrollRect.verticalNormalizedPosition = 1f;
+        }
     }
 
     public void OnBeginDrag(PointerEventData eventData)
@@ -437,17 +558,254 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         return ((index % _slideCount) + _slideCount) % _slideCount;
     }
 
-    private static void SetRow(Text[] texts, Button[] buttons, int index, string text, bool canUpgrade)
+    // ---- 스킬 트리 표시: 상태별 테두리/배경/글씨와 선행 연결선 ----
+    private void EnsureSkillVisuals()
     {
-        if (index < 0 || index >= Mathf.Min(texts.Length, buttons.Length))
+        if (_skillVisualsReady)
         {
             return;
         }
 
-        SetText(texts[index], text);
-        if (buttons[index] != null && buttons[index].interactable != canUpgrade)
+        _skillVisualsReady = true;
+        int count = Mathf.Min(_skillNodeTexts.Length, _skillNodeButtons.Length);
+        _skillNodeBorders = new Image[count];
+        _skillNodeBodies = new Image[count];
+        for (int i = 0; i < count; i++)
         {
-            buttons[index].interactable = canUpgrade;
+            Button button = _skillNodeButtons[i];
+            if (button == null)
+            {
+                continue;
+            }
+
+            Image border = button.targetGraphic as Image;
+            if (border == null)
+            {
+                border = button.GetComponent<Image>();
+            }
+
+            _skillNodeBorders[i] = border;
+            _skillNodeBodies[i] = EnsureSkillNodeBody(button);
+
+            // 상태 색을 직접 칠하므로 비활성(구매 불가) 틴트로 색이 한 번 더 어두워지지 않게 한다.
+            ColorBlock colors = button.colors;
+            colors.disabledColor = Color.white;
+            button.colors = colors;
+        }
+
+        BuildSkillLines();
+    }
+
+    // 버튼 Image를 테두리로 쓰고, 그 안쪽에 3px 인셋한 배경 Image("Inner")를 한 겹 깐다.
+    private static Image EnsureSkillNodeBody(Button button)
+    {
+        Transform existing = button.transform.Find("Inner");
+        if (existing != null)
+        {
+            if (!existing.TryGetComponent(out Image existingImage))
+            {
+                existingImage = existing.gameObject.AddComponent<Image>();
+            }
+
+            existingImage.raycastTarget = false;
+            return existingImage;
+        }
+
+        var go = new GameObject("Inner", typeof(RectTransform), typeof(Image));
+        var rect = (RectTransform)go.transform;
+        rect.SetParent(button.transform, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = new Vector2(SkillNodeBorderThickness, SkillNodeBorderThickness);
+        rect.offsetMax = new Vector2(-SkillNodeBorderThickness, -SkillNodeBorderThickness);
+        rect.SetSiblingIndex(0); // 글씨(Label) 뒤에 깔리도록 첫 자식으로 둔다.
+        Image image = go.GetComponent<Image>();
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private void ApplySkillNodeStyle(int index, SkillNodeVisual visual)
+    {
+        Color border;
+        Color background;
+        float textAlpha;
+        switch (visual)
+        {
+            case SkillNodeVisual.Locked:
+                border = _skillNodeLockedBorder;
+                background = _skillNodeLockedBackground;
+                textAlpha = _skillNodeLockedTextAlpha;
+                break;
+            case SkillNodeVisual.Maxed:
+                border = _skillNodeMaxedBorder;
+                background = _skillNodeMaxedBackground;
+                textAlpha = 1f;
+                break;
+            case SkillNodeVisual.Available:
+                border = _skillNodeAvailableBorder;
+                background = _skillNodeUnlockedBackground;
+                textAlpha = 1f;
+                break;
+            default:
+                border = _skillNodeUnlockedBorder;
+                background = _skillNodeUnlockedBackground;
+                textAlpha = 1f;
+                break;
+        }
+
+        SetImageColor(_skillNodeBorders[index], border);
+        SetImageColor(_skillNodeBodies[index], background);
+
+        Text label = _skillNodeTexts[index];
+        if (label != null)
+        {
+            Color textColor = Color.white;
+            textColor.a = textAlpha;
+            if (label.color != textColor)
+            {
+                label.color = textColor;
+            }
+        }
+    }
+
+    // 선행 관계(PrerequisiteIds)와 노드 좌표(UiPosition)만으로 선을 만든다.
+    // 노드를 추가하거나 선행 관계를 바꿔도 이 코드는 수정할 필요가 없다.
+    private void BuildSkillLines()
+    {
+        if (_skillLinesBuilt)
+        {
+            return;
+        }
+
+        _skillLinesBuilt = true;
+        int count = Mathf.Min(Mathf.Min(_skillNodes.Length, _skillNodeButtons.Length), _skillNodeTexts.Length);
+        if (count <= 0 || _skillsPanel == null)
+        {
+            return;
+        }
+
+        Transform linesRoot = ResolveSkillLinesRoot();
+        if (linesRoot == null)
+        {
+            return;
+        }
+
+        // 씬에 남아 있던 자동 생성 선을 정리해 다시 실행해도 중복되지 않게 한다.
+        for (int i = linesRoot.childCount - 1; i >= 0; i--)
+        {
+            Destroy(linesRoot.GetChild(i).gameObject);
+        }
+
+        var indexById = new Dictionary<string, int>(count);
+        for (int i = 0; i < count; i++)
+        {
+            SkillNodeSO node = _skillNodes[i];
+            if (node != null && !string.IsNullOrEmpty(node.Id) && !indexById.ContainsKey(node.Id))
+            {
+                indexById.Add(node.Id, i);
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            SkillNodeSO node = _skillNodes[i];
+            if (node == null)
+            {
+                continue;
+            }
+
+            IReadOnlyList<string> prerequisites = node.PrerequisiteIds;
+            for (int p = 0; p < prerequisites.Count; p++)
+            {
+                string prerequisiteId = prerequisites[p];
+                if (string.IsNullOrEmpty(prerequisiteId) || !indexById.TryGetValue(prerequisiteId, out int parentIndex))
+                {
+                    continue;
+                }
+
+                CreateSkillLine(linesRoot, parentIndex, i, prerequisiteId, node.Id);
+            }
+        }
+    }
+
+    private Transform ResolveSkillLinesRoot()
+    {
+        if (_skillLinesRoot == null)
+        {
+            _skillLinesRoot = _skillsPanel.transform.Find("SkillLines") as RectTransform;
+        }
+
+        if (_skillLinesRoot == null)
+        {
+            var go = new GameObject("SkillLines", typeof(RectTransform));
+            _skillLinesRoot = (RectTransform)go.transform;
+            _skillLinesRoot.SetParent(_skillsPanel.transform, false);
+            _skillLinesRoot.anchorMin = new Vector2(0.5f, 1f);
+            _skillLinesRoot.anchorMax = new Vector2(0.5f, 1f);
+            _skillLinesRoot.pivot = new Vector2(0.5f, 1f);
+            _skillLinesRoot.anchoredPosition = Vector2.zero;
+            _skillLinesRoot.sizeDelta = Vector2.zero;
+        }
+
+        // 패널의 첫 자식이어야 노드 카드(뒤 형제) 아래에 그려진다.
+        _skillLinesRoot.SetAsFirstSibling();
+        return _skillLinesRoot;
+    }
+
+    private void CreateSkillLine(Transform linesRoot, int parentIndex, int childIndex, string parentId, string childId)
+    {
+        Button parentButton = _skillNodeButtons[parentIndex];
+        Button childButton = _skillNodeButtons[childIndex];
+        if (parentButton == null || childButton == null)
+        {
+            return;
+        }
+
+        var parentRect = (RectTransform)parentButton.transform;
+        var childRect = (RectTransform)childButton.transform;
+        Vector2 from = parentRect.anchoredPosition;
+        Vector2 to = childRect.anchoredPosition;
+        Vector2 delta = to - from;
+        if (delta.sqrMagnitude < 0.01f)
+        {
+            return;
+        }
+
+        var go = new GameObject($"Line_{parentId}_{childId}", typeof(RectTransform), typeof(Image));
+        var lineRect = (RectTransform)go.transform;
+        lineRect.SetParent(linesRoot, false);
+        // 노드 버튼과 같은 앵커를 써야 anchoredPosition 좌표가 그대로 맞는다.
+        lineRect.anchorMin = childRect.anchorMin;
+        lineRect.anchorMax = childRect.anchorMax;
+        lineRect.pivot = new Vector2(0.5f, 0.5f);
+        lineRect.anchoredPosition = (from + to) * 0.5f;
+        lineRect.sizeDelta = new Vector2(delta.magnitude, _skillLineThickness);
+        lineRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+
+        Image image = go.GetComponent<Image>();
+        image.raycastTarget = false;
+        image.color = _skillLineLockedColor;
+        _skillLines.Add(new SkillLine { Image = image, ParentIndex = parentIndex });
+    }
+
+    private void ApplySkillLineColors(int parentIndex, bool isLearned)
+    {
+        Color color = isLearned ? _skillLineUnlockedColor : _skillLineLockedColor;
+        for (int i = 0; i < _skillLines.Count; i++)
+        {
+            if (_skillLines[i].ParentIndex == parentIndex)
+            {
+                SetImageColor(_skillLines[i].Image, color);
+            }
+        }
+    }
+
+    private static void SetImageColor(Image image, Color color)
+    {
+        if (image != null && image.color != color)
+        {
+            image.color = color;
         }
     }
 
@@ -488,5 +846,15 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         _listeners.Clear();
+
+        foreach (var listener in _cardListeners)
+        {
+            if (listener.Card != null)
+            {
+                listener.Card.Clicked -= listener.Handler;
+            }
+        }
+
+        _cardListeners.Clear();
     }
 }
