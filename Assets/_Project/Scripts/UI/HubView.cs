@@ -28,6 +28,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     [Header("Root")]
     [SerializeField] private GameObject _root;
+    [SerializeField] private Image _entranceBackground;
 
     [Header("Top-Left Status")]
     [SerializeField] private GameObject _statusBar;
@@ -264,6 +265,32 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         ApplySlideLayout(GetVisualPosition());
     }
 
+    public void SetZoneBackground(Sprite entrance, Color theme)
+    {
+        // 입구의 색은 유지하되 앞쪽 광산 이름과 버튼이 묻히지 않도록 어둡게 깐다.
+        SetCoverImage(_entranceBackground, entrance, Color.Lerp(theme, Color.white, 0.5f));
+    }
+
+    private static void SetCoverImage(Image image, Sprite sprite, Color tint)
+    {
+        if (image == null)
+        {
+            return;
+        }
+
+        if (image.sprite != sprite)
+        {
+            image.sprite = sprite;
+            if (sprite != null && image.TryGetComponent(out AspectRatioFitter fitter))
+            {
+                fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
+            }
+        }
+
+        image.enabled = sprite != null;
+        SetImageColor(image, tint);
+    }
+
     // 슬라이드 1장: 테마 배경색 + 바닥(floor) 이미지 + 정면 입구(entrance) 이미지 + 잠금 자물쇠(icon_lock).
     public void SetSlide(int index, Color backgroundColor, Sprite floorSprite, Sprite entranceSprite, bool isLocked,
                          Color fallbackIconColor)
@@ -279,25 +306,9 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             background.color = backgroundColor;
         }
 
-        if (index < _slideFloors.Length && _slideFloors[index] != null)
+        if (index < _slideFloors.Length)
         {
-            Image floor = _slideFloors[index];
-            bool hasFloor = floorSprite != null;
-            if (floor.sprite != floorSprite)
-            {
-                floor.sprite = floorSprite;
-            }
-
-            if (floor.enabled != hasFloor)
-            {
-                floor.enabled = hasFloor;
-            }
-
-            Color floorColor = isLocked ? LockedFloorTint : Color.white;
-            if (floor.color != floorColor)
-            {
-                floor.color = floorColor;
-            }
+            SetCoverImage(_slideFloors[index], floorSprite, isLocked ? LockedFloorTint : Color.white);
         }
 
         if (index < _slideIcons.Length && _slideIcons[index] != null)
