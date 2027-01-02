@@ -5,9 +5,11 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// v4 광물 도감의 표시와 버튼 클릭 전달만 담당한다.
+/// v4.1 광물 도감의 표시와 버튼 클릭 전달만 담당한다.
 /// 6열 × 6행 카드 그리드(36칸): 각 칸에 원석(*_gem) 이미지 + 이름 + 레벨 + 진행 게이지(현재/필요),
-/// 가득 차면 [레벨업!] 버튼이 나타난다. 하단 [모두 레벨업] 버튼은 오버플로로 밀린 레벨을 한 번에 올린다.
+/// 원석 능력치(예: 공격력 +0.3%/Lv)와 현재 누적 수치(예: 현재 +0.9%)를 함께 보여 준다.
+/// 상단 헤더에는 발견률 %와 게이지 바를 둔다(‘레벨업 가능’ 문구 제거).
+/// 가득 차면 [레벨업!] 버튼이 나타난다. 하단 [모두 레벨업] 버튼은 오버홀로 밀린 레벨을 한 번에 올린다.
 /// 상태 구독·문자열 포맷은 EncyclopediaPresenter가 한다.
 /// </summary>
 public sealed class EncyclopediaView : MonoBehaviour
@@ -18,12 +20,17 @@ public sealed class EncyclopediaView : MonoBehaviour
     [SerializeField] private Text[] _nameTexts = Array.Empty<Text>();
     [SerializeField] private Text[] _levelTexts = Array.Empty<Text>();
     [SerializeField] private Text[] _progressTexts = Array.Empty<Text>();
+    [SerializeField] private Text[] _statTexts = Array.Empty<Text>();
+    [SerializeField] private Text[] _statCurrentTexts = Array.Empty<Text>();
     [SerializeField] private Image[] _gaugeFills = Array.Empty<Image>();
     [SerializeField] private Button[] _levelUpButtons = Array.Empty<Button>();
     [SerializeField] private Text[] _levelUpLabels = Array.Empty<Text>();
 
-    [Header("Footer")]
+    [Header("Header")]
     [SerializeField] private Text _summaryText;
+    [SerializeField] private Image _discoveryGaugeFill;
+
+    [Header("Footer")]
     [SerializeField] private Button _levelUpAllButton;
     [SerializeField] private Text _levelUpAllText;
 
@@ -41,6 +48,8 @@ public sealed class EncyclopediaView : MonoBehaviour
             count = Mathf.Min(count, _nameTexts.Length);
             count = Mathf.Min(count, _levelTexts.Length);
             count = Mathf.Min(count, _progressTexts.Length);
+            count = Mathf.Min(count, _statTexts.Length);
+            count = Mathf.Min(count, _statCurrentTexts.Length);
             count = Mathf.Min(count, _gaugeFills.Length);
             count = Mathf.Min(count, _levelUpButtons.Length);
             count = Mathf.Min(count, _levelUpLabels.Length);
@@ -83,7 +92,7 @@ public sealed class EncyclopediaView : MonoBehaviour
     }
 
     public void SetCell(int index, Sprite gemSprite, string name, string levelText, string progressText, float gauge,
-                        bool canLevelUp, string levelUpLabel)
+                        string statEffectText, string statCurrentText, bool canLevelUp, string levelUpLabel)
     {
         if (index < 0 || index >= CellCapacity)
         {
@@ -113,6 +122,8 @@ public sealed class EncyclopediaView : MonoBehaviour
         SetText(_nameTexts[index], name);
         SetText(_levelTexts[index], levelText);
         SetText(_progressTexts[index], progressText);
+        SetText(_statTexts[index], statEffectText);
+        SetText(_statCurrentTexts[index], statCurrentText);
 
         Image gaugeFill = _gaugeFills[index];
         if (gaugeFill != null)
@@ -147,6 +158,19 @@ public sealed class EncyclopediaView : MonoBehaviour
     public void SetSummary(string text)
     {
         SetText(_summaryText, text);
+    }
+
+    // 상단 발견률 게이지 바(0~1).
+    public void SetDiscoveryGauge(float fill01)
+    {
+        if (_discoveryGaugeFill != null)
+        {
+            float fill = Mathf.Clamp01(fill01);
+            if (!Mathf.Approximately(_discoveryGaugeFill.fillAmount, fill))
+            {
+                _discoveryGaugeFill.fillAmount = fill;
+            }
+        }
     }
 
     public void SetLevelUpAll(bool hasAnyLevelUp)

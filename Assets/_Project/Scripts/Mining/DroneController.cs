@@ -166,8 +166,14 @@ public sealed class DroneController : MonoBehaviour
         // 드론 행운/치명타: 이번 틱에 맞는 모든 광석이 하나의 치명타 판정을 공유한다(플레이어 커서와 같은 규칙).
         if (_stats.DroneCritChance > 0f && Random.value < _stats.DroneCritChance)
         {
-            float multiplier = _config != null ? Mathf.Max(1f, _config.CritDamageMultiplier) : 2f;
+            float multiplier = Mathf.Max(1f, _stats.CritDamageMultiplier);
             damage = Mathf.Max(damage + 1, Mathf.RoundToInt(damage * multiplier));
+        }
+
+        // v4.1 도감의 최종 피해 배율은 치명타 뒤 최종 피해에 한 번 더 곱한다.
+        if (_stats.FinalDamageMultiplier > 1f)
+        {
+            damage = Mathf.Max(1, Mathf.RoundToInt(damage * _stats.FinalDamageMultiplier));
         }
 
         return damage;

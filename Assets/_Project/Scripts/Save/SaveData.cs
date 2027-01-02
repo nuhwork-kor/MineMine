@@ -6,7 +6,8 @@ using System.Collections.Generic;
 public sealed class SaveData
 {
     // v2: 골드 폐지 → oreInventory(보유 원석) · pickaxeLevel(곡괭이 Lv 1~30) 추가.
-    public const int CurrentVersion = 2;
+    // v3(v4.1): 곡괭이 30단계 + 서브레벨 구조 → pickaxeStage(0~29) · pickaxeSubLevel(1~10) 추가, v2 pickaxeLevel은 자동 이관.
+    public const int CurrentVersion = 3;
     public const float DefaultSfxVolume = 1f;
     public const float DefaultBgmVolume = 0.7f;
 
@@ -17,7 +18,11 @@ public sealed class SaveData
     public List<OreCountEntry> oreCounts = new();
     // 보유 원석(강화·진화·광산 해금에 실제로 쓰이는 재고).
     public List<OreCountEntry> oreInventory = new();
+    // v2 이하 저장 파일 호환용(값 이관은 JsonSaveService.MigrateToV3). v3부터 pickaxeStage/pickaxeSubLevel을 쓴다.
     public int pickaxeLevel = 1;
+    // v4.1: 0~29 단계 인덱스(1~30단계 곡괭이)와 단계 안 서브레벨(1..MaxSubLevel).
+    public int pickaxeStage;
+    public int pickaxeSubLevel = 1;
     public int playerLevel = 1;
     public int playerXp;
     public int skillPoints;
@@ -47,6 +52,8 @@ public sealed class SaveData
         oreInventory ??= new List<OreCountEntry>();
         oreInventory.Clear();
         pickaxeLevel = 1;
+        pickaxeStage = 0;
+        pickaxeSubLevel = 1;
         playerLevel = 1;
         playerXp = 0;
         skillPoints = 0;

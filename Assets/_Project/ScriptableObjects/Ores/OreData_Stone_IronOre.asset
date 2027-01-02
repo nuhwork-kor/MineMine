@@ -22,6 +22,6 @@ MonoBehaviour:
   _spawnWeight: 5
   _isRareEvent: 0
   _masteryXpPerLevel: 3
-  _masteryStatType: 0
-  _masteryBonusPerLevel: 0
+  _masteryStatType: 11
+  _masteryBonusPerLevel: 0.004
   _closeUpSprite: {fileID: 0}

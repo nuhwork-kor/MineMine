@@ -355,11 +355,21 @@ public sealed class UpgradeService
     public EffectiveStats GetEffectiveStats()
     {
         PickaxeStats pickaxe = _pickaxe.CurrentStats;
-        // 피해량은 소수 보너스를 모두 합친 뒤 한 번만 내림한다. 기본 공격력·공속·범위의 중심은 곡괭이다(v4).
+        // v4.1 도감 원석 능력치(중첩 합산): 공격력·채굴 범위·치명타 피해·최종 피해 배율·드론 보너스.
+        // 소수 보너스는 합친 뒤 한 번만 내림한다. 기본 공격력·공속·범위의 중심은 곡괭이다(v4).
+        float damagePercent = GetBonus(MasteryStatType.DamagePercent);
+        float rangePercent = GetBonus(MasteryStatType.RangePercent);
+        float critDamagePercent = GetBonus(MasteryStatType.CritDamagePercent);
+        float finalDamagePercent = GetBonus(MasteryStatType.FinalDamagePercent);
+        float droneDamagePercent = GetBonus(MasteryStatType.DroneDamagePercent);
+        float droneAttackSpeedPercent = GetBonus(MasteryStatType.DroneAttackSpeedPercent);
+        float droneCritPercent = GetBonus(MasteryStatType.DroneCritPercent);
         var stats = new EffectiveStats
         {
-            MiningRadius = Mathf.Max(_config.MinMiningRadius, pickaxe.Range + GetBonus(MasteryStatType.MiningRadius)),
-            TickDamage = Mathf.Max(1, pickaxe.Damage + Mathf.FloorToInt(GetBonus(MasteryStatType.TickDamage))),
+            MiningRadius = Mathf.Max(_config.MinMiningRadius,
+                pickaxe.Range * (1f + rangePercent) + GetBonus(MasteryStatType.MiningRadius)),
+            TickDamage = Mathf.Max(1,
+                Mathf.FloorToInt(pickaxe.Damage * (1f + damagePercent) + GetBonus(MasteryStatType.TickDamage))),
             TickInterval = Mathf.Max(_config.MinTickInterval, pickaxe.AttackInterval / (1f + GetBonus(MasteryStatType.AttackSpeed))),
             RunDurationSeconds = _config.RunDurationSeconds,
             SpawnCount = _config.DefaultOreCount,
@@ -368,8 +378,11 @@ public sealed class UpgradeService
             Luck = GetBonus(MasteryStatType.Luck),
             ValueMultiplier = 1f + GetBonus(MasteryStatType.ValueMultiplier),
             CritChance = GetBonus(MasteryStatType.CritChance),
+            CritDamageMultiplier = Mathf.Max(1f, _config.CritDamageMultiplier + critDamagePercent),
+            FinalDamageMultiplier = Mathf.Max(1f, 1f + finalDamagePercent),
             BombLevel = GetBombSkillLevel(),
-            PickaxeLevel = _pickaxe.Level,
+            PickaxeStage = _pickaxe.StageIndex,
+            PickaxeSubLevel = _pickaxe.SubLevel,
             PickaxeSprite = _pickaxe.CurrentSprite,
 
             // 드론 기본값. 실제 수치는 아래 시설 루프에서 각 드론 업그레이드 시설이 채운다.
@@ -377,8 +390,8 @@ public sealed class UpgradeService
             DroneDamage = Mathf.Max(1, _config.BaseTickDamage),
             DroneSpeed = 1.5f,
             DroneRadius = 0.8f,
-            DroneTickInterval = _config.DroneTickInterval,
-            DroneCritChance = 0f,
+            DroneTickInterval = _config.DroneTickInterval / (1f + droneAttackSpeedPercent),
+            DroneCritChance = droneCritPercent,
             DroneBonusDropChance = 0f,
             DroneSmartTargeting = false,
             OverclockBonusPerStack = 0f,
@@ -396,7 +409,7 @@ public sealed class UpgradeService
                     stats.DroneDamage = facility.DroneBaseDamage + Mathf.FloorToInt(level * facility.ValuePerLevel);
                     break;
                 case FacilityEffectType.DroneAttackSpeed:
-                    stats.DroneTickInterval = _config.DroneTickInterval / (1f + level * facility.ValuePerLevel);
+                    stats.DroneTickInterval /= 1f + level * facility.ValuePerLevel;
                     break;
                 case FacilityEffectType.DroneMoveSpeed:
                     stats.DroneSpeed = facility.DroneBaseSpeed + level * facility.ValuePerLevel;
@@ -408,7 +421,7 @@ public sealed class UpgradeService
                     stats.DroneRadius = facility.DroneBaseRadius + level * facility.ValuePerLevel;
                     break;
                 case FacilityEffectType.DroneLuckCrit:
-                    stats.DroneCritChance = level * facility.ValuePerLevel;
+                    stats.DroneCritChance += level * facility.ValuePerLevel;
                     stats.DroneBonusDropChance = level * facility.BonusDropChancePerLevel;
                     break;
                 case FacilityEffectType.DroneSmartTarget:
@@ -450,7 +463,8 @@ public sealed class UpgradeService
         }
 
         stats.ValueMultiplier = Mathf.Max(1f, stats.ValueMultiplier);
-        stats.DroneDamage = Mathf.Max(0, stats.DroneDamage);
+        // v4.1 도감의 드론 공격력 +% 는 시설·기본값을 모두 합친 뒤 한 번에 적용한다.
+        stats.DroneDamage = Mathf.Max(0, Mathf.RoundToInt(stats.DroneDamage * (1f + droneDamagePercent)));
         stats.DroneCount = Mathf.Clamp(stats.DroneCount, 0, Mathf.Max(1, _config.MaxDroneCount));
         stats.DroneRadius = Mathf.Max(0.1f, stats.DroneRadius);
         stats.DroneSpeed = Mathf.Max(0f, stats.DroneSpeed);

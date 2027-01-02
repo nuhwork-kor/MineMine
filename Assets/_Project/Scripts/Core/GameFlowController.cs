@@ -367,7 +367,8 @@ public sealed class GameFlowController : MonoBehaviour
         // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
         EffectiveStats stats = _upgrades.GetEffectiveStats();
         _wallet.SetValueMultiplier(stats.ValueMultiplier);
-        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance, stats.PickaxeSprite);
+        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance, stats.PickaxeSprite,
+            stats.CritDamageMultiplier, stats.FinalDamageMultiplier);
         // 런 시작 직전에 맵 크기에 맞춰 카메라를 맞춘 뒤(플레이 중에는 고정), 현재 가시 영역에서 스폰 영역을 뺀다.
         float orthoSize = _baseOrthoSize;
         if (_camera != null && _camera.orthographic)

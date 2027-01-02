@@ -13,10 +13,14 @@ public struct EffectiveStats
     public float Luck;
     public float ValueMultiplier;
     public float CritChance;
+    // v4.1 도감 마스터리: 치명타 피해 배율(기본 2 + 보너스)과 최종 피해 배율(1 + 보너스).
+    public float CritDamageMultiplier;
+    public float FinalDamageMultiplier;
     public int BombLevel;
 
-    // v4: 기본 공격력·공속·범위의 중심인 곡괭이. PickaxeSprite는 레벨마다 바뀌는 커서 외형이다.
-    public int PickaxeLevel;
+    // v4: 기본 공격력·공속·범위의 중심인 곡괭이. PickaxeSprite는 단계(진화)마다 바뀌는 커서 외형이다.
+    public int PickaxeStage;
+    public int PickaxeSubLevel;
     public Sprite PickaxeSprite;
 
     // v4: 드론 8종 업그레이드(기본 4 + 특수 4).
