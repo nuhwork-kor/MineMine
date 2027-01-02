@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: coal_bituminous
   _displayName: "\uC11D\uD0C4"
-  _sprite: {fileID: 21300000, guid: 0479a12f5aecbdf44a3ab9c5d6a90bc4, type: 3}
-  _tintColor: {r: 0.54901963, g: 0.54901963, b: 0.5803922, a: 1}
+  _sprite: {fileID: 21300000, guid: b3d5892fc56ca994582e762c079548b0, type: 3}
+  _gemSprite: {fileID: 21300000, guid: a48e75864c2ae3046b76a72350765551, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 13
   _value: 10
   _spawnWeight: 16

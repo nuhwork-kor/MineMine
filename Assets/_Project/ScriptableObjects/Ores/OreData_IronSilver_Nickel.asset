@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: iron_nickel
   _displayName: "\uB2C8\uCF08"
-  _sprite: {fileID: 21300000, guid: 6a1c4f04c9b9ef849b234ef0429a7508, type: 3}
-  _tintColor: {r: 0.7490196, g: 0.8784314, b: 0.8, a: 1}
+  _sprite: {fileID: 21300000, guid: 6d583ed2ffb076045bda0b0e76d66fe8, type: 3}
+  _gemSprite: {fileID: 21300000, guid: a2a46d027aa29694584dd1f91faf2a5c, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 30
   _value: 24
   _spawnWeight: 16

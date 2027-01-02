@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: magma_ruby
   _displayName: "\uB8E8\uBE44 \uC6D0\uC11D"
-  _sprite: {fileID: 21300000, guid: 6a1c4f04c9b9ef849b234ef0429a7508, type: 3}
-  _tintColor: {r: 1, g: 0.3019608, b: 0.4, a: 1}
+  _sprite: {fileID: 21300000, guid: 5f5f3713e61ecbe4c8160171f7b6ffea, type: 3}
+  _gemSprite: {fileID: 21300000, guid: a804807a659b01147b68f365ea88433d, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 400
   _value: 525
   _spawnWeight: 5

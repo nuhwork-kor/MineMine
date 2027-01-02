@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: coal_lignite
   _displayName: "\uAC08\uD0C4"
-  _sprite: {fileID: 21300000, guid: e194d880329dd5b45a8535553ed72df8, type: 3}
-  _tintColor: {r: 0.6509804, g: 0.47843137, b: 0.34901962, a: 1}
+  _sprite: {fileID: 21300000, guid: 2c2f146605541d542a0c4bbce706f59a, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 4dee14a11e3179d4d83dabd36b46cc62, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 10
   _value: 5
   _spawnWeight: 25

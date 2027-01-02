@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: magma_hematite
   _displayName: "\uC801\uCCA0\uC11D"
-  _sprite: {fileID: 21300000, guid: e194d880329dd5b45a8535553ed72df8, type: 3}
-  _tintColor: {r: 1, g: 0.4509804, b: 0.34901962, a: 1}
+  _sprite: {fileID: 21300000, guid: 39385787e33608040a472a445a1f3bad, type: 3}
+  _gemSprite: {fileID: 21300000, guid: ec31760010155214283505bcae557fd8, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 200
   _value: 140
   _spawnWeight: 16

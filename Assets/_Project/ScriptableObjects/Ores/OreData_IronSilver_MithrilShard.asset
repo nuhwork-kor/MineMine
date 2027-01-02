@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: iron_mithril
   _displayName: "\uBBF8\uC2A4\uB9B4 \uC870\uAC01"
-  _sprite: {fileID: 21300000, guid: a086f0eae5bfcd14ea1df83dc1567a6b, type: 3}
-  _tintColor: {r: 0.9019608, g: 0.9490196, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: 37943406ad945d84ebda63ca4bdb81bb, type: 3}
+  _gemSprite: {fileID: 21300000, guid: c303c71afdbdcb846ab286ddfede5706, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 60
   _value: 90
   _spawnWeight: 5

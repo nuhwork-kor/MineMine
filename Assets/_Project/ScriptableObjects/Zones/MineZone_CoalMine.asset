@@ -35,3 +35,6 @@ MonoBehaviour:
   _rareEventOres:
   - {fileID: 11400000, guid: 509d0a827171e444ab1ce8dc86dc7336, type: 2}
   _backgroundColor: {r: 0.11764706, g: 0.105882354, b: 0.09411765, a: 1}
+  _previewSprite: {fileID: 21300000, guid: 55a5d27421742a642802d4995a4000df, type: 3}
+  _entranceSprite: {fileID: 21300000, guid: 55a5d27421742a642802d4995a4000df, type: 3}
+  _floorSprite: {fileID: 21300000, guid: d456f8944e88061418bc4ff5f7f189f9, type: 3}

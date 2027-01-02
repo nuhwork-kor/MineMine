@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: iron_ore
   _displayName: "\uCCA0\uAD11\uC11D"
-  _sprite: {fileID: 21300000, guid: e194d880329dd5b45a8535553ed72df8, type: 3}
-  _tintColor: {r: 0.9019608, g: 0.52156866, b: 0.41960785, a: 1}
+  _sprite: {fileID: 21300000, guid: 178ec1f2843cdf948bece096883f59a4, type: 3}
+  _gemSprite: {fileID: 21300000, guid: fdb120a1708a69b439e86b242e9d2954, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 24
   _value: 12
   _spawnWeight: 25

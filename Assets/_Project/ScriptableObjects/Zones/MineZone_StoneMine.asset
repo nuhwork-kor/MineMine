@@ -15,6 +15,7 @@ MonoBehaviour:
   _zoneId: stone_mine
   _zoneName: "\uB3CC \uAD11\uC0B0"
   _unlockCost: 0
+  _unlockOreCost: []
   _regularOres:
   - {fileID: 11400000, guid: dadbf072d1e82b14a9968cf33e702bfe, type: 2}
   - {fileID: 11400000, guid: ab56217903d5de24a8c734555e299c8c, type: 2}
@@ -24,3 +25,6 @@ MonoBehaviour:
   _rareEventOres:
   - {fileID: 11400000, guid: f2f91aac860351849a19ec785cd86ad7, type: 2}
   _backgroundColor: {r: 0.10980392, g: 0.12941177, b: 0.18039216, a: 1}
+  _previewSprite: {fileID: 21300000, guid: 8b79658a87a6f234eaf817846131b058, type: 3}
+  _entranceSprite: {fileID: 21300000, guid: 8b79658a87a6f234eaf817846131b058, type: 3}
+  _floorSprite: {fileID: 21300000, guid: 98c398016da461b419089c10cceaffd2, type: 3}

@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: ancient_bronze
   _displayName: "\uCCAD\uB3D9 \uD30C\uD3B8"
-  _sprite: {fileID: 21300000, guid: 12a39d876c80a5643acaff8ae80f753a, type: 3}
-  _tintColor: {r: 0.8, g: 0.6, b: 0.38039216, a: 1}
+  _sprite: {fileID: 21300000, guid: 644650c779090ac4e931b90573605948, type: 3}
+  _gemSprite: {fileID: 21300000, guid: a278e12e723218e4c994e94cc1815596, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 400
   _value: 180
   _spawnWeight: 25

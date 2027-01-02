@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: iron_platinum
   _displayName: "\uC6D4\uAD11 \uBC31\uAE08"
-  _sprite: {fileID: 21300000, guid: 6a1c4f04c9b9ef849b234ef0429a7508, type: 3}
-  _tintColor: {r: 0.7019608, g: 0.81960785, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: 1920fad63fbbf71468f6f537f31614b4, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 12f48f5084fe1e143af0ea176dad8fa1, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 60
   _value: 150
   _spawnWeight: 0
@@ -23,4 +24,4 @@ MonoBehaviour:
   _masteryXpPerLevel: 5
   _masteryStatType: 7
   _masteryBonusPerLevel: 0.02
-  _closeUpSprite: {fileID: 0}
+  _closeUpSprite: {fileID: 21300000, guid: 12f48f5084fe1e143af0ea176dad8fa1, type: 3}

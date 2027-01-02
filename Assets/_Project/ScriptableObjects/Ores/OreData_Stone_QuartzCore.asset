@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: stone_quartz_core
   _displayName: "\uAC70\uB300 \uC11D\uC601 \uD575"
-  _sprite: {fileID: 21300000, guid: 6a1c4f04c9b9ef849b234ef0429a7508, type: 3}
-  _tintColor: {r: 0.8, g: 0.98039216, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: ea199c2db0d9e814dae12c4b4a52a90a, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 830578f827558ce4faedda575fdff894, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 10
   _value: 25
   _spawnWeight: 0
@@ -23,4 +24,4 @@ MonoBehaviour:
   _masteryXpPerLevel: 5
   _masteryStatType: 7
   _masteryBonusPerLevel: 0.02
-  _closeUpSprite: {fileID: 21300000, guid: 90f3f947ccb4a5b4d995829578fd6007, type: 3}
+  _closeUpSprite: {fileID: 21300000, guid: 830578f827558ce4faedda575fdff894, type: 3}

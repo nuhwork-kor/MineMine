@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: crystal_blue_jade
   _displayName: "\uCCAD\uC625"
-  _sprite: {fileID: 21300000, guid: a086f0eae5bfcd14ea1df83dc1567a6b, type: 3}
-  _tintColor: {r: 0.54901963, g: 0.8, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: 85b765498b1814441b5245fb1771d30e, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 0c17fb28a92735846849ddb212571902, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 75
   _value: 56
   _spawnWeight: 16
