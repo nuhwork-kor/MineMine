@@ -20,9 +20,9 @@ Scripts/
 ├── Progression/ WalletService, PlayerProgressService, OreMasteryService, UpgradeService, EffectiveStats
 ├── Save/        SaveData, JsonSaveService, SettingsService
 ├── RareEvent/   RareEventController   ·   Feedback/ GameFeelService, HapticsService   ·   Audio/ AudioService
-└── UI/          HudView|HudPresenter, HubView|HubPresenter, EncyclopediaView|EncyclopediaPresenter,
-                 RareEventView|RareEventPresenter, SettingsView|SettingsPresenter, ResultPopupView
-Editor/          1클릭 설정 툴: Week1 / Week2 / Week3 / ArtVfx / Content / UiV2 / UiV3
+└── UI/          HudView|HudPresenter, HubView|HubPresenter, PickaxeView|PickaxePresenter, LabCardView, UiSkin,
+                 EncyclopediaView|EncyclopediaPresenter, RareEventView|RareEventPresenter, SettingsView|SettingsPresenter, ResultPopupView
+Editor/          MineMineV4AllInOneSetupTool (1클릭 통합 툴: MineMine → Setup v4 (All-in-One))
 ScriptableObjects/  Config/ · Zones/ · Ores/ · Skills/ · Facilities/
 Prefabs/ Ores · Pickups · FX    Art/ Placeholder(임시) · Sprites/Temp    Audio/Placeholder    Scenes/Game.unity
 ```

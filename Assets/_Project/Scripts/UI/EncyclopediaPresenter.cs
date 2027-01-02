@@ -3,28 +3,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 도감 MVP의 Presenter. 광산 필터(1~6)로 고른 광산의 광석 6종만 행에 채우고,
-/// 발견 수(발견 X/6)·마스터리 레벨·레벨업 가능 여부를 갱신한다.
+/// v4 도감 Presenter. 6개 광산의 광석(일반 5 + 희귀 1)을 순서대로 36칸 그리드에 채우고,
+/// 마스터리 레벨·진행 게이지(현재/필요)·레벨업 가능 여부를 갱신한다.
+/// 수집량이 여러 임계치를 넘으면(오버플로) [레벨업!]·[모두 레벨업] 모두 밀린 레벨을 한 번에 올린다(OreMasteryService).
 /// </summary>
 public sealed class EncyclopediaPresenter : IDisposable
 {
-    private readonly List<OreDataSO> _activeOres = new();
+    private readonly List<OreDataSO> _allOres = new();
     private EncyclopediaView _view;
     private OreMasteryService _mastery;
     private IReadOnlyList<MineZoneSO> _zones;
-    private int _selectedZoneIndex;
 
     public void Initialize(EncyclopediaView view, OreMasteryService mastery, IReadOnlyList<MineZoneSO> zones = null)
     {
         Dispose();
+        if (view == null || mastery == null)
+        {
+            Debug.LogWarning("EncyclopediaPresenter에 EncyclopediaView와 OreMasteryService를 연결하세요.");
+            return;
+        }
+
         _view = view;
         _mastery = mastery;
         _zones = zones;
-        _selectedZoneIndex = 0;
+
+        BuildOreList();
 
         _view.OreLevelUpClicked += HandleLevelUp;
         _view.LevelUpAllClicked += HandleLevelUpAll;
-        _view.ZoneFilterClicked += HandleZoneFilterClicked;
         _mastery.MasteryChanged += Refresh;
         Refresh();
     }
@@ -38,113 +44,102 @@ public sealed class EncyclopediaPresenter : IDisposable
 
         _view.OreLevelUpClicked -= HandleLevelUp;
         _view.LevelUpAllClicked -= HandleLevelUpAll;
-        _view.ZoneFilterClicked -= HandleZoneFilterClicked;
         _mastery.MasteryChanged -= Refresh;
         _view = null;
+        _mastery = null;
         _zones = null;
     }
 
-    private void HandleLevelUp(int rowIndex)
+    // 광산 순서대로 일반 5종 + 희귀 1종을 평평한 목록으로 만든다(6개 광산 = 36칸).
+    private void BuildOreList()
     {
-        if (rowIndex < 0 || rowIndex >= _activeOres.Count || _activeOres[rowIndex] == null)
+        _allOres.Clear();
+        if (_zones == null)
         {
             return;
         }
 
-        _mastery.TryLevelUp(_activeOres[rowIndex].Id);
+        for (int z = 0; z < _zones.Count; z++)
+        {
+            MineZoneSO zone = _zones[z];
+            if (zone == null)
+            {
+                continue;
+            }
+
+            AppendOres(zone.RegularOres);
+            AppendOres(zone.RareEventOres);
+        }
+    }
+
+    private void AppendOres(IReadOnlyList<OreDataSO> ores)
+    {
+        if (ores == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < ores.Count; i++)
+        {
+            if (ores[i] != null && !string.IsNullOrWhiteSpace(ores[i].Id))
+            {
+                _allOres.Add(ores[i]);
+            }
+        }
+    }
+
+    private void HandleLevelUp(int cellIndex)
+    {
+        if (cellIndex < 0 || cellIndex >= _allOres.Count)
+        {
+            return;
+        }
+
+        _mastery.TryLevelUp(_allOres[cellIndex].Id);
     }
 
     private void HandleLevelUpAll() => _mastery.LevelUpAll();
 
-    private void HandleZoneFilterClicked(int index)
+    private void Refresh()
     {
-        if (_zones == null || index < 0 || index >= _zones.Count || index == _selectedZoneIndex)
+        if (_view == null || _mastery == null)
         {
             return;
         }
 
-        _selectedZoneIndex = index;
-        Refresh();
-    }
-
-    private void Refresh()
-    {
-        _activeOres.Clear();
-        MineZoneSO zone = null;
-        bool hasZones = _zones != null && _zones.Count > 0;
-        if (hasZones)
-        {
-            _selectedZoneIndex = Mathf.Clamp(_selectedZoneIndex, 0, _zones.Count - 1);
-            zone = _zones[_selectedZoneIndex];
-            AppendZoneOres(zone, _activeOres);
-            _view.SetZoneFilter(_zones.Count, _selectedZoneIndex);
-        }
-        else
-        {
-            // 광산 데이터가 없는 이전 씬 호환: 표시 가능한 행 수만큼 전체 광석 목록에서 채운다.
-            for (int i = 0; i < _view.Ores.Count && i < _view.RowCount; i++)
-            {
-                if (_view.Ores[i] != null)
-                {
-                    _activeOres.Add(_view.Ores[i]);
-                }
-            }
-        }
+        int count = Mathf.Min(_allOres.Count, _view.CellCapacity);
+        _view.SetCellCount(count);
 
         int found = 0;
-        for (int i = 0; i < _activeOres.Count; i++)
+        int ready = 0;
+        for (int i = 0; i < count; i++)
         {
-            if (_mastery.GetCollectedCount(_activeOres[i].Id) > 0)
+            OreDataSO ore = _allOres[i];
+            int level = _mastery.GetMasteryLevel(ore.Id);
+            int collected = _mastery.GetCollectedCount(ore.Id);
+            int xpPerLevel = Mathf.Max(1, _mastery.GetXpPerLevel(ore.Id));
+            long required = (level + 1L) * xpPerLevel;
+            float gauge = required > 0 ? collected / (float)required : 0f;
+
+            bool canLevelUp = _mastery.CanLevelUp(ore.Id);
+            int pending = _mastery.GetLevelUpCount(ore.Id);
+            string levelUpLabel = pending > 1 ? $"레벨업! ×{pending}" : "레벨업!";
+
+            _view.SetCell(i, ore.GemSprite, ore.DisplayName, $"Lv {level}", $"{collected}/{required}", gauge,
+                canLevelUp, levelUpLabel);
+
+            if (collected > 0)
             {
                 found++;
             }
-        }
 
-        string prefix = zone != null ? $"{zone.ZoneName} · " : "";
-        _view.SetZoneProgress($"{prefix}발견 {found}/{_activeOres.Count}");
-
-        for (int i = 0; i < _view.RowCount; i++)
-        {
-            OreDataSO ore = i < _activeOres.Count ? _activeOres[i] : null;
-            if (ore == null)
+            if (canLevelUp)
             {
-                _view.SetRow(i, string.Empty, false);
-                continue;
+                ready++;
             }
-
-            int level = _mastery.GetMasteryLevel(ore.Id);
-            int collected = _mastery.GetCollectedCount(ore.Id);
-            long required = (level + 1L) * _mastery.GetXpPerLevel(ore.Id);
-            string text = $"{ore.DisplayName}  Lv {level}  {collected}/{required}";
-            _view.SetRow(i, text, _mastery.CanLevelUp(ore.Id));
         }
 
+        _view.SetSummary($"발견 {found}/{count} · 레벨업 가능 {ready}");
         _view.SetLevelUpAll(_mastery.HasAnyLevelUpAvailable());
-    }
-
-    private static void AppendZoneOres(MineZoneSO zone, List<OreDataSO> target)
-    {
-        if (zone == null)
-        {
-            return;
-        }
-
-        IReadOnlyList<OreDataSO> regular = zone.RegularOres;
-        for (int i = 0; i < regular.Count; i++)
-        {
-            if (regular[i] != null)
-            {
-                target.Add(regular[i]);
-            }
-        }
-
-        IReadOnlyList<OreDataSO> rare = zone.RareEventOres;
-        for (int i = 0; i < rare.Count; i++)
-        {
-            if (rare[i] != null)
-            {
-                target.Add(rare[i]);
-            }
-        }
     }
 }

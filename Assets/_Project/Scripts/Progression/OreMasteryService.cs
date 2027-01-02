@@ -57,14 +57,17 @@ public sealed class OreMasteryService : IDisposable
         return false;
     }
 
+    // v4: 쌓인 수집량이 여러 임계치를 넘었을 때(오버플로) 한 번에 대기 중인 레벨을 모두 올린다.
+    // [모두 레벨업](LevelUpAll)과 같은 규칙이라 개별 [레벨업!]도 연속 클릭 없이 밀린 레벨이 정리된다.
     public bool TryLevelUp(string oreId)
     {
-        if (!CanLevelUp(oreId))
+        int count = GetLevelUpCount(oreId);
+        if (count <= 0)
         {
             return false;
         }
 
-        SavedLevels.Add(_data.oreMasteryLevels, oreId, 1);
+        SavedLevels.Add(_data.oreMasteryLevels, oreId, count);
         MasteryChanged?.Invoke();
         MasteryLevelUp?.Invoke();
         return true;
