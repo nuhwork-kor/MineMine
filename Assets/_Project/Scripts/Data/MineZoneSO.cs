@@ -27,6 +27,10 @@ public sealed class MineZoneSO : ScriptableObject
     private Color _backgroundColor = new Color(0.11f, 0.13f, 0.18f, 1f);
     [SerializeField, Tooltip("허브 캐러셀 대표 그림(선택). 비어 있으면 테마 색 실루엣으로 대신 표시합니다.")]
     private Sprite _previewSprite;
+    [SerializeField, Tooltip("v4 아트: 허브 캐러셀 정면에 보여 주는 광산 입구 이미지.")]
+    private Sprite _entranceSprite;
+    [SerializeField, Tooltip("v4 아트: 허브 캐러셀 슬라이드 배경에 깔리는 광산 바닥 이미지.")]
+    private Sprite _floorSprite;
 
     public string ZoneId => _zoneId;
     public string ZoneName => _zoneName;
@@ -37,6 +41,9 @@ public sealed class MineZoneSO : ScriptableObject
     public IReadOnlyList<OreDataSO> RareEventOres => _rareEventOres ?? Array.Empty<OreDataSO>();
     public Color BackgroundColor => _backgroundColor;
     public Sprite PreviewSprite => _previewSprite;
+    // 입구 이미지가 없으면 기존 대표 그림으로 폴백한다.
+    public Sprite EntranceSprite => _entranceSprite != null ? _entranceSprite : _previewSprite;
+    public Sprite FloorSprite => _floorSprite;
 
     private void OnValidate()
     {

@@ -8,7 +8,9 @@ public enum GameFlowState
     Hub,
     Running,
     Result,
-    PausedForEvent
+    PausedForEvent,
+    // v4: HUD 일시정지 팝업으로 멈춘 상태. Update가 타이머를 줄이지 않고 자동 채굴·커서도 꺼진다.
+    Paused
 }
 
 // 한 런의 정산 결과. ResultPopupView 표시와 런 종료 시 저장(GameBootstrap)에서 그대로 소비한다.
@@ -490,10 +492,56 @@ public sealed class GameFlowController : MonoBehaviour
         AutoRunChanged?.Invoke(isEnabled);
     }
 
-    // HUD [Leave Mine] — 진행 중인 런을 지금 끝내고 결과/요약으로 간다.
-    public void RequestLeaveMine()
+    // v4 HUD 일시정지 팝업 [이어하기] 전 단계: 런 타이머·자동 채굴·커서 채굴을 멈추고 Paused 상태로 둔다.
+    public void RequestPause()
     {
         if (State != GameFlowState.Running)
+        {
+            return;
+        }
+
+        State = GameFlowState.Paused;
+        _simulation.SetAutoTickEnabled(false);
+        _cursor.SetMiningEnabled(false);
+        StateChanged?.Invoke(State);
+    }
+
+    // 일시정지 팝업 [이어하기]: 남은 시간 그대로 런을 계속한다.
+    public void RequestResume()
+    {
+        if (State != GameFlowState.Paused)
+        {
+            return;
+        }
+
+        State = GameFlowState.Running;
+        _simulation.SetAutoTickEnabled(true);
+        _cursor.SetMiningEnabled(true);
+        StateChanged?.Invoke(State);
+    }
+
+    // 일시정지 팝업 [재도전]: 현재 광산·오토 런 설정을 유지한 채 판을 초기화하고 타이머를 리셋해 바로 다시 시작한다.
+    public void RequestRestartRun()
+    {
+        if (State != GameFlowState.Running && State != GameFlowState.Paused)
+        {
+            return;
+        }
+
+        _rareEventController?.OnRunEnded();
+        StopAutoMiners();
+        _simulation.ClearOres();
+        _cursor.SetMiningEnabled(false);
+        // StartRun의 상태 검사(Hub/Result 전용)를 오토 런 재시작과 같은 경로로 통과한다.
+        _isAutoRunRestart = true;
+        StartRun();
+        _isAutoRunRestart = false;
+    }
+
+    // HUD 일시정지 팝업 [광산 나가기] — 진행 중인 런을 지금 끝내고 결과/요약으로 간다.
+    public void RequestLeaveMine()
+    {
+        if (State != GameFlowState.Running && State != GameFlowState.Paused)
         {
             return;
         }
@@ -634,7 +682,7 @@ public sealed class GameFlowController : MonoBehaviour
 
     private void EndRun(bool isBoardCleared)
     {
-        if (State != GameFlowState.Running && State != GameFlowState.PausedForEvent)
+        if (State != GameFlowState.Running && State != GameFlowState.PausedForEvent && State != GameFlowState.Paused)
         {
             return;
         }

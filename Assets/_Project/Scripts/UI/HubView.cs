@@ -5,29 +5,32 @@ using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-public enum HubOverlay { None, Skills, Lab, Encyclopedia }
+public enum HubOverlay { None, Pickaxe, Skills, Lab, Encyclopedia }
 
 // 스킬 노드의 표시 상태(MM-18). 색은 View가 이 값으로 칠하고, 판정은 Presenter가 한다.
 public enum SkillNodeVisual { Locked, Unlocked, Available, Maxed }
 
 /// <summary>
-/// 허브 UI v3(광산 캐러셀 + 좌하단 3버튼 + 오버레이)의 표시와 입력 전달만 담당한다.
-/// 현재 인덱스·해금 상태·문구 포맷은 HubPresenter가 하고, 이 View는 드래그/스냅 표시만 한다.
-/// MM-18: 스킬 연결선·상태별 색과 연구소 서브 탭/카드 리스트도 표시만 하고 값은 Presenter가 준다.
-/// 표시 문구는 한글(MM-16)이며 코드·저장 식별자(Id)는 바꾸지 않는다.
+/// v4 허브 UI(광산 캐러셀 + 하단 4버튼 + 오버레이 4종: 곡괭이·스킬·연구소·도감)의 표시와 입력 전달만 담당한다.
+/// - 메인: 6개 광산 정면 입구(entrance)·바닥(floor) 슬라이드 캐러셀, 하단 곡괭이·스킬·연구소·도감 버튼, 우상단 ⚙ 설정.
+/// - 연구소: 좌측 드론 카드 / 우측 일반 연구 + 다음 잠긴 광산 해금 카드 / 고정 상세 패널(원석 최대 5줄 + [강화]/[해금]).
+/// - 스킬: 연결선·상태 색·남은 스킬 포인트 배지(MM-18 유지).
+/// 현재 인덱스·해금 상태·문구·비용 계산은 HubPresenter가 하고, 이 View는 받은 값을 그리기만 한다.
 /// </summary>
 public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     private const float HiddenSlideOffset = 1.51f;
     private const float SkillNodeBorderThickness = 3f;
     private const float ZoneRevealDuration = 0.7f;
+    private static readonly Color LockedTint = new Color(0.55f, 0.55f, 0.6f, 1f);
+    private static readonly Color LockedFloorTint = new Color(0.35f, 0.35f, 0.42f, 1f);
 
     [Header("Root")]
     [SerializeField] private GameObject _root;
 
     [Header("Top-Left Status")]
     [SerializeField] private GameObject _statusBar;
-    [SerializeField] private Text _goldText;
+    [SerializeField] private Text _oreTotalText;
     [SerializeField] private Text _playerLevelText;
     [SerializeField] private Text _xpText;
     [SerializeField] private Image _xpBarFill;
@@ -37,20 +40,25 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private RectTransform _carouselViewport;
     [SerializeField] private RectTransform _carouselTrack;
     [SerializeField] private Image[] _slideBackgrounds = Array.Empty<Image>();
+    [SerializeField] private Image[] _slideFloors = Array.Empty<Image>();
     [SerializeField] private Image[] _slideIcons = Array.Empty<Image>();
-    [Tooltip("MineZoneSO._previewSprite가 비어 있을 때 쓰는 실루엣 아이콘 스프라이트.")]
+    [SerializeField] private Image[] _slideLockIcons = Array.Empty<Image>();
+    [Tooltip("입구 스프라이트가 비어 있을 때 쓰는 실루엣 아이콘 스프라이트.")]
     [SerializeField] private Sprite _fallbackIconSprite;
+    [Tooltip("잠긴 광산 슬라이드 위에 겹쳐 보여 주는 자물쇠 아이콘(icon_lock).")]
+    [SerializeField] private Sprite _lockIconSprite;
     [SerializeField] private Button _prevButton;
     [SerializeField] private Button _nextButton;
     [SerializeField] private Button _zoneActionButton;
     [SerializeField] private Text _zoneActionText;
     [SerializeField] private Text _zoneNameText;
-    [SerializeField, Min(1f)] private float _slideSpacing = 700f;
+    [SerializeField, Min(1f)] private float _slideSpacing = 720f;
     [SerializeField, Min(0.01f)] private float _snapSmoothTime = 0.14f;
     [Tooltip("드래그 거리가 슬라이드 간격의 이 비율을 넘으면 다음/이전 광산으로 넘긴다.")]
     [SerializeField, Range(0.01f, 0.5f)] private float _swipeThreshold = 0.18f;
 
-    [Header("Bottom-Left Buttons")]
+    [Header("Bottom Buttons")]
+    [SerializeField] private Button _pickaxeButton;
     [SerializeField] private Button _skillsButton;
     [SerializeField] private Button _labButton;
     [SerializeField] private Button _encyclopediaButton;
@@ -58,9 +66,11 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [Header("Overlays")]
     [Tooltip("메인 화면 전용 ⚙ 설정 버튼. 오버레이가 열리면 숨기고 닫으면 되돌린다(닫기 버튼과 겹침 방지).")]
     [SerializeField] private Button _settingsButton;
+    [SerializeField] private GameObject _pickaxePanel;
     [SerializeField] private GameObject _skillsPanel;
     [SerializeField] private GameObject _labPanel;
     [SerializeField] private GameObject _encyclopediaPanel;
+    [SerializeField] private Button _pickaxeCloseButton;
     [SerializeField] private Button _skillsCloseButton;
     [SerializeField] private Button _labCloseButton;
     [SerializeField] private Button _encyclopediaCloseButton;
@@ -86,18 +96,17 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private Color _skillNodeMaxedBorder = new Color32(47, 205, 150, 255);
     [SerializeField, Range(0f, 1f)] private float _skillNodeLockedTextAlpha = 0.45f;
 
-    [Header("Lab Overlay (Drone + Facilities)")]
-    [SerializeField] private FacilityUpgradeSO _droneFacility;
-    [SerializeField] private FacilityUpgradeSO[] _labFacilities = Array.Empty<FacilityUpgradeSO>();
-    [SerializeField] private Button[] _labTabButtons = Array.Empty<Button>();
-    [SerializeField] private Image[] _labTabBackgrounds = Array.Empty<Image>();
-    [SerializeField] private Button[] _labMultiplierButtons = Array.Empty<Button>();
-    [SerializeField] private Image[] _labMultiplierBackgrounds = Array.Empty<Image>();
-    [SerializeField] private LabCardView[] _labCards = Array.Empty<LabCardView>();
-    [SerializeField] private ScrollRect _labScrollRect;
-    [SerializeField] private Text _labEmptyText;
-    [SerializeField] private Color _labTabSelectedColor = new Color32(15, 117, 105, 255);
-    [SerializeField] private Color _labTabNormalColor = new Color32(45, 81, 112, 255);
+    [Header("Lab Overlay (v4: Drones + General Research + Fixed Detail)")]
+    [SerializeField] private LabCardView[] _droneCards = Array.Empty<LabCardView>();
+    [SerializeField] private LabCardView[] _generalCards = Array.Empty<LabCardView>();
+    [SerializeField] private LabCardView _unlockCard;
+    [SerializeField] private Text _labDetailTitleText;
+    [SerializeField] private Text _labDetailEffectText;
+    [SerializeField] private GameObject[] _labDetailCostRows = Array.Empty<GameObject>();
+    [SerializeField] private Image[] _labDetailCostIcons = Array.Empty<Image>();
+    [SerializeField] private Text[] _labDetailCostTexts = Array.Empty<Text>();
+    [SerializeField] private Button _labDetailActionButton;
+    [SerializeField] private Text _labDetailActionText;
 
     private readonly List<(Button Button, UnityAction Handler)> _listeners = new();
     private readonly List<(LabCardView Card, Action Handler)> _cardListeners = new();
@@ -121,17 +130,21 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public event Action<int> CarouselStepRequested;
     public event Action ZoneActionClicked;
     public event Action<HubOverlay> OverlayRequested;
+    public event Action<HubOverlay> OverlayChanged;
     public event Action OverlayCloseRequested;
     public event Action<int> SkillNodeClicked;
-    public event Action<int> LabTabClicked;
-    public event Action<int> LabMultiplierClicked;
-    public event Action<int> LabCardClicked;
+    public event Action<int> DroneCardClicked;
+    public event Action<int> GeneralCardClicked;
+    public event Action UnlockCardClicked;
+    public event Action LabDetailActionClicked;
     // v4: 광산 해금 연출이 시작될 때(캐러셀이 그 광산으로 이동하며 펄스). 아트/사운드 훅은 이 이벤트에 붙인다.
     public event Action<int> ZoneUnlockRevealStarted;
 
     public IReadOnlyList<SkillNodeSO> SkillNodes => _skillNodes ?? Array.Empty<SkillNodeSO>();
-    public FacilityUpgradeSO DroneFacility => _droneFacility;
-    public IReadOnlyList<FacilityUpgradeSO> LabFacilities => _labFacilities ?? Array.Empty<FacilityUpgradeSO>();
+    public int DroneCardCapacity => _droneCards?.Length ?? 0;
+    public int GeneralCardCapacity => _generalCards?.Length ?? 0;
+    public int LabCostRowCapacity =>
+        Mathf.Min(_labDetailCostRows.Length, Mathf.Min(_labDetailCostIcons.Length, _labDetailCostTexts.Length));
 
     private struct SkillLine
     {
@@ -144,12 +157,15 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         Listen(_prevButton, () => CarouselStepRequested?.Invoke(-1));
         Listen(_nextButton, () => CarouselStepRequested?.Invoke(1));
         Listen(_zoneActionButton, () => ZoneActionClicked?.Invoke());
+        Listen(_pickaxeButton, () => OverlayRequested?.Invoke(HubOverlay.Pickaxe));
         Listen(_skillsButton, () => OverlayRequested?.Invoke(HubOverlay.Skills));
         Listen(_labButton, () => OverlayRequested?.Invoke(HubOverlay.Lab));
         Listen(_encyclopediaButton, () => OverlayRequested?.Invoke(HubOverlay.Encyclopedia));
+        Listen(_pickaxeCloseButton, () => OverlayCloseRequested?.Invoke());
         Listen(_skillsCloseButton, () => OverlayCloseRequested?.Invoke());
         Listen(_labCloseButton, () => OverlayCloseRequested?.Invoke());
         Listen(_encyclopediaCloseButton, () => OverlayCloseRequested?.Invoke());
+        Listen(_labDetailActionButton, () => LabDetailActionClicked?.Invoke());
 
         for (int i = 0; i < _skillNodeButtons.Length; i++)
         {
@@ -157,30 +173,39 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             Listen(_skillNodeButtons[i], () => SkillNodeClicked?.Invoke(index));
         }
 
-        for (int i = 0; i < _labTabButtons.Length; i++)
+        for (int i = 0; i < _droneCards.Length; i++)
         {
-            int index = i;
-            Listen(_labTabButtons[i], () => LabTabClicked?.Invoke(index));
-        }
-
-        for (int i = 0; i < _labMultiplierButtons.Length; i++)
-        {
-            int index = i;
-            Listen(_labMultiplierButtons[i], () => LabMultiplierClicked?.Invoke(index));
-        }
-
-        for (int i = 0; i < _labCards.Length; i++)
-        {
-            LabCardView card = _labCards[i];
+            LabCardView card = _droneCards[i];
             if (card == null)
             {
                 continue;
             }
 
             int index = i;
-            Action handler = () => LabCardClicked?.Invoke(index);
+            Action handler = () => DroneCardClicked?.Invoke(index);
             card.Clicked += handler;
             _cardListeners.Add((card, handler));
+        }
+
+        for (int i = 0; i < _generalCards.Length; i++)
+        {
+            LabCardView card = _generalCards[i];
+            if (card == null)
+            {
+                continue;
+            }
+
+            int index = i;
+            Action handler = () => GeneralCardClicked?.Invoke(index);
+            card.Clicked += handler;
+            _cardListeners.Add((card, handler));
+        }
+
+        if (_unlockCard != null)
+        {
+            Action handler = () => UnlockCardClicked?.Invoke();
+            _unlockCard.Clicked += handler;
+            _cardListeners.Add((_unlockCard, handler));
         }
     }
 
@@ -192,10 +217,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
     }
 
-    // v4 원석 직결 경제: 골드 대신 보유 원석 총량을 보여 준다(_goldText 슬롯 재사용).
+    // v4 원석 직결 경제: 골드 대신 보유 원석 총량을 보여 준다.
     public void SetOreTotal(int total)
     {
-        SetText(_goldText, "원석 " + total);
+        SetText(_oreTotalText, "원석 " + total);
     }
 
     public void SetSkillPoints(int skillPoints)
@@ -233,7 +258,9 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         ApplySlideLayout(GetVisualPosition());
     }
 
-    public void SetSlide(int index, Color backgroundColor, Color iconColor, Sprite iconSprite)
+    // 슬라이드 1장: 테마 배경색 + 바닥(floor) 이미지 + 정면 입구(entrance) 이미지 + 잠금 자물쇠(icon_lock).
+    public void SetSlide(int index, Color backgroundColor, Sprite floorSprite, Sprite entranceSprite, bool isLocked,
+                         Color fallbackIconColor)
     {
         if (index < 0 || index >= _slideBackgrounds.Length)
         {
@@ -246,23 +273,57 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             background.color = backgroundColor;
         }
 
-        if (index >= _slideIcons.Length || _slideIcons[index] == null)
+        if (index < _slideFloors.Length && _slideFloors[index] != null)
         {
-            return;
+            Image floor = _slideFloors[index];
+            bool hasFloor = floorSprite != null;
+            if (floor.sprite != floorSprite)
+            {
+                floor.sprite = floorSprite;
+            }
+
+            if (floor.enabled != hasFloor)
+            {
+                floor.enabled = hasFloor;
+            }
+
+            Color floorColor = isLocked ? LockedFloorTint : Color.white;
+            if (floor.color != floorColor)
+            {
+                floor.color = floorColor;
+            }
         }
 
-        Image icon = _slideIcons[index];
-        Sprite sprite = iconSprite != null ? iconSprite : _fallbackIconSprite;
-        if (icon.sprite != sprite)
+        if (index < _slideIcons.Length && _slideIcons[index] != null)
         {
-            icon.sprite = sprite;
+            Image icon = _slideIcons[index];
+            Sprite sprite = entranceSprite != null ? entranceSprite : _fallbackIconSprite;
+            if (icon.sprite != sprite)
+            {
+                icon.sprite = sprite;
+            }
+
+            // 입구 아트가 있으면 잠긴 광산은 어둡게, 열린 광산은 원본 색으로 표시한다.
+            Color color = entranceSprite != null ? (isLocked ? LockedTint : Color.white) : fallbackIconColor;
+            if (icon.color != color)
+            {
+                icon.color = color;
+            }
         }
 
-        // 대표 그림이 있으면 원본 색, 없으면 테마를 밝힌 실루엣 색으로 표시한다.
-        Color color = iconSprite != null ? Color.white : iconColor;
-        if (icon.color != color)
+        if (index < _slideLockIcons.Length && _slideLockIcons[index] != null)
         {
-            icon.color = color;
+            Image lockIcon = _slideLockIcons[index];
+            bool showLock = isLocked && _lockIconSprite != null;
+            if (lockIcon.sprite != _lockIconSprite)
+            {
+                lockIcon.sprite = _lockIconSprite;
+            }
+
+            if (lockIcon.gameObject.activeSelf != showLock)
+            {
+                lockIcon.gameObject.SetActive(showLock);
+            }
         }
     }
 
@@ -322,10 +383,12 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     public void SetOverlay(HubOverlay overlay)
     {
+        bool changed = _openOverlay != overlay;
         _openOverlay = overlay;
         _isDragging = false;
         _dragLocalDelta = 0f;
 
+        SetActive(_pickaxePanel, overlay == HubOverlay.Pickaxe);
         SetActive(_skillsPanel, overlay == HubOverlay.Skills);
         SetActive(_labPanel, overlay == HubOverlay.Lab);
         SetActive(_encyclopediaPanel, overlay == HubOverlay.Encyclopedia);
@@ -341,21 +404,117 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         SetActive(_nextButton != null ? _nextButton.gameObject : null, showMain);
         SetActive(_zoneActionButton != null ? _zoneActionButton.gameObject : null, showMain);
         SetActive(_zoneNameText != null ? _zoneNameText.gameObject : null, showMain);
+        SetActive(_pickaxeButton != null ? _pickaxeButton.gameObject : null, showMain);
         SetActive(_skillsButton != null ? _skillsButton.gameObject : null, showMain);
         SetActive(_labButton != null ? _labButton.gameObject : null, showMain);
         SetActive(_encyclopediaButton != null ? _encyclopediaButton.gameObject : null, showMain);
         // ⚙ 설정은 메인 화면 전용이라 오버레이가 열리면 숨겨 닫기 버튼과 겹치지 않게 한다.
         SetActive(_settingsButton != null ? _settingsButton.gameObject : null, showMain);
 
-        if (overlay == HubOverlay.Lab)
-        {
-            ResetLabScroll();
-        }
-
         if (showMain)
         {
             _lastLaidOutPosition = float.NaN;
             ApplySlideLayout(GetVisualPosition());
+        }
+
+        if (changed)
+        {
+            OverlayChanged?.Invoke(overlay);
+        }
+    }
+
+    // ---- 연구소 카드 3종 + 고정 상세 패널 ----
+    public void SetDroneCardCount(int count)
+    {
+        SetCardCount(_droneCards, count);
+    }
+
+    public void SetDroneCard(int index, Sprite icon, Color fallbackIconColor, string title, string statText, bool selected)
+    {
+        if (index >= 0 && index < _droneCards.Length && _droneCards[index] != null)
+        {
+            _droneCards[index].Bind(icon, fallbackIconColor, title, statText, selected);
+        }
+    }
+
+    public void SetGeneralCardCount(int count)
+    {
+        SetCardCount(_generalCards, count);
+    }
+
+    public void SetGeneralCard(int index, Sprite icon, Color fallbackIconColor, string title, string statText, bool selected)
+    {
+        if (index >= 0 && index < _generalCards.Length && _generalCards[index] != null)
+        {
+            _generalCards[index].Bind(icon, fallbackIconColor, title, statText, selected);
+        }
+    }
+
+    public void SetUnlockCard(bool visible, Sprite icon, Color fallbackIconColor, string title, string statText, bool selected)
+    {
+        if (_unlockCard == null)
+        {
+            return;
+        }
+
+        _unlockCard.SetVisible(visible);
+        if (visible)
+        {
+            _unlockCard.Bind(icon, fallbackIconColor, title, statText, selected);
+        }
+    }
+
+    public void SetLabDetail(string title, string effectText)
+    {
+        SetText(_labDetailTitleText, title);
+        SetText(_labDetailEffectText, effectText);
+    }
+
+    public void SetLabDetailCostCount(int count)
+    {
+        int clamped = Mathf.Clamp(count, 0, LabCostRowCapacity);
+        for (int i = 0; i < LabCostRowCapacity; i++)
+        {
+            SetActive(_labDetailCostRows[i], i < clamped);
+        }
+    }
+
+    public void SetLabDetailCost(int index, Sprite icon, string text)
+    {
+        if (index < 0 || index >= LabCostRowCapacity)
+        {
+            return;
+        }
+
+        Image iconImage = _labDetailCostIcons[index];
+        if (iconImage != null)
+        {
+            if (iconImage.sprite != icon)
+            {
+                iconImage.sprite = icon;
+            }
+
+            bool visible = icon != null;
+            if (iconImage.enabled != visible)
+            {
+                iconImage.enabled = visible;
+            }
+
+            if (iconImage.color != Color.white)
+            {
+                iconImage.color = Color.white;
+            }
+        }
+
+        SetText(_labDetailCostTexts[index], text);
+    }
+
+    public void SetLabDetailAction(string label, bool interactable)
+    {
+        SetText(_labDetailActionText, label);
+        if (_labDetailActionButton != null && _labDetailActionButton.interactable != interactable)
+        {
+            _labDetailActionButton.interactable = interactable;
         }
     }
 
@@ -381,53 +540,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
         ApplySkillNodeStyle(index, visual);
         ApplySkillLineColors(index, isLearned);
-    }
-
-    // 연구소 서브 탭(0=전체, 1=드론, 2=채굴, 3=행운·희귀, 4=광산·시간)과 구매 배수(0=×1, 1=×10, 2=MAX) 선택 표시.
-    public void SetLabTabsSelected(int tabIndex, int multiplierIndex)
-    {
-        for (int i = 0; i < _labTabBackgrounds.Length; i++)
-        {
-            SetImageColor(_labTabBackgrounds[i], i == tabIndex ? _labTabSelectedColor : _labTabNormalColor);
-        }
-
-        for (int i = 0; i < _labMultiplierBackgrounds.Length; i++)
-        {
-            SetImageColor(_labMultiplierBackgrounds[i], i == multiplierIndex ? _labTabSelectedColor : _labTabNormalColor);
-        }
-    }
-
-    public void SetLabCardCount(int count)
-    {
-        int clamped = Mathf.Clamp(count, 0, _labCards.Length);
-        for (int i = 0; i < _labCards.Length; i++)
-        {
-            if (_labCards[i] != null)
-            {
-                _labCards[i].SetVisible(i < clamped);
-            }
-        }
-
-        SetActive(_labEmptyText != null ? _labEmptyText.gameObject : null, clamped == 0);
-    }
-
-    public void SetLabCard(int index, Sprite icon, Color fallbackIconColor, string title, string statText,
-        string buttonLabel, bool canBuy)
-    {
-        if (index < 0 || index >= _labCards.Length || _labCards[index] == null)
-        {
-            return;
-        }
-
-        _labCards[index].Bind(icon, fallbackIconColor, title, statText, buttonLabel, canBuy);
-    }
-
-    public void ResetLabScroll()
-    {
-        if (_labScrollRect != null)
-        {
-            _labScrollRect.verticalNormalizedPosition = 1f;
-        }
     }
 
     public void OnBeginDrag(PointerEventData eventData)
@@ -595,6 +707,18 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         return ((index % _slideCount) + _slideCount) % _slideCount;
+    }
+
+    private void SetCardCount(LabCardView[] cards, int count)
+    {
+        int clamped = Mathf.Clamp(count, 0, cards.Length);
+        for (int i = 0; i < cards.Length; i++)
+        {
+            if (cards[i] != null)
+            {
+                cards[i].SetVisible(i < clamped);
+            }
+        }
     }
 
     // ---- 스킬 트리 표시: 상태별 테두리/배경/글씨와 선행 연결선 ----

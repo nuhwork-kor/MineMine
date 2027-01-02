@@ -7,6 +7,8 @@ public sealed class OreDataSO : ScriptableObject
     [SerializeField] private string _id;
     [SerializeField] private string _displayName;
     [SerializeField] private Sprite _sprite;
+    // v4 아트: 도감 카드에 보여 주는 원석(보석) 이미지. 비어 있으면 _sprite로 대체한다.
+    [SerializeField] private Sprite _gemSprite;
     // 기존 스프라이트를 여러 광물로 재사용할 때 곱해지는 색조다. 기존 에셋은 흰색 기본값으로 변화 없다.
     [SerializeField] private Color _tintColor = Color.white;
 
@@ -28,6 +30,7 @@ public sealed class OreDataSO : ScriptableObject
     public string Id => _id;
     public string DisplayName => _displayName;
     public Sprite Sprite => _sprite;
+    public Sprite GemSprite => _gemSprite != null ? _gemSprite : _sprite;
     public Color TintColor => _tintColor;
     public Sprite CloseUpSprite => _closeUpSprite != null ? _closeUpSprite : _sprite;
     public int MaxHp => _maxHp;

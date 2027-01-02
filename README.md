@@ -163,11 +163,11 @@ flowchart LR
 | 희귀 이벤트 | 상태 머신 | `RareEventController` (Idle / Telegraph / CloseUp / Jackpot) | 아우라 1개를 재사용하고, 클로즈업 동안 런 흐름을 일시정지 |
 | UI | MVP | `HudView`·`HudPresenter`, `HubView`·`HubPresenter`, `EncyclopediaView`·`EncyclopediaPresenter`, `RareEventView`·`RareEventPresenter`, `ResultPopupView` | View는 표시·입력 전달만, Presenter가 이벤트를 구독해 갱신. `ResultPopupView`는 팝업 1개라 Presenter 없이 View가 직접 구독 |
 | 조립 | Bootstrap 참조 주입 | `GameBootstrap` | 생성·주입·이벤트 구독·저장 시점(런 종료, 레벨업, 강화, 설정 변경, 앱 일시정지/종료)을 한 곳에서 관리 |
-| 에디터 세팅 | 1클릭 메뉴 툴 | `MineMineWeek1SetupTool`, `MineMineWeek2SetupTool`, `MineMineWeek3SetupTool`, `MineMineArtVfxSetupTool`, `MineMineContentSetupTool`, `MineMineUiV2SetupTool` | 씬·SO·UI·프리팹·아트 임포트를 반복 실행해도 중복 없이 구성 |
+| 에디터 세팅 | 1클릭 메뉴 툴 | `MineMineV4AllInOneSetupTool` (`MineMine → Setup v4 (All-in-One)`) | 씬·SO·UI·프리팹·아트 임포트·9-slice 스킨을 반복 실행해도 중복 없이 한 번에 구성 |
 
 ### 실제 폴더 · 스크립트 맵
 
-`Assets/_Project/` 기준 (런타임 스크립트 38개 + 에디터 스크립트 4개):
+`Assets/_Project/` 기준 (v4 UI·통합 툴 반영 요약 — 전체 목록은 폴더 참고):
 
 ```text
 Assets/_Project/
@@ -181,10 +181,10 @@ Assets/_Project/
 │   ├── Progression/    EffectiveStats, WalletService, PlayerProgressService, OreMasteryService, UpgradeService
 │   ├── RareEvent/      RareEventController
 │   ├── Save/           SaveData (+ OreCountEntry, LevelEntry), JsonSaveService, SettingsService
-│   └── UI/             HudView, HudPresenter, HubView (+ HubTab), HubPresenter,
-│                       EncyclopediaView, EncyclopediaPresenter, RareEventView, RareEventPresenter, ResultPopupView
-├── Editor/             MineMineWeek1SetupTool, MineMineWeek2SetupTool, MineMineWeek3SetupTool, MineMineArtVfxSetupTool,
-│                       MineMineContentSetupTool, MineMineUiV2SetupTool
+│   └── UI/             HudView, HudPresenter, HubView (+ HubTab), HubPresenter, PickaxeView, PickaxePresenter,
+│                       EncyclopediaView, EncyclopediaPresenter, RareEventView, RareEventPresenter, ResultPopupView,
+│                       SettingsView, SettingsPresenter, LabCardView, UiSkin
+├── Editor/             MineMineV4AllInOneSetupTool (1클릭 통합 툴: MineMine → Setup v4 (All-in-One))
 ├── ScriptableObjects/
 │   ├── Config/         MineConfig.asset
 │   ├── Zones/          MineZone_StoneMine.asset, MineZone_CrystalMine.asset
@@ -293,25 +293,30 @@ Assets/_Project/
 
 ## 빠른 시작 (Quick Setup)
 
-Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.unity`를 엽니다. 씬과 에셋은 저장소에 커밋돼 있고, 처음 클론했거나 배선을 다시 구성할 때는 **Play 모드를 끈 상태**에서 아래 메뉴를 순서대로 한 번씩 실행합니다(여러 번 실행해도 이름 기준으로 기존 에셋·오브젝트를 재사용합니다).
+Unity `6000.3.18f1`에서 프로젝트를 열고 `Assets/_Project/Scenes/Game.unity`를 엽니다. 씬과 에셋은 저장소에 커밋돼 있고, 처음 클론했거나 배선을 다시 구성할 때는 **Play 모드를 끈 상태**에서 아래 메뉴를 한 번 실행합니다(여러 번 실행해도 같은 경로의 에셋·같은 이름의 오브젝트를 갱신해 중복이 생기지 않습니다).
 
 | 순서 | 메뉴 | 하는 일 |
 | --- | --- | --- |
-| 1 | `MineMine → Setup Week 1 Scene` | `MineConfig`·`OreData_Test`·`MineZone_StoneMine`·광석/픽업 프리팹과 `Game.unity`의 코어 오브젝트 구성 |
-| 2 | `MineMine → Setup Week 2 UI` | 스킬·시설 에셋과 HUD · 결과 팝업 · 허브(도감 포함) UI 및 Presenter 배선 |
-| 3 | `MineMine → Setup Week 3` | 희귀 광석·`Crystal Mine`·오디오·타격감·드론·폭탄 컴포넌트와 클로즈업 UI 배선 |
-| 4 | `MineMine → Apply Placeholder Art & VFX` | 플레이스홀더 아트·FX 임포트 설정과 스프라이트 슬롯 연결 (수동으로 바꾼 슬롯까지 덮어쓰려면 `Apply Placeholder Art & VFX (Force)`) |
-| 5 | `MineMine → Setup Week 4 Content (6 Zones x 6 Ores)` | 광산 6개 · 광물 36종 SO를 만들고 `GameBootstrap`에 연결 (MM-15) |
-| 6 | `MineMine → Setup Week 4 UI (Korean + 5 Tabs)` | 한글 5탭 허브 · 상단 바(경험치 바 · 사운드/터치 오프셋 토글) · 3×2 광산 선택 카드 · 도감 광산 필터(1~6, 6행) 배선. `Assets/_Project/Fonts/`에 한글 폰트(.ttf/.otf)를 넣으면 모든 UI Text에 자동 연결 (MM-16) |
-| 7 | `MineMine → Setup Week 4 Hub v3 (Carousel + Settings)` | 6번 위에 **메인 광산 캐러셀 · 좌하단 `스킬`·`연구소`·`도감` 오버레이 · ⚙ 환경설정 팝업 · 컴팩트 상태 바**를 덮어씌우고, 드론 임시 스프라이트(흰 사각형)를 연결 (MM-17) |
-| 8 | `MineMine → Setup Week 4 Skill Lines & Lab v2` | 7번 위에 **스킬 트리 상단 여백 · 연결선 컨테이너 · 하단 행 정렬 · `남은 스킬 포인트: N SP` 배지**와 **연구소 서브 탭 5개 + 구매 배수 `×1`/`×10`/`MAX` + 스크롤 카드 24칸**을 적용하고, 예전 드론 헤더·시설 행을 정리. 오버레이 제목(TitleText) 좌상단 정렬과 `⚙ 설정` 버튼 정리(오버레이보다 뒤·열리면 숨김)도 함께 적용 (MM-18). 7번을 다시 실행했다면 8번도 다시 실행 |
-| 9 | `MineMine → Setup v4 Core (Ore Economy · Pickaxe 30 · Drone 8)` | **v4 코어(PR #41)**: `PickaxeData.asset`(곡괭이 Lv 1~30) 생성 · `GameBootstrap._pickaxeData` 연결 · 드론 8종 시설 에셋 생성 및 `_facilities`/`_droneFacility`/`_labFacilities` 배선(기존 `Facility_drone.asset`은 `drone_damage`로 재사용) · 광산 5곳 `_unlockOreCost`·시설 `_baseOreCost` 재확인. `Art/Sprites/Pickaxes/`에 곡괭이 30장(`pickaxe_01`~`pickaxe_30`)이 있으면 레벨별 외형까지 연결(없으면 경고 후 스프라이트만 비움) |
+| 1 | `MineMine → Setup v4 (All-in-One)` | **전체 구성을 한 번에**: 확정 아트 126장(광석 72 · 바닥 6 · 입구 6 · 곡괭이 30 · UI 12) 임포트 설정과 9-slice(rect·border) · 월드(카메라 · 광석/시뮬레이션/픽업/커서 · 오디오/타격감/드론/폭탄/희귀 이벤트 · 프리팹) · 데이터(`PickaxeData` Lv 1~30 · 광석 36종 · 광산 6곳 · 드론 8종 + 일반 시설 4종 · 스킬 12개 · `MineConfig`) · **v4 UI 전체**(메인 캐러셀 · 곡괭이 창 · 스킬 트리 · 연구소 좌/우 + 고정 상세 패널 · 도감 6×6 그리드 · HUD · 중앙 일시정지 팝업 · 결과 · 희귀 이벤트 · 환경설정) · 9-slice 스킨/아이콘 8종 · `InputSystemUIInputModule` 배선 |
 
-> **v4 코어(PR #41) 필수 단계**: 기존 골드 경제를 원석 직결 경제로 바꾸면서 드론 8종은 새 시설 에셋이 필요합니다. `Play` 전에 **9번 `Setup v4 Core`**를 한 번 실행해야 드론 8종 카드와 드론이 정상 연결됩니다(실행 전에는 Console에 `Setup v4 Core` 안내 경고가 뜨고 드론 수 0으로 시작). 기존 저장 파일은 첫 로드 때 v2로 자동 마이그레이션됩니다(누적 수집 수 → 보유 원석, `droneLevel` → `drone_damage`, 골드 0).
+- 예전 1~9번 툴(Week1~V4Core)은 이 통합 툴이 모든 기능을 대체하도록 정리해 **삭제**했습니다. 기존 씬은 `GameCanvas`를 v4 레이아웃으로 새로 구성하고, 월드 오브젝트·ScriptableObject 에셋은 이름·경로 기준으로 재사용·갱신합니다.
+- 기존 저장 파일은 첫 로드 때 v2로 자동 마이그레이션됩니다(누적 수집 수 → 보유 원석, `droneLevel` → `drone_damage`, 골드 0).
+- 한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf`/`.otf` 1개를 넣고 툴을 실행하면 모든 UI Text에 자동 연결됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
 
-한글 폰트는 `Assets/_Project/Fonts/`에 OFL 폰트(예: Pretendard 또는 Noto Sans KR) `.ttf` 1개를 넣고 Unity로 임포트한 뒤 6번 `Setup Week 4 UI`, 7번 `Hub v3`, 8번 `Skill Lines & Lab v2`를 차례로 실행하면 됩니다. 폰트가 없으면 `LegacyRuntime.ttf`로 폴백하며 Console 경고가 나고 한글이 □로 보일 수 있습니다(레포에 폰트 바이너리는 커밋하지 않음 — [`docs/CREDITS.md`](docs/CREDITS.md) 참고).
+실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. 캐러셀 가운데 광산의 `[입장]`으로 런을 시작하고, 런 중에는 우상단 `일시정지` 버튼 → 중앙 일시정지 팝업의 `[이어하기] · [재도전] · [환경설정] · [광산 나가기]`를 사용합니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
 
-실행 후 `Game.unity`에서 Play를 누르면 허브에서 시작합니다. 캐러셀 가운데 광산의 `입장`으로 런을 시작하고, HUD의 `Auto Run` · `Touch Offset` · `Leave Mine` 버튼을 사용할 수 있습니다. 저장 파일은 `Application.persistentDataPath/minemine_save.json`입니다.
+### v4 UI 레이아웃 요약
+
+| 화면 | 구성 |
+| --- | --- |
+| **메인 화면** | 광산 캐러셀(정면 입구 6장 + 바닥 배경, 좌우 스와이프/`◀ ▶`, 잠긴 광산은 자물쇠) · 하단 4버튼(`곡괭이 · 스킬 · 연구소 · 도감`, 아이콘) · 우상단 `⚙ 설정`(오버레이가 열리면 숨김) · 좌상단 상태 바(보유 원석 · 레벨/XP · 스킬 포인트) |
+| **곡괭이** (`PickaxeView`/`PickaxePresenter`) | 좌측 현재 곡괭이 큰 이미지 + 능력치(공격력·공속·범위) + 특성 / 바로 옆 우측 필요 원석 세로 1열(최대 5줄, `[원석 이미지] 이름 · 보유 / 필요`) / 하단 `[레벨업]` — Lv 5·10·15·20·25에서는 `ui_button_evolve` 스킨 + `[진화!]` |
+| **스킬** | 기존 스킬 트리(선행 연결선 · 상태 색 · `남은 스킬 포인트: N SP` 배지 · 제목 잘림 수정) 유지 |
+| **연구소** | 좌측 드론 8종 카드 / 우측 일반 연구(시간·스폰·행운 등) + 다음 잠긴 광산 해금 카드 1개 / 고정 상세 패널에 필요 원석(최대 5줄) + 효과 변화 + `[강화]`/`[해금]`. 확인 팝업·`×1/×10/MAX` 없음. 해금 후 연구소를 닫으면 캐러셀 이동 + 펄스 연출(`ZoneUnlockedPendingReveal`) |
+| **도감** (`EncyclopediaView`/`EncyclopediaPresenter`) | 6열 × 6행 카드 그리드 — 원석(`*_gem`) 이미지 + 이름 + 레벨 + 진행 게이지(현재/필요), 가득 차면 `[레벨업!]`(오버플로 다중 레벨업) + 하단 `[모두 레벨업]` |
+| **런 중 HUD · 일시정지** | 좌하단 `BagTarget`(가방 아이콘 `icon_bag` + 보유 핵심 원석 요약) · 우상단 일시정지(`icon_pause`) · 우하단 Auto Run · 중앙 일시정지 팝업(`ui_panel_frame`, 이번 런 진행률 한 줄 + `[이어하기] · [재도전] · [환경설정] · [광산 나가기]`) |
+
+- **UI 스킨 키트**: `ui_panel_frame` · `ui_button_primary`/`secondary`/`evolve` · `icon_*` 8종을 공용 헬퍼 `Scripts/UI/UiSkin.cs`로 일괄 연결합니다(9-slice `content_rect`/`border` 좌표는 `UiSkin.cs` 주석과 통합 툴의 `NineSliceDrafts` 표에 있음).
 
 ---
 
