@@ -10,17 +10,18 @@ public enum MasteryStatType
     MagnetRange = 5,
     ValueMultiplier = 6,
     Luck = 7,
-    // 폭탄은 일반 능력치 합산에서 빼고, 배운 노드 레벨의 합으로 해금과 폭발 강도를 정한다.
-    Bomb = 8,
     // v4.1 도감 원석 36종 능력치(저수치·누적형, %/Lv). 같은 능력치끼리 중첩 합산된다.
     DamagePercent = 9,
     RangePercent = 10,
-    DroneDamagePercent = 11,
-    DroneAttackSpeedPercent = 12,
-    DroneCritPercent = 13,
+    // 도감의 기존 직렬화 번호를 유지해 수집한 광석의 보너스를 연쇄 스킬에 적용한다.
+    SkillDamagePercent = 11,
+    SkillCooldownReduction = 12,
+    SkillChance = 13,
     CritDamagePercent = 14,
     FinalDamagePercent = 15,
     ClearBonusPercent = 16,
+    SkillRangePercent = 17,
+    ChainDepth = 18,
 }
 
 /// <summary>도감 원석 능력치 표시용 문구 포맷(카드·요약 공용). 수치 계산은 하지 않고 보너스 비율만 %로 읽기 쉽게 쓴다.</summary>
@@ -35,9 +36,11 @@ public static class MasteryStatText
             case MasteryStatType.RangePercent: return "채굴 범위";
             case MasteryStatType.ValueMultiplier: return "원석 추가 획득";
             case MasteryStatType.ClearBonusPercent: return "완주 보너스 경험치";
-            case MasteryStatType.DroneDamagePercent: return "드론 공격력";
-            case MasteryStatType.DroneAttackSpeedPercent: return "드론 공격 속도";
-            case MasteryStatType.DroneCritPercent: return "드론 치명타 확률";
+            case MasteryStatType.SkillDamagePercent: return "스킬 피해";
+            case MasteryStatType.SkillCooldownReduction: return "재사용 시간 감소";
+            case MasteryStatType.SkillChance: return "발동 확률";
+            case MasteryStatType.SkillRangePercent: return "스킬 범위";
+            case MasteryStatType.ChainDepth: return "최대 연쇄 깊이";
             case MasteryStatType.CritChance: return "치명타 확률";
             case MasteryStatType.CritDamagePercent: return "치명타 피해";
             case MasteryStatType.FinalDamagePercent: return "최종 피해 배율";
@@ -45,7 +48,6 @@ public static class MasteryStatText
             case MasteryStatType.TickDamage: return "타격 피해";
             case MasteryStatType.MagnetRange: return "자석 범위";
             case MasteryStatType.Luck: return "행운";
-            case MasteryStatType.Bomb: return "폭탄";
             default: return "-";
         }
     }

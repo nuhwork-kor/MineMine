@@ -97,7 +97,7 @@ public sealed class OreMasteryService : IDisposable
 
     public float GetPassiveBonus(MasteryStatType statType)
     {
-        if (statType == MasteryStatType.None || statType == MasteryStatType.Bomb)
+        if (statType == MasteryStatType.None)
         {
             return 0f;
         }

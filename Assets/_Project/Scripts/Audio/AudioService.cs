@@ -10,7 +10,6 @@ public sealed class AudioService : MonoBehaviour
     [SerializeField] private AudioSource _bgmSource;
 
     [Header("Clips (없으면 조용히 무시)")]
-    [SerializeField] private AudioClip _impactClip;
     [SerializeField] private AudioClip _hitClip;
     [SerializeField] private AudioClip _breakClip;
     [SerializeField] private AudioClip _jackpotClip;
@@ -63,7 +62,6 @@ public sealed class AudioService : MonoBehaviour
         ApplyBgmState();
     }
 
-    public void PlayImpact() => PlayOneShot(_impactClip);
     public void PlayBreak() => PlayOneShot(_breakClip);
     public void PlayJackpot() => PlayOneShot(_jackpotClip);
 

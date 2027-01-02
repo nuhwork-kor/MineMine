@@ -18,17 +18,26 @@ MonoBehaviour:
   _minTickInterval: 0.05
   _baseTickDamage: 1
   _critDamageMultiplier: 2
-  _droneTickInterval: 0.25
-  _bombCooldownSeconds: 3
-  _bombRadius: 2
-  _bombDamage: 3
-  _bombDamagePerLevel: 3
-  _bombRadiusPerLevel: 0.5
-  _maxDroneCount: 5
-  _smartTargetHpWeight: 0.6
-  _smartTargetValueWeight: 1.5
-  _overclockDurationSeconds: 4
-  _overclockMaxStacks: 5
+  _pickaxeSkills:
+    _strikeChance: 0.25
+    _lightningChance: 0.3
+    _shatterChance: 0.35
+    _beamChance: 0.18
+    _rockfallChance: 0.1
+    _vortexChance: 0.06
+    _strikeRadius: 1.4
+    _jumpRadius: 2.5
+    _shatterRadius: 2.2
+    _beamHalfWidth: 0.35
+    _rockfallRadius: 1.6
+    _vortexRadius: 1.8
+    _vortexDuration: 1.5
+    _vortexInterval: 0.25
+    _rockfallPeriod: {x: 2.8, y: 1.4}
+    _vortexPeriod: {x: 5, y: 3}
+    _lightningTargets: {x: 4, y: 12}
+    _shatterTargets: {x: 5, y: 14}
+    _rockfallCount: {x: 1, y: 3}
   _touchOffsetY: 1.2
   _defaultOreCount: 4
   _runDurationSeconds: 10

@@ -144,6 +144,13 @@ public sealed class OrePickupService : MonoBehaviour
     {
         // 런 종료나 씬 전환으로 비행이 끊겨도 보상이 누락되지 않도록 먼저 적립한다.
         OreCollected?.Invoke(ore);
+        // 소용돌이는 같은 적립 경로를 한 번만 거치고 비행 없이 가방으로 바로 회수한다.
+        if (_simulation.IsAutoCollecting)
+        {
+            TriggerBagPunch();
+            return;
+        }
+
         if (!HasBagTarget() || _pool == null)
         {
             return;

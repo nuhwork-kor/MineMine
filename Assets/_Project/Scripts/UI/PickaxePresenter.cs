@@ -118,7 +118,7 @@ public sealed class PickaxePresenter : IDisposable
 
         string levelTitle = $"{_pickaxe.StageNumber}단계 곡괭이 · 레벨 {_pickaxe.SubLevel} / {_pickaxe.StageMaxSubLevel}";
         string statsText = $"공격력  {stats.Damage}\n공격 속도  초당 {stats.AttacksPerSecond:0.##}회\n범위  {stats.Range:0.##}";
-        _view.SetPickaxe(_pickaxe.CurrentSprite, levelTitle, statsText, FormatTraits());
+        _view.SetPickaxe(_pickaxe.CurrentSprite, levelTitle, statsText, $"{FormatTraits()}\n{FormatSkills()}");
 
         IReadOnlyList<OreCostEntry> cost = _pickaxe.GetUpgradeCost();
         int rowCount = Mathf.Min(cost.Count, _view.CostRowCapacity);
@@ -141,6 +141,17 @@ public sealed class PickaxePresenter : IDisposable
         {
             _view.SetAction(_pickaxe.NextActionLabel, _pickaxe.CanUpgrade(), _pickaxe.IsEvolutionReady);
         }
+    }
+
+    private string FormatSkills()
+    {
+        string names = "균열 강타";
+        if (_pickaxe.TierIndex >= 1) names += " · 연쇄 번개";
+        if (_pickaxe.TierIndex >= 2) names += " · 파편 폭발";
+        if (_pickaxe.TierIndex >= 3) names += "\n관통 광선";
+        if (_pickaxe.TierIndex >= 4) names += " · 자동 낙석";
+        if (_pickaxe.TierIndex >= 5) names += " · 공명 소용돌이";
+        return names;
     }
 
     // 특성: 현재 단계의 티어와 진화 조건을 데이터에서 그대로 파생해 보여 준다(새 수치를 만들지 않는다).

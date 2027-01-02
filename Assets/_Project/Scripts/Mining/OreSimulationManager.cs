@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-public sealed class OreSimulationManager : MonoBehaviour
+public sealed class OreSimulationManager : MonoBehaviour, IPickaxeSkillBoard
 {
     [Header("Spatial Grid")]
     [SerializeField] private float _gridCellSize = 2f;
@@ -19,22 +19,31 @@ public sealed class OreSimulationManager : MonoBehaviour
     private OrePoolService _pool;
     private OreSpatialGrid _grid;
     private bool _isApplyingDamage;
-    private DroneController _droneController;
-    private BombService _bombService;
+    private PickaxeSkillService _skills;
+    private PickaxeSkillFx _skillFx;
     private bool _isAutoTickEnabled;
     private float _oreWorldScale;
 
     public event Action<OreInstance> OreBroken;
-    public event Action<OreInstance, int> OreDamaged;
 
     public int ActiveOreCount => _activeOres.Count;
     public bool IsInitialized => _config != null && _pool != null;
-    internal bool IsAutoTickEnabled => _isAutoTickEnabled;
+    public bool CanAttack => _isAutoTickEnabled && ActiveOreCount > 0;
+    internal bool IsAutoCollecting => _skills != null && _skills.IsAutoCollecting;
 
-    public void Initialize(MineConfigSO config, OrePoolService pool)
+    public void Initialize(MineConfigSO config, OrePoolService pool, PickaxeSkillService skills, PickaxeSkillFx skillFx)
     {
         // 풀을 교체하기 전에 기존 뷰를 대여했던 풀로 돌려보낸다.
         ClearOres();
+        DisconnectSkills();
+        _skills = skills;
+        _skillFx = skillFx;
+        if (_skillFx != null)
+        {
+            _skillFx.Initialize();
+            _skills.Effect += _skillFx.Show;
+        }
+
         _config = config;
         _pool = pool;
         _grid = IsInitialized ? new OreSpatialGrid(_gridCellSize) : null;
@@ -42,10 +51,30 @@ public sealed class OreSimulationManager : MonoBehaviour
         _oreWorldScale = 0f;
     }
 
-    public void SetAutoTickers(DroneController drone, BombService bomb)
+    private void DisconnectSkills()
     {
-        _droneController = drone;
-        _bombService = bomb;
+        if (_skills != null && _skillFx != null)
+        {
+            _skills.Effect -= _skillFx.Show;
+        }
+        _skills = null;
+    }
+
+    public void BeginSkills(EffectiveStats stats, Rect area)
+    {
+        _skills.BeginRun(stats, area);
+    }
+
+    public void Strike(Vector2 center, float radius, int damage)
+    {
+        if (!_isAutoTickEnabled || _isApplyingDamage)
+        {
+            return;
+        }
+
+        _skills.BeginFrame(Time.frameCount);
+        ApplyDamageInCircle(center, radius, damage);
+        _skills.Resolve();
     }
 
     public void SetAutoTickEnabled(bool isEnabled)
@@ -191,7 +220,8 @@ public sealed class OreSimulationManager : MonoBehaviour
         return ore;
     }
 
-    public int ApplyDamageInCircle(Vector2 center, float radius, int damage)
+    public int ApplyDamageInCircle(Vector2 center, float radius, int damage, int maxTargets = int.MaxValue,
+        float beamHalfWidth = 0f, OreInstance only = null)
     {
         // 이벤트 구독자가 같은 호출 안에서 다시 피해를 주면 순회 중인 버퍼가 덮어써진다.
         if (!IsInitialized || radius <= 0f || damage <= 0 || _isApplyingDamage)
@@ -203,9 +233,28 @@ public sealed class OreSimulationManager : MonoBehaviour
         try
         {
             _grid.QueryCircle(center, radius, _queryBuffer);
-            for (int i = 0; i < _queryBuffer.Count; i++)
+            int count = Mathf.Min(maxTargets, _queryBuffer.Count);
+            for (int i = 0; i < count; i++)
             {
+                // 파편은 필요한 수만 가까운 순으로 앞에 옮긴다. 전체 정렬이나 별도 목록은 필요 없다.
+                if (count < _queryBuffer.Count)
+                {
+                    int nearest = i;
+                    for (int j = i + 1; j < _queryBuffer.Count; j++)
+                    {
+                        if ((_queryBuffer[j].Position - center).sqrMagnitude < (_queryBuffer[nearest].Position - center).sqrMagnitude)
+                        {
+                            nearest = j;
+                        }
+                    }
+                    (_queryBuffer[i], _queryBuffer[nearest]) = (_queryBuffer[nearest], _queryBuffer[i]);
+                }
+
                 OreInstance ore = _queryBuffer[i];
+                if ((only != null && ore != only) || (beamHalfWidth > 0f && Mathf.Abs(ore.Position.y - center.y) > beamHalfWidth))
+                {
+                    continue;
+                }
                 int applied = ore.ApplyDamage(damage);
                 if (applied <= 0)
                 {
@@ -218,7 +267,7 @@ public sealed class OreSimulationManager : MonoBehaviour
                     _brokenBuffer.Add(ore);
                 }
 
-                OreDamaged?.Invoke(ore, applied);
+                _skills.OnHit(ore);
             }
 
             int brokenCount = _brokenBuffer.Count;
@@ -251,115 +300,54 @@ public sealed class OreSimulationManager : MonoBehaviour
         }
     }
 
-    // 드론이 다른 드론과 겹치지 않도록, 아직 아무도 노리지 않은 가장 가까운 살아 있는 광석을 찾는다.
-    // 모든 광석이 이미 다른 드론의 목표라면 가장 가까운 광석이라도 반환해 드론이 멈추지 않게 한다.
-    public bool TryFindNearestOre(Vector2 position, List<OreInstance> claimedOres, out OreInstance target)
+    public OreInstance FindNextTarget(Vector2 center, float radius, List<OreInstance> visited)
     {
-        target = null;
-        if (!IsInitialized || _activeOres.Count == 0)
+        _grid.QueryCircle(center, radius, _queryBuffer);
+        OreInstance best = null;
+        float closest = float.MaxValue;
+        foreach (OreInstance ore in _queryBuffer)
         {
-            return false;
-        }
-
-        bool hasClaimed = claimedOres != null && claimedOres.Count > 0;
-        OreInstance nearestClaimed = null;
-        float nearestClaimedSqr = float.MaxValue;
-        float nearestSqr = float.MaxValue;
-        for (int i = 0; i < _activeOres.Count; i++)
-        {
-            OreInstance ore = _activeOres[i].Ore;
-            if (!ore.IsAlive)
+            float distance = (ore.Position - center).sqrMagnitude;
+            if (distance < closest && !visited.Contains(ore))
             {
-                continue;
-            }
-
-            float sqrDistance = (ore.Position - position).sqrMagnitude;
-            if (hasClaimed && claimedOres.Contains(ore))
-            {
-                if (sqrDistance < nearestClaimedSqr)
-                {
-                    nearestClaimed = ore;
-                    nearestClaimedSqr = sqrDistance;
-                }
-
-                continue;
-            }
-
-            if (sqrDistance < nearestSqr)
-            {
-                target = ore;
-                nearestSqr = sqrDistance;
+                closest = distance;
+                best = ore;
             }
         }
-
-        if (target == null)
-        {
-            target = nearestClaimed;
-        }
-
-        return target != null;
+        return best;
     }
 
-    // v4 스마트 타겟팅: 가까운 광석을 우선하되 체력이 낮고 고티어(가치 높은) 광석에 가산점을 준다.
-    // 후보 탐색은 활성 목록 1회 순회로 끝나고 List 할당이 없다.
-    public bool TryFindDroneTarget(Vector2 position, List<OreInstance> claimedOres, bool smartTargeting,
-        out OreInstance target)
+    public Vector2 RandomOrePosition()
     {
-        if (!smartTargeting)
+        return _activeOres[Random.Range(0, ActiveOreCount)].Ore.Position;
+    }
+
+    public Vector2 FindDenseCenter(float radius)
+    {
+        // 모든 광석을 중심으로 다시 조회하는 대신 판 전체에서 최대 16개 후보를 고르게 뽑는다.
+        int samples = Mathf.Min(16, ActiveOreCount);
+        int highest = 0;
+        Vector2 best = default;
+        for (int i = 0; i < samples; i++)
         {
-            return TryFindNearestOre(position, claimedOres, out target);
-        }
-
-        target = null;
-        if (!IsInitialized || _activeOres.Count == 0)
-        {
-            return false;
-        }
-
-        float hpWeight = _config != null ? _config.SmartTargetHpWeight : 0f;
-        float valueWeight = _config != null ? _config.SmartTargetValueWeight : 0f;
-        bool hasClaimed = claimedOres != null && claimedOres.Count > 0;
-        OreInstance fallback = null;
-        float bestScore = float.MaxValue;
-        float fallbackScore = float.MaxValue;
-        for (int i = 0; i < _activeOres.Count; i++)
-        {
-            OreInstance ore = _activeOres[i].Ore;
-            if (!ore.IsAlive)
+            Vector2 center = _activeOres[i * ActiveOreCount / samples].Ore.Position;
+            int count = _grid.QueryCircle(center, radius, _queryBuffer);
+            if (count > highest)
             {
-                continue;
-            }
-
-            float sqrDistance = (ore.Position - position).sqrMagnitude;
-            float score = sqrDistance + ore.CurrentHp * hpWeight - Mathf.Sqrt(Mathf.Max(0f, ore.Data.Value)) * valueWeight;
-            if (hasClaimed && claimedOres.Contains(ore))
-            {
-                if (score < fallbackScore)
-                {
-                    fallback = ore;
-                    fallbackScore = score;
-                }
-
-                continue;
-            }
-
-            if (score < bestScore)
-            {
-                bestScore = score;
-                target = ore;
+                highest = count;
+                best = center;
             }
         }
-
-        if (target == null)
-        {
-            target = fallback;
-        }
-
-        return target != null;
+        return best;
     }
 
     public void ClearOres()
     {
+        _skills?.Clear();
+        if (_skillFx != null)
+        {
+            _skillFx.Clear();
+        }
         for (int i = 0; i < _activeOres.Count; i++)
         {
             _pool.Release(_activeOres[i].View);
@@ -392,25 +380,23 @@ public sealed class OreSimulationManager : MonoBehaviour
             }
         }
 
-        // 피해 처리로 활성 광석 목록이 바뀔 수 있으므로 하이라이트 순회가 끝나고 실행한다.
-        if (!_isAutoTickEnabled)
+        if (_skillFx != null)
         {
-            return;
+            _skillFx.Tick(deltaTime);
         }
 
-        _droneController?.Tick(deltaTime);
+        // 피해로 활성 목록이 바뀔 수 있어 하이라이트 순회가 끝난 뒤에만 실행한다.
         if (_isAutoTickEnabled)
         {
-            _bombService?.Tick(deltaTime);
+            _skills.BeginFrame(Time.frameCount);
+            _skills.Tick(deltaTime);
         }
     }
 
     private void OnDestroy()
     {
         _isAutoTickEnabled = false;
-        _droneController = null;
-        _bombService = null;
-        OreDamaged = null;
+        DisconnectSkills();
         OreBroken = null;
         ClearOres();
         _pool = null;

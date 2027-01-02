@@ -14,11 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: luck
   _displayName: 행운 증폭
-  _category: 1
   _labCategory: 3
   _effectType: 1
   _maxLevel: 5
-  _baseCost: 15
   _costGrowth: 1.4
   _baseOreCost:
   - OreId: stone_pebble
@@ -29,10 +27,3 @@ MonoBehaviour:
   _valuePerLevel: 0.01
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
-  _droneBaseDamage: 1
-  _droneDamagePerLevel: 1
-  _droneBaseSpeed: 1.5
-  _droneSpeedPerLevel: 0.25
-  _droneBaseRadius: 0.8
-  _droneRadiusPerLevel: 0.1
-  _bonusDropChancePerLevel: 0

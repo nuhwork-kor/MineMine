@@ -14,11 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: value_multiplier
   _displayName: 원석 추가 획득
-  _category: 1
   _labCategory: 2
   _effectType: 2
   _maxLevel: 5
-  _baseCost: 20
   _costGrowth: 1.4
   _baseOreCost:
   - OreId: coal_scorched
@@ -29,10 +27,3 @@ MonoBehaviour:
   _valuePerLevel: 0.1
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
-  _droneBaseDamage: 1
-  _droneDamagePerLevel: 1
-  _droneBaseSpeed: 1.5
-  _droneSpeedPerLevel: 0.25
-  _droneBaseRadius: 0.8
-  _droneRadiusPerLevel: 0.1
-  _bonusDropChancePerLevel: 0

@@ -16,27 +16,8 @@ public sealed class MineConfigSO : ScriptableObject
     [Header("Critical Hit")]
     [SerializeField, Min(1f)] private float _critDamageMultiplier = 2f;
 
-    [Header("Drone")]
-    [SerializeField, Min(MinimumPositiveValue)] private float _droneTickInterval = 0.25f;
-
-    [Header("Bomb")]
-    [SerializeField, Min(MinimumPositiveValue)] private float _bombCooldownSeconds = 3f;
-    [SerializeField, Min(MinimumPositiveValue)] private float _bombRadius = 2f;
-    [SerializeField, Min(1)] private int _bombDamage = 3;
-    [Tooltip("폭탄 레벨이 1 오를 때마다 추가되는 피해·범위(v4 강력 스킬).")]
-    [SerializeField, Min(0)] private int _bombDamagePerLevel = 3;
-    [SerializeField, Min(0f)] private float _bombRadiusPerLevel = 0.5f;
-
-    [Header("Drone Limits (v4)")]
-    [Tooltip("드론 개수 업그레이드 상한(모바일 성능 보호).")]
-    [SerializeField, Min(1)] private int _maxDroneCount = 5;
-    [Tooltip("스마트 타겟팅: 체력이 낮은 광석에 주는 가산점(작을수록 거리 우선).")]
-    [SerializeField, Min(0f)] private float _smartTargetHpWeight = 0.6f;
-    [Tooltip("스마트 타겟팅: 고티어(가치 높은) 광석에 주는 가산점.")]
-    [SerializeField, Min(0f)] private float _smartTargetValueWeight = 1.5f;
-    [Tooltip("오버클럭: 연속 파쇄로 얻은 스택이 유지되는 시간(초).")]
-    [SerializeField, Min(0.1f)] private float _overclockDurationSeconds = 4f;
-    [SerializeField, Min(1)] private int _overclockMaxStacks = 5;
+    [Header("곡괭이 연쇄 스킬 (반경은 채굴 반경 배수, 주기와 개수는 해금 단계 → 최종 단계)")]
+    [SerializeField] private PickaxeSkillTuning _pickaxeSkills = new();
 
     [Header("Touch")]
     [SerializeField, Min(0f)] private float _touchOffsetY = 1.2f;
@@ -103,17 +84,7 @@ public sealed class MineConfigSO : ScriptableObject
     public float MinTickInterval => _minTickInterval;
     public int BaseTickDamage => _baseTickDamage;
     public float CritDamageMultiplier => _critDamageMultiplier;
-    public float DroneTickInterval => _droneTickInterval;
-    public float BombCooldownSeconds => _bombCooldownSeconds;
-    public float BombRadius => _bombRadius;
-    public int BombDamage => _bombDamage;
-    public int BombDamagePerLevel => _bombDamagePerLevel;
-    public float BombRadiusPerLevel => _bombRadiusPerLevel;
-    public int MaxDroneCount => _maxDroneCount;
-    public float SmartTargetHpWeight => _smartTargetHpWeight;
-    public float SmartTargetValueWeight => _smartTargetValueWeight;
-    public float OverclockDurationSeconds => _overclockDurationSeconds;
-    public int OverclockMaxStacks => _overclockMaxStacks;
+    public PickaxeSkillTuning PickaxeSkills => _pickaxeSkills;
     public int RareEventBonusOreReward => _rareEventBonusOreReward;
     public float MinCameraOrthoSize => _minCameraOrthoSize;
     public float OreCellFill => _oreCellFill;
@@ -149,17 +120,6 @@ public sealed class MineConfigSO : ScriptableObject
         _minTickInterval = Mathf.Max(MinimumPositiveValue, _minTickInterval);
         _baseTickDamage = Mathf.Max(1, _baseTickDamage);
         _critDamageMultiplier = Mathf.Max(1f, _critDamageMultiplier);
-        _droneTickInterval = Mathf.Max(MinimumPositiveValue, _droneTickInterval);
-        _bombCooldownSeconds = Mathf.Max(MinimumPositiveValue, _bombCooldownSeconds);
-        _bombRadius = Mathf.Max(MinimumPositiveValue, _bombRadius);
-        _bombDamage = Mathf.Max(1, _bombDamage);
-        _bombDamagePerLevel = Mathf.Max(0, _bombDamagePerLevel);
-        _bombRadiusPerLevel = Mathf.Max(0f, _bombRadiusPerLevel);
-        _maxDroneCount = Mathf.Max(1, _maxDroneCount);
-        _smartTargetHpWeight = Mathf.Max(0f, _smartTargetHpWeight);
-        _smartTargetValueWeight = Mathf.Max(0f, _smartTargetValueWeight);
-        _overclockDurationSeconds = Mathf.Max(0.1f, _overclockDurationSeconds);
-        _overclockMaxStacks = Mathf.Max(1, _overclockMaxStacks);
         _rareEventBonusOreReward = Mathf.Max(0, _rareEventBonusOreReward);
         _minCameraOrthoSize = Mathf.Max(0.5f, _minCameraOrthoSize);
         _oreCellFill = Mathf.Clamp(_oreCellFill, 0.3f, 1.2f);
