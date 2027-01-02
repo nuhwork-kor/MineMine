@@ -15,6 +15,17 @@ MonoBehaviour:
   _zoneId: coal_mine
   _zoneName: "\uC11D\uD0C4 \uD0C4\uAD11"
   _unlockCost: 500
+  _unlockOreCost:
+  - OreId: stone_gravel
+    Amount: 12
+  - OreId: stone_pebble
+    Amount: 8
+  - OreId: stone_granite
+    Amount: 5
+  - OreId: stone_copper
+    Amount: 3
+  - OreId: stone_iron
+    Amount: 1
   _regularOres:
   - {fileID: 11400000, guid: 29cf7d4bbcc24dd46aea199b2b1128b2, type: 2}
   - {fileID: 11400000, guid: b1b8f9fb14b86af4b96d0eb53c28ff3f, type: 2}

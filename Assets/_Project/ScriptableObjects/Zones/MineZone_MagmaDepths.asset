@@ -15,6 +15,17 @@ MonoBehaviour:
   _zoneId: magma_depths
   _zoneName: "\uB9C8\uADF8\uB9C8 \uC2EC\uCE35"
   _unlockCost: 60000
+  _unlockOreCost:
+  - OreId: crystal_clear_quartz
+    Amount: 16
+  - OreId: crystal_amethyst
+    Amount: 12
+  - OreId: crystal_blue_jade
+    Amount: 8
+  - OreId: crystal_jade
+    Amount: 5
+  - OreId: crystal_adamantite
+    Amount: 3
   _regularOres:
   - {fileID: 11400000, guid: 793cfa375245ff7438757dabf888db05, type: 2}
   - {fileID: 11400000, guid: 0d49c2cc4bb508e4f9a1c719259b1809, type: 2}

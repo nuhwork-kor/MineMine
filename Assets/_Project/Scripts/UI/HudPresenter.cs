@@ -34,7 +34,7 @@ public sealed class HudPresenter : IDisposable
         _flow.BoardCountChanged += _view.SetOreCount;
         _flow.AutoRunChanged += _view.SetAutoRun;
         _flow.StateChanged += HandleStateChanged;
-        _wallet.GoldChanged += _view.SetGold;
+        _wallet.OreInventoryChanged += HandleOreInventoryChanged;
         _progress.LevelChanged += _view.SetLevel;
         _progress.XpChanged += _view.SetXp;
         _settings.TouchOffsetEnabledChanged += _view.SetTouchOffset;
@@ -44,7 +44,7 @@ public sealed class HudPresenter : IDisposable
         _view.TouchOffsetToggleClicked += HandleTouchOffsetToggleClicked;
 
         // 구독 전에 이미 지나간 현재 값을 1회 맞춰 둔다.
-        _view.SetGold(_wallet.Gold);
+        _view.SetOreTotal(_wallet.GetTotalOreAmount());
         _view.SetLevel(_progress.Level);
         _view.SetXp(_progress.Xp, _progress.XpToNextLevel);
         _view.SetAutoRun(_flow.IsAutoRunEnabled);
@@ -67,7 +67,7 @@ public sealed class HudPresenter : IDisposable
 
             if (_wallet != null)
             {
-                _wallet.GoldChanged -= _view.SetGold;
+                _wallet.OreInventoryChanged -= HandleOreInventoryChanged;
             }
 
             if (_progress != null)
@@ -97,6 +97,14 @@ public sealed class HudPresenter : IDisposable
     {
         // 희귀 이벤트 일시정지 중에도 HUD는 그대로 보여 준다.
         _view.SetVisible(state == GameFlowState.Running || state == GameFlowState.PausedForEvent);
+    }
+
+    private void HandleOreInventoryChanged(string oreId, int count)
+    {
+        if (_view != null && _wallet != null)
+        {
+            _view.SetOreTotal(_wallet.GetTotalOreAmount());
+        }
     }
 
     private void HandleAutoRunToggleClicked()

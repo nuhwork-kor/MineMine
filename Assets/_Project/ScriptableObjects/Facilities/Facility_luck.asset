@@ -15,10 +15,17 @@ MonoBehaviour:
   _id: luck
   _displayName: 행운 증폭
   _category: 1
+  _labCategory: 3
   _effectType: 1
   _maxLevel: 5
   _baseCost: 15
-  _costGrowth: 1.8
+  _costGrowth: 1.4
+  _baseOreCost:
+  - OreId: stone_pebble
+    Amount: 3
+  - OreId: stone_copper
+    Amount: 1
+  _oreCostZoneId: stone_mine
   _valuePerLevel: 0.01
   _spawnCountPerLevel: 0
   _mapWidthPerLevel: 0
@@ -28,3 +35,4 @@ MonoBehaviour:
   _droneSpeedPerLevel: 0.25
   _droneBaseRadius: 0.8
   _droneRadiusPerLevel: 0.1
+  _bonusDropChancePerLevel: 0

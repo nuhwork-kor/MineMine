@@ -23,9 +23,9 @@ public sealed class RareEventPresenter : IDisposable
         _view.Hide();
     }
 
-    private void HandleJackpotAwarded(OreDataSO data, int gold, int bonusXp)
+    private void HandleJackpotAwarded(OreDataSO data, int oreAmount, int bonusXp)
     {
-        _view.ShowJackpot(gold, bonusXp);
+        _view.ShowJackpot(oreAmount, bonusXp);
     }
 
     public void Dispose()

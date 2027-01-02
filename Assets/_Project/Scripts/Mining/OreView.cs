@@ -21,6 +21,15 @@ public sealed class OreView : MonoBehaviour
         }
     }
 
+    public void SetWorldScale(float scale)
+    {
+        // v4: 카메라 orthographic size에 맞춘 광석 월드 크기를 적용해 수량이 늘어도 "점"처럼 보이지 않게 한다.
+        if (scale > 0f)
+        {
+            transform.localScale = Vector3.one * scale;
+        }
+    }
+
     public void Bind(OreInstance instance)
     {
         _instance = instance;

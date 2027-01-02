@@ -83,11 +83,11 @@ public sealed class RareEventView : MonoBehaviour
         _oreImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, direction * MaxTiltDegrees * ratio);
     }
 
-    public void ShowJackpot(int gold, int bonusXp)
+    public void ShowJackpot(int oreAmount, int bonusXp)
     {
         SetText(_promptText, "");
         SetText(_progressText, "");
-        SetText(_jackpotText, $"+{gold} Gold\n+{bonusXp} XP");
+        SetText(_jackpotText, $"+{oreAmount} Ore\n+{bonusXp} XP");
         if (_jackpotPanel != null)
         {
             _jackpotPanel.SetActive(true);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -37,6 +38,7 @@ public sealed class HubPresenter : IDisposable
     private int _labMultiplierIndex;
     private FacilityLabCategory? _labFilter;
     private bool _isBatchUpgrading;
+    private bool _labHasUnlockCard;
 
     public void Initialize(HubView view, GameFlowController flow, WalletService wallet,
                            PlayerProgressService progress, UpgradeService upgrades)
@@ -53,6 +55,7 @@ public sealed class HubPresenter : IDisposable
         _labTabIndex = 0;
         _labMultiplierIndex = 0;
         _labFilter = null;
+        _labHasUnlockCard = false;
 
         // 드론도 연구소 카드 목록에 합쳐 보여 준다(드론 단독 탭 없음).
         _labItems.Clear();
@@ -72,7 +75,7 @@ public sealed class HubPresenter : IDisposable
 
         _flow.StateChanged += HandleStateChanged;
         _flow.ZoneSelectionChanged += RefreshZones;
-        _wallet.GoldChanged += HandleGoldChanged;
+        _wallet.OreInventoryChanged += HandleOreInventoryChanged;
         _progress.LevelChanged += HandleLevelChanged;
         _progress.XpChanged += _view.SetXp;
         _progress.SkillPointsChanged += HandleSkillPointsChanged;
@@ -101,7 +104,7 @@ public sealed class HubPresenter : IDisposable
 
         _flow.StateChanged -= HandleStateChanged;
         _flow.ZoneSelectionChanged -= RefreshZones;
-        _wallet.GoldChanged -= HandleGoldChanged;
+        _wallet.OreInventoryChanged -= HandleOreInventoryChanged;
         _progress.LevelChanged -= HandleLevelChanged;
         _progress.XpChanged -= _view.SetXp;
         _progress.SkillPointsChanged -= HandleSkillPointsChanged;
@@ -131,18 +134,18 @@ public sealed class HubPresenter : IDisposable
         RefreshAll();
     }
 
-    private void HandleGoldChanged(int gold)
+    private void HandleOreInventoryChanged(string oreId, int count)
     {
-        // 런 중 광석마다 허브 전체를 다시 포맷하지 않고 허브 복귀 때 동기화한다.
+        // 런 중 원석마다 허브 전체를 다시 포맷하지 않고 허브 복귀 때 동기화한다.
         if (_flow.State != GameFlowState.Hub)
         {
             return;
         }
 
-        _view.SetGold(gold);
+        _view.SetOreTotal(_wallet.GetTotalOreAmount());
         if (_isBatchUpgrading)
         {
-            // 배치 강화 중에는 골드 차감 직후 한 번만 불리므로 강화 UI는 뒤이은 UpgradeChanged에서 한 번만 갱신한다.
+            // 배치 강화 중에는 원석 차감 직후 한 번만 불리므로 강화 UI는 뒤이은 UpgradeChanged에서 한 번만 갱신한다.
             return;
         }
 
@@ -190,8 +193,17 @@ public sealed class HubPresenter : IDisposable
 
         if (!_flow.IsZoneUnlocked(zone.ZoneId))
         {
-            _flow.TryUnlockZone(zone.ZoneId);
-            RefreshZones();
+            // v4: 확인 팝업 없이 다음 잠긴 광산 1개만 원석으로 즉시 해금한다.
+            if (_flow.TryUnlockZone(zone.ZoneId))
+            {
+                RefreshZones();
+                TryPlayPendingZoneReveal();
+            }
+            else
+            {
+                RefreshZones();
+            }
+
             return;
         }
 
@@ -217,11 +229,43 @@ public sealed class HubPresenter : IDisposable
 
     private void SetOverlay(HubOverlay overlay)
     {
+        HubOverlay previous = _openOverlay;
         _openOverlay = overlay;
         _view.SetOverlay(overlay);
         if (overlay == HubOverlay.Skills || overlay == HubOverlay.Lab)
         {
             RefreshUpgrades();
+        }
+
+        // v4: 연구소에서 해금한 광산이 있으면 연구소를 닫는 순간 캐러셀을 그 광산으로 스르륵 이동시키고 연출한다.
+        if (previous == HubOverlay.Lab && overlay != HubOverlay.Lab)
+        {
+            TryPlayPendingZoneReveal();
+        }
+    }
+
+    // 해금 대기 플래그(ZoneUnlockedPendingReveal)를 소비해 캐러셀 이동 + 해금 연출을 재생한다.
+    private void TryPlayPendingZoneReveal()
+    {
+        string pendingId = _flow.ConsumePendingRevealZoneId();
+        if (string.IsNullOrEmpty(pendingId))
+        {
+            return;
+        }
+
+        var zones = _flow.Zones;
+        int slideLimit = Mathf.Min(zones.Count, MaxSlides);
+        for (int i = 0; i < slideLimit; i++)
+        {
+            MineZoneSO zone = zones[i];
+            if (zone != null && zone.ZoneId == pendingId)
+            {
+                _carouselIndex = i;
+                _view.SetCarouselIndex(i, false);
+                _view.PlayZoneUnlockReveal(i);
+                HandleCenteredZoneChanged();
+                return;
+            }
         }
     }
 
@@ -266,7 +310,24 @@ public sealed class HubPresenter : IDisposable
 
     private void HandleLabCardClicked(int cardIndex)
     {
-        if (cardIndex < 0 || cardIndex >= _labVisible.Count)
+        if (cardIndex < 0)
+        {
+            return;
+        }
+
+        // 연구소 카드 0번은 "다음 광산 해금" 카드다(전체·광산·시간 탭에서 노출).
+        if (_labHasUnlockCard)
+        {
+            if (cardIndex == 0)
+            {
+                HandleUnlockCardClicked();
+                return;
+            }
+
+            cardIndex--;
+        }
+
+        if (cardIndex >= _labVisible.Count)
         {
             return;
         }
@@ -291,8 +352,24 @@ public sealed class HubPresenter : IDisposable
 
         if (upgraded)
         {
-            // 강화 중에는 GoldChanged 갱신을 미뤘으므로 숨겨진 광산 버튼의 해금 가능 금액을 여기서 맞춘다.
+            // 강화 중에는 OreInventoryChanged 갱신을 미뤘으므로 숨겨진 광산 버튼의 해금 가능 금액을 여기서 맞춘다.
             RefreshZones();
+        }
+    }
+
+    private void HandleUnlockCardClicked()
+    {
+        MineZoneSO next = _flow.GetNextLockedZone();
+        if (next == null)
+        {
+            return;
+        }
+
+        // 확인 팝업 없이 한 번에 해금. 닫을 때까지 대기 플래그가 남아 캐러셀 연출로 이어진다.
+        if (_flow.TryUnlockZone(next.ZoneId))
+        {
+            RefreshZones();
+            RefreshLab();
         }
     }
 
@@ -309,7 +386,7 @@ public sealed class HubPresenter : IDisposable
 
     private void RefreshAll()
     {
-        _view.SetGold(_wallet.Gold);
+        _view.SetOreTotal(_wallet.GetTotalOreAmount());
         _view.SetSkillPoints(_progress.SkillPoints);
         _view.SetPlayerLevel(_progress.Level);
         _view.SetXp(_progress.Xp, _progress.XpToNextLevel);
@@ -398,9 +475,16 @@ public sealed class HubPresenter : IDisposable
         {
             _view.SetZoneAction("입장", true);
         }
+        else if (_flow.GetNextLockedZone() == centered)
+        {
+            IReadOnlyList<OreCostEntry> cost = centered.UnlockOreCost;
+            bool canUnlock = cost.Count > 0 && _wallet.CanAfford(cost);
+            _view.SetZoneAction(canUnlock ? "해금" : "원석 부족", canUnlock);
+        }
         else
         {
-            _view.SetZoneAction($"해금: {centered.UnlockCost}G", _wallet.Gold >= centered.UnlockCost);
+            // 순차 해금: 바로 다음 잠긴 광산이 아니면 연구소에서 앞 광산부터 해금해야 열린다.
+            _view.SetZoneAction("잠김", false);
         }
     }
 
@@ -461,9 +545,15 @@ public sealed class HubPresenter : IDisposable
     private static string FormatSkillEffect(SkillNodeSO node, int level)
     {
         // 폭탄 노드는 이름이 이미 "폭탄 해금"이라 효과 줄에 같은 말을 다시 쓰지 않는다.
+        // v4 대지 분쇄(earthbreaker)도 Bomb 계열 강력 스킬로 폭발 피해·범위를 올린다.
         if (node.StatType == MasteryStatType.Bomb)
         {
-            return level >= node.MaxLevel ? "해금 완료" : "범위 폭탄 사용";
+            if (node.Id == "bomb_node")
+            {
+                return level >= node.MaxLevel ? "해금 완료" : "범위 폭탄 사용";
+            }
+
+            return level >= node.MaxLevel ? "폭발 강화 완료" : "폭발 피해·범위 강화";
         }
 
         if (node.ValuePerLevel <= 0f)
@@ -493,7 +583,7 @@ public sealed class HubPresenter : IDisposable
             case MasteryStatType.AttackSpeed: return "공격 속도";
             case MasteryStatType.CritChance: return "치명타 확률";
             case MasteryStatType.MagnetRange: return "자석 범위";
-            case MasteryStatType.ValueMultiplier: return "광석 가치";
+            case MasteryStatType.ValueMultiplier: return "원석 추가 획득";
             case MasteryStatType.Luck: return "행운";
             case MasteryStatType.Bomb: return "폭탄";
             default: return "-";
@@ -520,8 +610,19 @@ public sealed class HubPresenter : IDisposable
             _labVisible.Add(i);
         }
 
+        // v4 순차 해금: 연구소 맨 앞 카드로 "바로 다음 잠긴 광산" 1개만 보여 준다(전체·광산·시간 탭).
+        MineZoneSO nextLocked = _flow.GetNextLockedZone();
+        bool showUnlock = nextLocked != null &&
+                          (!_labFilter.HasValue || _labFilter.Value == FacilityLabCategory.ZoneTime);
+        _labHasUnlockCard = showUnlock;
+        int offset = showUnlock ? 1 : 0;
+
         _view.SetLabTabsSelected(_labTabIndex, _labMultiplierIndex);
-        _view.SetLabCardCount(_labVisible.Count);
+        _view.SetLabCardCount(_labVisible.Count + offset);
+        if (showUnlock)
+        {
+            BindUnlockCard(0, nextLocked);
+        }
 
         int maxPurchases = GetSelectedLabMaxPurchases();
         for (int card = 0; card < _labVisible.Count; card++)
@@ -530,7 +631,7 @@ public sealed class HubPresenter : IDisposable
             int level = _upgrades.GetFacilityLevel(facility.Id);
             bool isMaxed = facility.IsMaxLevel(level);
             int planned = _upgrades.GetAffordableFacilityLevels(facility.Id, maxPurchases);
-            int totalCost = _upgrades.GetFacilityUpgradeTotalCost(facility.Id, planned);
+            List<OreCostEntry> totalCost = _upgrades.GetFacilityUpgradeTotalCost(facility.Id, planned);
             string title = $"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}";
             string statText = FormatFacilityProgress(facility, level);
 
@@ -543,25 +644,96 @@ public sealed class HubPresenter : IDisposable
             }
             else if (planned <= 0)
             {
-                // 지금은 못 사도 다음 1레벨 가격은 보여 줘 목표 골드를 알 수 있게 한다.
-                buttonText = $"{GetUpgradeVerb(facility, level)}: {_upgrades.GetNextFacilityCost(facility.Id)}G";
+                // 지금은 못 사도 다음 1레벨에 필요한 원석은 보여 줌 목표 광산을 알 수 있게 한다.
+                OreCostEntry[] nextCost = _upgrades.GetNextFacilityCost(facility.Id);
+                buttonText = nextCost.Length == 0
+                    ? "원석 비용 없음"
+                    : $"{GetUpgradeVerb(facility, level)}: {FormatCostShort(nextCost)}";
                 canBuy = false;
             }
             else
             {
                 string verb = GetUpgradeVerb(facility, level);
-                buttonText = planned == 1 ? $"{verb}: {totalCost}G" : $"{verb} ×{planned}: {totalCost}G";
+                string costText = FormatCostShort(totalCost);
+                buttonText = planned == 1 ? $"{verb}: {costText}" : $"{verb} ×{planned}: {costText}";
                 canBuy = true;
             }
 
-            _view.SetLabCard(card, facility.Icon, GetLabCategoryColor(facility.LabCategory), title, statText, buttonText, canBuy);
+            _view.SetLabCard(card + offset, facility.Icon, GetLabCategoryColor(facility.LabCategory), title, statText, buttonText, canBuy);
         }
+    }
+
+    // 연구소 맨 앞의 "다음 광산 해금" 카드. 확인 팝업 없이 이 카드를 누르면 바로 해금된다.
+    private void BindUnlockCard(int cardIndex, MineZoneSO zone)
+    {
+        IReadOnlyList<OreCostEntry> cost = zone.UnlockOreCost;
+        bool canUnlock = cost.Count > 0 && _wallet.CanAfford(cost);
+        string title = $"다음 광산 해금 · {zone.ZoneName}";
+        string statText = FormatCostWithOwned(cost);
+        string buttonText = canUnlock ? "해금" : "원석 부족";
+        _view.SetLabCard(cardIndex, zone.PreviewSprite, GetLabCategoryColor(FacilityLabCategory.ZoneTime),
+            title, statText, buttonText, canUnlock);
     }
 
     private static string GetUpgradeVerb(FacilityUpgradeSO facility, int level)
     {
         // 드론 첫 레벨은 고용이라 문구를 맞춘다.
-        return facility.EffectType == FacilityEffectType.Drone && level == 0 ? "고용" : "강화";
+        return (facility.EffectType == FacilityEffectType.Drone || facility.EffectType == FacilityEffectType.DroneCount) && level == 0
+            ? "고용"
+            : "강화";
+    }
+
+    private string FormatCostShort(IReadOnlyList<OreCostEntry> cost)
+    {
+        if (cost == null || cost.Count == 0)
+        {
+            return "-";
+        }
+
+        var builder = new StringBuilder();
+        for (int i = 0; i < cost.Count; i++)
+        {
+            if (cost[i].Amount <= 0)
+            {
+                continue;
+            }
+
+            if (builder.Length > 0)
+            {
+                builder.Append(' ');
+            }
+
+            builder.Append(_upgrades.GetOreDisplayName(cost[i].OreId));
+            builder.Append(' ');
+            builder.Append(cost[i].Amount);
+        }
+
+        return builder.Length > 0 ? builder.ToString() : "-";
+    }
+
+    private string FormatCostWithOwned(IReadOnlyList<OreCostEntry> cost)
+    {
+        if (cost == null || cost.Count == 0)
+        {
+            return "-";
+        }
+
+        var builder = new StringBuilder();
+        for (int i = 0; i < cost.Count; i++)
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append(" · ");
+            }
+
+            builder.Append(_upgrades.GetOreDisplayName(cost[i].OreId));
+            builder.Append(' ');
+            builder.Append(_wallet.GetOreAmount(cost[i].OreId));
+            builder.Append('/');
+            builder.Append(cost[i].Amount);
+        }
+
+        return builder.ToString();
     }
 
     // 카드의 "현재 → 다음" 수치. 최대 레벨이면 현재 값만 표시한다.
@@ -590,7 +762,7 @@ public sealed class HubPresenter : IDisposable
             }
             case FacilityEffectType.ValueMultiplier:
             {
-                string current = $"광석 가치 +{facility.ValuePerLevel * level * 100f:0.#}%";
+                string current = $"원석 추가 획득 +{facility.ValuePerLevel * level * 100f:0.#}%";
                 return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%";
             }
             case FacilityEffectType.RunDuration:
@@ -607,6 +779,49 @@ public sealed class HubPresenter : IDisposable
                 }
 
                 return $"{current} → 스폰량 +{facility.SpawnCountPerLevel * next} · 맵 너비 +{facility.MapWidthPerLevel * next:0.#}";
+            }
+            // ---- v4 드론 8종 ----
+            case FacilityEffectType.DroneDamage:
+            {
+                int current = facility.DroneBaseDamage + Mathf.FloorToInt(level * facility.ValuePerLevel);
+                int nextValue = facility.DroneBaseDamage + Mathf.FloorToInt(next * facility.ValuePerLevel);
+                return isMaxed ? $"피해량 {current} (최대)" : $"피해량 {current} → {nextValue}";
+            }
+            case FacilityEffectType.DroneAttackSpeed:
+            {
+                string current = $"공격 속도 +{facility.ValuePerLevel * level * 100f:0.#}%";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%";
+            }
+            case FacilityEffectType.DroneMoveSpeed:
+            {
+                float current = facility.DroneBaseSpeed + level * facility.ValuePerLevel;
+                float nextValue = facility.DroneBaseSpeed + next * facility.ValuePerLevel;
+                return isMaxed ? $"이동 속도 {current:0.##} (최대)" : $"이동 속도 {current:0.##} → {nextValue:0.##}";
+            }
+            case FacilityEffectType.DroneCount:
+                return isMaxed ? $"드론 {level}기 (최대)" : $"드론 {level}기 → {next}기";
+            case FacilityEffectType.DroneRadius:
+            {
+                float current = facility.DroneBaseRadius + level * facility.ValuePerLevel;
+                float nextValue = facility.DroneBaseRadius + next * facility.ValuePerLevel;
+                return isMaxed ? $"타격 범위 {current:0.##} (최대)" : $"타격 범위 {current:0.##} → {nextValue:0.##}";
+            }
+            case FacilityEffectType.DroneLuckCrit:
+            {
+                string current = $"치명타 +{facility.ValuePerLevel * level * 100f:0.#}% · 추가 드랍 +{facility.BonusDropChancePerLevel * level * 100f:0.#}%";
+                if (isMaxed)
+                {
+                    return current + " (최대)";
+                }
+
+                return $"{current} → 치명타 +{facility.ValuePerLevel * next * 100f:0.#}% · 추가 드랍 +{facility.BonusDropChancePerLevel * next * 100f:0.#}%";
+            }
+            case FacilityEffectType.DroneSmartTarget:
+                return level >= 1 ? "스마트 타겟팅 활성: 체력 낮은·고티어 광석 우선 (최대)" : "미해금 → 가까운 광석 대신 체력 낮은·고티어 광석 우선";
+            case FacilityEffectType.DroneOverclock:
+            {
+                string current = $"연속 파쇄 시 이속·공속 +{facility.ValuePerLevel * level * 100f:0.#}%/스택";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%/스택";
             }
             default:
                 return "-";

@@ -20,4 +20,4 @@ MonoBehaviour:
   _maxLevel: 3
   _skillPointCost: 1
   _statType: 6
-  _valuePerLevel: 0.1
+  _valuePerLevel: 0.08
