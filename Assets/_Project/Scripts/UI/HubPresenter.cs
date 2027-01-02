@@ -36,6 +36,7 @@ public sealed class HubPresenter : IDisposable
     private int _labTabIndex;
     private int _labMultiplierIndex;
     private FacilityLabCategory? _labFilter;
+    private bool _isBatchUpgrading;
 
     public void Initialize(HubView view, GameFlowController flow, WalletService wallet,
                            PlayerProgressService progress, UpgradeService upgrades)
@@ -133,12 +134,20 @@ public sealed class HubPresenter : IDisposable
     private void HandleGoldChanged(int gold)
     {
         // 런 중 광석마다 허브 전체를 다시 포맷하지 않고 허브 복귀 때 동기화한다.
-        if (_flow.State == GameFlowState.Hub)
+        if (_flow.State != GameFlowState.Hub)
         {
-            _view.SetGold(gold);
-            RefreshUpgrades();
-            RefreshZones();
+            return;
         }
+
+        _view.SetGold(gold);
+        if (_isBatchUpgrading)
+        {
+            // 배치 강화 중에는 골드 차감 직후 한 번만 불리므로 강화 UI는 뒤이은 UpgradeChanged에서 한 번만 갱신한다.
+            return;
+        }
+
+        RefreshUpgrades();
+        RefreshZones();
     }
 
     private void HandleLevelChanged(int level)
@@ -268,14 +277,22 @@ public sealed class HubPresenter : IDisposable
             return;
         }
 
-        // 구매 배수만큼 기존 TryUpgradeFacility를 반복 호출한다. 골드 부족·최대 레벨에서 멈추고 성공한 만큼은 유지된다.
-        int target = _upgrades.GetAffordableFacilityLevels(facility.Id, GetSelectedLabMaxPurchases());
-        for (int i = 0; i < target; i++)
+        // 구매 배수(×1/×10/MAX)만큼 한 번에 강화한다. 골드 차감·레벨 증가·저장·UI 갱신은 UpgradeChanged 1회로 끝난다.
+        bool upgraded;
+        _isBatchUpgrading = true;
+        try
         {
-            if (!_upgrades.TryUpgradeFacility(facility.Id))
-            {
-                break;
-            }
+            upgraded = _upgrades.TryUpgradeFacilityBatch(facility.Id, GetSelectedLabMaxPurchases());
+        }
+        finally
+        {
+            _isBatchUpgrading = false;
+        }
+
+        if (upgraded)
+        {
+            // 강화 중에는 GoldChanged 갱신을 미뤘으므로 숨겨진 광산 버튼의 해금 가능 금액을 여기서 맞춘다.
+            RefreshZones();
         }
     }
 

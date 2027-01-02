@@ -18,6 +18,9 @@ public static class MineMineUiV3PolishTool
     private const string FontFolder = "Assets/_Project/Fonts";
     private const int LabCardCount = 24;
     private const float LabCardHeight = 118f;
+    private const float LabBuyButtonRightOffset = 176f; // BuyButton.anchoredPosition.x 크기(카드 오른쪽 기준)
+    private const float LabBuyButtonWidth = 292f;
+    private const float LabStatRightGap = 16f; // StatText 오른쪽 끝과 BuyButton 왼쪽 변 사이 여백
 
     // 스킬 트리: 패널 상단 테두리와 루트 노드 사이 여백(노드 반높이 42 + 여백 62).
     private const float SkillTopPadding = 104f;
@@ -34,6 +37,7 @@ public static class MineMineUiV3PolishTool
     private static readonly Color ButtonColor = new Color32(45, 81, 112, 255);
     private static readonly Color Accent = new Color32(15, 117, 105, 255);
     private static readonly Color MutedText = new Color32(168, 184, 204, 255);
+    private static readonly Color BadgeText = new Color32(47, 205, 150, 255);
     private static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
     private static readonly Color CategoryFallback = new Color32(120, 140, 165, 255);
 
@@ -95,6 +99,7 @@ public static class MineMineUiV3PolishTool
         hubSo.Update();
         RectTransform skillsPanel = (hubSo.FindProperty("_skillsPanel")?.objectReferenceValue as GameObject)?.transform as RectTransform;
         RectTransform labPanel = (hubSo.FindProperty("_labPanel")?.objectReferenceValue as GameObject)?.transform as RectTransform;
+        RectTransform encyclopediaPanel = (hubSo.FindProperty("_encyclopediaPanel")?.objectReferenceValue as GameObject)?.transform as RectTransform;
         if (skillsPanel == null || labPanel == null)
         {
             EditorUtility.DisplayDialog(Title,
@@ -104,6 +109,10 @@ public static class MineMineUiV3PolishTool
 
         s_KoreanFont = ResolveKoreanFont();
 
+        FixOverlayTitle(skillsPanel);
+        FixOverlayTitle(labPanel);
+        FixOverlayTitle(encyclopediaPanel);
+        ConfigureSettingsButton(hubSo, hub, skillsPanel, labPanel, encyclopediaPanel);
         ConfigureSkillLines(hubSo, skillsPanel);
         ConfigureLabV2(hubSo, labPanel);
 
@@ -157,6 +166,58 @@ public static class MineMineUiV3PolishTool
         linesRoot.sizeDelta = Vector2.zero;
         linesRoot.SetAsFirstSibling();
         SetReference(hubSo, "_skillLinesRoot", linesRoot);
+
+        // 스킬 오버레이 상단 제목 오른쪽의 남은 스킬 포인트 배지. 값은 Presenter가 SetSkillPoints로 갱신한다.
+        Text spBadge = EnsureLeftText(skillsPanel, "SkillPointsBadgeText", 20, new Vector2(200f, -42f), new Vector2(460f, 40f),
+            "남은 스킬 포인트: 0 SP");
+        spBadge.fontStyle = FontStyle.Bold;
+        spBadge.color = BadgeText;
+        SetReference(hubSo, "_skillPointsBadgeText", spBadge);
+    }
+
+    // 스킬·연구소·도감 오버레이 상단 제목을 좌상단 기준으로 고정한다(Setup 툴과 같은 좌표).
+    // pivot Center + x=100이면 폭 400 제목의 왼쪽이 패널 밖(x=-52)으로 잘린다.
+    private static void FixOverlayTitle(RectTransform panel)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        if (panel.Find("TitleText") is RectTransform titleRect)
+        {
+            SetTopLeftRect(titleRect, new Vector2(100f, -40f), new Vector2(400f, 44f));
+        }
+    }
+
+    // ⚙ 설정 버튼은 메인 화면 전용: 오버레이 패널보다 앞쪽 sibling으로 옮기고, HubView가 오버레이 열림/닫힘에 따라 숨기고 되돌린다.
+    private static void ConfigureSettingsButton(SerializedObject hubSo, HubView hub, RectTransform skillsPanel,
+        RectTransform labPanel, RectTransform encyclopediaPanel)
+    {
+        GameObject rootObject = hubSo.FindProperty("_root")?.objectReferenceValue as GameObject;
+        RectTransform hubRoot = rootObject != null ? (RectTransform)rootObject.transform : (RectTransform)hub.transform;
+        Transform settingsButton = hubRoot.Find("SettingsButton");
+        if (settingsButton == null)
+        {
+            Warn("⚙ 설정 버튼(SettingsButton)을 찾지 못해 오버레이 열림 시 숨김 연결을 건너뜁니다. 먼저 Setup Week 4 Hub v3를 실행하세요.");
+            return;
+        }
+
+        SetReference(hubSo, "_settingsButton", settingsButton.GetComponent<Button>());
+        Transform parent = settingsButton.parent;
+        int earliest = int.MaxValue;
+        earliest = EarliestSiblingIndex(earliest, skillsPanel, parent);
+        earliest = EarliestSiblingIndex(earliest, labPanel, parent);
+        earliest = EarliestSiblingIndex(earliest, encyclopediaPanel, parent);
+        if (earliest != int.MaxValue && settingsButton.GetSiblingIndex() > earliest)
+        {
+            settingsButton.SetSiblingIndex(earliest);
+        }
+    }
+
+    private static int EarliestSiblingIndex(int earliest, RectTransform panel, Transform parent)
+    {
+        return panel != null && panel.parent == parent ? Mathf.Min(earliest, panel.GetSiblingIndex()) : earliest;
     }
 
     // ---- 연구소 v2: 서브 탭 5개 + 구매 배수 3개 + 스크롤 카드 리스트 ----
@@ -286,9 +347,17 @@ public static class MineMineUiV3PolishTool
         nameText.fontStyle = FontStyle.Bold;
         Text statText = EnsureLeftText(card, "StatText", 19, new Vector2(134f, -58f), new Vector2(1120f, 36f), "현재 → 다음");
         statText.color = MutedText;
+        // 고정 폭 1120이면 4:3에서 BuyButton과 113px 겹쳤다. 좌우로 늘어나게 하고 오른쪽 여백을
+        // BuyButton 왼쪽 변(카드 오른쪽에서 176 + 292/2 = 322px) 기준으로 잡아 4:3·3:2·16:9·20:9 어디서도 겹치지 않게 한다.
+        RectTransform statRect = statText.rectTransform;
+        statRect.anchorMin = Vector2.zero;
+        statRect.anchorMax = Vector2.one;
+        statRect.pivot = Center;
+        statRect.offsetMin = new Vector2(134f, LabCardHeight - 58f - 36f);
+        statRect.offsetMax = new Vector2(-(LabBuyButtonRightOffset + LabBuyButtonWidth * 0.5f + LabStatRightGap), -58f);
 
-        Button buyButton = EnsureButton(card, "BuyButton", RightMiddle, new Vector2(-176f, 0f), new Vector2(292f, 68f),
-            Accent, "강화: 0G", 20);
+        Button buyButton = EnsureButton(card, "BuyButton", RightMiddle, new Vector2(-LabBuyButtonRightOffset, 0f),
+            new Vector2(LabBuyButtonWidth, 68f), Accent, "강화: 0G", 20);
         Text buyLabel = buyButton.GetComponentInChildren<Text>(true);
 
         LabCardView view = GetOrAdd<LabCardView>(card.gameObject);
@@ -391,6 +460,16 @@ public static class MineMineUiV3PolishTool
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;
         rect.pivot = Center;
+        rect.anchoredPosition = anchoredPosition;
+        rect.sizeDelta = sizeDelta;
+    }
+
+    // 좌상단 기준 텍스트: 앵커·피벗 모두 좌상단이라 anchoredPosition이 곧 왼쪽 위 여백이다.
+    private static void SetTopLeftRect(RectTransform rect, Vector2 anchoredPosition, Vector2 sizeDelta)
+    {
+        rect.anchorMin = TopLeft;
+        rect.anchorMax = TopLeft;
+        rect.pivot = TopLeft;
         rect.anchoredPosition = anchoredPosition;
         rect.sizeDelta = sizeDelta;
     }

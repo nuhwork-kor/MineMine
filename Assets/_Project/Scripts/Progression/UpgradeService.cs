@@ -172,27 +172,33 @@ public sealed class UpgradeService
         return total > int.MaxValue ? int.MaxValue : (int)total;
     }
 
-    public bool TryUpgradeFacility(string facilityId)
+    public bool TryUpgradeFacility(string facilityId) => TryUpgradeFacilityBatch(facilityId, 1);
+
+    // 구매 배수(×10/MAX) 일괄 강화: 골드를 한 번에 차감하고 레벨을 올린 뒤 UpgradeChanged를 마지막에 1회만 보낸다.
+    // 호출마다 이벤트·저장·UI 갱신이 반복되지 않게 한다(골드 부족·최대 레벨이면 살 수 있는 만큼만 올린다).
+    // levels > 0이면 최대 levels레벨, 0 이하이면 골드가 닿는 한도(MAX)까지.
+    public bool TryUpgradeFacilityBatch(string facilityId, int levels)
     {
-        if (!CanUpgradeFacility(facilityId))
+        int count = GetAffordableFacilityLevels(facilityId, levels);
+        if (count <= 0)
         {
             return false;
         }
 
         // 지갑은 0원 결제를 거절하므로 무료 시설은 차감 없이 레벨만 올린다.
-        int cost = GetNextFacilityCost(facilityId);
-        if (cost < 0 || (cost > 0 && !_wallet.TrySpendGold(cost)))
+        int cost = GetFacilityUpgradeTotalCost(facilityId, count);
+        if (cost > 0 && !_wallet.TrySpendGold(cost))
         {
             return false;
         }
 
         if (_facilitiesById[facilityId].EffectType == FacilityEffectType.Drone)
         {
-            _data.droneLevel++;
+            _data.droneLevel += count;
         }
         else
         {
-            SavedLevels.Add(_data.facilityLevels, facilityId, 1);
+            SavedLevels.Add(_data.facilityLevels, facilityId, count);
         }
 
         UpgradeChanged?.Invoke();

@@ -55,6 +55,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private Button _encyclopediaButton;
 
     [Header("Overlays")]
+    [Tooltip("메인 화면 전용 ⚙ 설정 버튼. 오버레이가 열리면 숨기고 닫으면 되돌린다(닫기 버튼과 겹침 방지).")]
+    [SerializeField] private Button _settingsButton;
     [SerializeField] private GameObject _skillsPanel;
     [SerializeField] private GameObject _labPanel;
     [SerializeField] private GameObject _encyclopediaPanel;
@@ -66,6 +68,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private Button[] _skillNodeButtons = Array.Empty<Button>();
     [SerializeField] private Text[] _skillNodeTexts = Array.Empty<Text>();
+    [Tooltip("스킬 오버레이 상단의 남은 스킬 포인트 배지(남은 스킬 포인트: N SP).")]
+    [SerializeField] private Text _skillPointsBadgeText;
     [Tooltip("선행 연결선을 생성할 컨테이너. SkillsPanel의 첫 자식이어야 노드 카드 뒤에 그려진다.")]
     [SerializeField] private RectTransform _skillLinesRoot;
     [Tooltip("노드 상태 색. 잠금 = 어두운 배경 + 흐린 글씨, 구매 가능 = 밝은 강조 테두리, 마스터 = 완료 색.")]
@@ -184,7 +188,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     }
 
     public void SetGold(int gold) => SetText(_goldText, "골드 " + gold);
-    public void SetSkillPoints(int skillPoints) => SetText(_skillPointsText, "스킬 포인트 " + skillPoints);
+
+    public void SetSkillPoints(int skillPoints)
+    {
+        SetText(_skillPointsText, "스킬 포인트 " + skillPoints);
+        SetText(_skillPointsBadgeText, "남은 스킬 포인트: " + skillPoints + " SP");
+    }
+
     public void SetPlayerLevel(int level) => SetText(_playerLevelText, "레벨 " + level);
 
     public void SetXp(int current, int required)
@@ -311,6 +321,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         SetActive(_skillsButton != null ? _skillsButton.gameObject : null, showMain);
         SetActive(_labButton != null ? _labButton.gameObject : null, showMain);
         SetActive(_encyclopediaButton != null ? _encyclopediaButton.gameObject : null, showMain);
+        // ⚙ 설정은 메인 화면 전용이라 오버레이가 열리면 숨겨 닫기 버튼과 겹치지 않게 한다.
+        SetActive(_settingsButton != null ? _settingsButton.gameObject : null, showMain);
 
         if (overlay == HubOverlay.Lab)
         {
