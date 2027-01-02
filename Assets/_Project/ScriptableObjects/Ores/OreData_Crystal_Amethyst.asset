@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: crystal_amethyst
   _displayName: "\uC790\uC218\uC815"
-  _sprite: {fileID: 21300000, guid: a086f0eae5bfcd14ea1df83dc1567a6b, type: 3}
-  _tintColor: {r: 0.8784314, g: 0.6, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: bf39fb562544b5f418eacb5a6786481d, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 83fbf9919eef0134593f222def90a729, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 60
   _value: 28
   _spawnWeight: 25

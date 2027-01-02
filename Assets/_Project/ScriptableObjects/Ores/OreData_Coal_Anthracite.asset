@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: coal_anthracite
   _displayName: "\uBB34\uC5F0\uD0C4"
-  _sprite: {fileID: 21300000, guid: 0479a12f5aecbdf44a3ab9c5d6a90bc4, type: 3}
-  _tintColor: {r: 0.4, g: 0.41960785, b: 0.52156866, a: 1}
+  _sprite: {fileID: 21300000, guid: 5464e6cff80da1d438bb010199879063, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 918b145be4c49814b9d18e112d42bf3f, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 25
   _value: 38
   _spawnWeight: 5

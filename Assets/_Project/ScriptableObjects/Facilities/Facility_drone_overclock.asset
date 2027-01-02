@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9150ad160f586940bdb6291c7f41f6f, type: 3}
+  m_Name: Facility_drone_overclock
+  m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
+  _id: drone_overclock
+  _displayName: "\uC624\uBC84\uD074\uB7ED"
+  _category: 0
+  _labCategory: 1
+  _icon: {fileID: 0}
+  _effectType: 12
+  _maxLevel: 5
+  _baseCost: 10
+  _costGrowth: 1.5
+  _baseOreCost:
+  - OreId: crystal_clear_quartz
+    Amount: 4
+  - OreId: crystal_amethyst
+    Amount: 2
+  _oreCostZoneId: crystal_mine
+  _valuePerLevel: 0.03
+  _spawnCountPerLevel: 0
+  _mapWidthPerLevel: 0
+  _droneBaseDamage: 1
+  _droneDamagePerLevel: 1
+  _droneBaseSpeed: 1.5
+  _droneSpeedPerLevel: 0.03
+  _droneBaseRadius: 0.8
+  _droneRadiusPerLevel: 0.03
+  _bonusDropChancePerLevel: 0

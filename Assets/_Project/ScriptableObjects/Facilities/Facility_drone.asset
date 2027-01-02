@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: Facility_drone
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: drone_damage
-  _displayName: 드론 공격력
+  _displayName: "\uB4DC\uB860 \uACF5\uACA9\uB825"
   _category: 0
   _labCategory: 1
+  _icon: {fileID: 0}
   _effectType: 5
   _maxLevel: 20
   _baseCost: 10
@@ -32,7 +33,7 @@ MonoBehaviour:
   _droneBaseDamage: 1
   _droneDamagePerLevel: 1
   _droneBaseSpeed: 1.5
-  _droneSpeedPerLevel: 0.25
+  _droneSpeedPerLevel: 1
   _droneBaseRadius: 0.8
-  _droneRadiusPerLevel: 0.1
+  _droneRadiusPerLevel: 1
   _bonusDropChancePerLevel: 0

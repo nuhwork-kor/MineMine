@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: magma_flame_heart
   _displayName: "\uD654\uC5FC\uC758 \uC2EC\uC7A5"
-  _sprite: {fileID: 21300000, guid: 12a39d876c80a5643acaff8ae80f753a, type: 3}
-  _tintColor: {r: 1, g: 0.5019608, b: 0.2, a: 1}
+  _sprite: {fileID: 21300000, guid: d3b5d28d6c8897f45bb0c96030209f72, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 1e5cd6dca2717974ab136f268cf33631, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 400
   _value: 875
   _spawnWeight: 0
@@ -23,4 +24,4 @@ MonoBehaviour:
   _masteryXpPerLevel: 5
   _masteryStatType: 15
   _masteryBonusPerLevel: 0.035
-  _closeUpSprite: {fileID: 0}
+  _closeUpSprite: {fileID: 21300000, guid: 1e5cd6dca2717974ab136f268cf33631, type: 3}

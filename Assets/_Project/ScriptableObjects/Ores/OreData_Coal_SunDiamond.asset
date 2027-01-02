@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: coal_sun_diamond
   _displayName: "\uD0DC\uC591 \uB2E4\uC774\uC544"
-  _sprite: {fileID: 21300000, guid: 12a39d876c80a5643acaff8ae80f753a, type: 3}
-  _tintColor: {r: 1, g: 0.9490196, b: 0.6, a: 1}
+  _sprite: {fileID: 21300000, guid: f07f5212c9ad3aa4fbf16cef39de1324, type: 3}
+  _gemSprite: {fileID: 21300000, guid: daee447e7255c8d4086af3435832a09e, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 25
   _value: 63
   _spawnWeight: 0
@@ -23,4 +24,4 @@ MonoBehaviour:
   _masteryXpPerLevel: 5
   _masteryStatType: 15
   _masteryBonusPerLevel: 0.012
-  _closeUpSprite: {fileID: 0}
+  _closeUpSprite: {fileID: 21300000, guid: daee447e7255c8d4086af3435832a09e, type: 3}

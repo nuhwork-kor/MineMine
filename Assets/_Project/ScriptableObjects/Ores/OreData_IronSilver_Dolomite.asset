@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: iron_dolomite
   _displayName: "\uBC31\uC6B4\uC554"
-  _sprite: {fileID: 21300000, guid: e194d880329dd5b45a8535553ed72df8, type: 3}
-  _tintColor: {r: 0.9490196, g: 0.9019608, b: 0.8509804, a: 1}
+  _sprite: {fileID: 21300000, guid: 6994cbef53a9e224baf7d6ba8c69c24b, type: 3}
+  _gemSprite: {fileID: 21300000, guid: b7531d685cf4d3b4c93e24de92ff630f, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 18
   _value: 6
   _spawnWeight: 45

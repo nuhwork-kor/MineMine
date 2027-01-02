@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: ancient_orichalcum
   _displayName: "\uC624\uB9AC\uD560\uCF58"
-  _sprite: {fileID: 21300000, guid: a086f0eae5bfcd14ea1df83dc1567a6b, type: 3}
-  _tintColor: {r: 0.5019608, g: 0.9490196, b: 0.9019608, a: 1}
+  _sprite: {fileID: 21300000, guid: 2c79b5925a0377945ad502e1a1e7ef3d, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 8c4ddcbfef92e4e4796efbe7a4a22c22, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 700
   _value: 720
   _spawnWeight: 9

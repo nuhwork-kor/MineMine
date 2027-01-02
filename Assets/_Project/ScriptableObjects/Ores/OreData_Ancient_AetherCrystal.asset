@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: ancient_aether
   _displayName: "\uC5D0\uD14C\uB974 \uACB0\uC815"
-  _sprite: {fileID: 21300000, guid: ecbabfed6cf49bf4584f653e0c38f78d, type: 3}
-  _tintColor: {r: 0.6, g: 0.9490196, b: 1, a: 1}
+  _sprite: {fileID: 21300000, guid: 37daa51d95091e04fbd7c9a092d1865e, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 22d04b823de9c3642883e85b100b0851, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 1000
   _value: 1350
   _spawnWeight: 5

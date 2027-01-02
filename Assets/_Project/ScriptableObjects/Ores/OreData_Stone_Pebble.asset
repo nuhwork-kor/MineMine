@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: stone_pebble
   _displayName: "\uC870\uC57D\uB3CC"
-  _sprite: {fileID: 21300000, guid: e194d880329dd5b45a8535553ed72df8, type: 3}
-  _tintColor: {r: 1, g: 0.9490196, b: 0.8509804, a: 1}
+  _sprite: {fileID: 21300000, guid: 3aa7a5a0af2a81f4a85873d898c5f015, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 4cf1fc979e1d6454aa4a1bcf77386a0d, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 4
   _value: 2
   _spawnWeight: 25

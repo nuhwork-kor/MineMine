@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: stone_copper
   _displayName: "\uAD6C\uB9AC \uC870\uAC01"
-  _sprite: {fileID: 21300000, guid: 12a39d876c80a5643acaff8ae80f753a, type: 3}
-  _tintColor: {r: 1, g: 0.6, b: 0.34901962, a: 1}
+  _sprite: {fileID: 21300000, guid: 966da005b7c17de49839cbb44e9ec43f, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 4e6bfabcdd3059049a618192bd2f24cb, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 7
   _value: 8
   _spawnWeight: 9

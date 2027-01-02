@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: ancient_gold
   _displayName: "\uAE08\uAD11\uC11D"
-  _sprite: {fileID: 21300000, guid: 12a39d876c80a5643acaff8ae80f753a, type: 3}
-  _tintColor: {r: 1, g: 0.9019608, b: 0.4509804, a: 1}
+  _sprite: {fileID: 21300000, guid: 43bfba10682f36a44852a60b0c0d935b, type: 3}
+  _gemSprite: {fileID: 21300000, guid: b022ba8b007b03a40bce86b3096ef782, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 500
   _value: 360
   _spawnWeight: 16

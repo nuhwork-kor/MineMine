@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OreDataSO
   _id: coal_scorched
   _displayName: "\uADF8\uC744\uB9B0 \uB3CC"
-  _sprite: {fileID: 21300000, guid: 0479a12f5aecbdf44a3ab9c5d6a90bc4, type: 3}
-  _tintColor: {r: 0.8509804, g: 0.7490196, b: 0.6509804, a: 1}
+  _sprite: {fileID: 21300000, guid: 945f8ed3d3533164e977360e7a7ed31b, type: 3}
+  _gemSprite: {fileID: 21300000, guid: 92b6748509294c14ba72bb801ac0fed5, type: 3}
+  _tintColor: {r: 1, g: 1, b: 1, a: 1}
   _maxHp: 8
   _value: 3
   _spawnWeight: 45
