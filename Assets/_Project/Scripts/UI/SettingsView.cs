@@ -138,7 +138,7 @@ public sealed class SettingsView : MonoBehaviour, IBeginDragHandler, IDragHandle
 
     private static void SetToggle(Text label, bool isEnabled)
     {
-        SetText(label, isEnabled ? "ON" : "OFF");
+        SetText(label, isEnabled ? "켜짐" : "꺼짐");
     }
 
     private static void SetText(Text target, string text)

@@ -29,7 +29,8 @@ public sealed class MineZoneSO : ScriptableObject
     private Sprite _previewSprite;
     [SerializeField, Tooltip("v4 아트: 허브 캐러셀 정면에 보여 주는 광산 입구 이미지.")]
     private Sprite _entranceSprite;
-    [SerializeField, Tooltip("v4 아트: 허브 캐러셀 슬라이드 배경에 깔리는 광산 바닥 이미지.")]
+    [SerializeField] private Sprite _hubBackgroundSprite;
+    [SerializeField, Tooltip("인게임 광산 바닥 이미지.")]
     private Sprite _floorSprite;
 
     public string ZoneId => _zoneId;
@@ -43,6 +44,7 @@ public sealed class MineZoneSO : ScriptableObject
     public Sprite PreviewSprite => _previewSprite;
     // 입구 이미지가 없으면 기존 대표 그림으로 폴백한다.
     public Sprite EntranceSprite => _entranceSprite != null ? _entranceSprite : _previewSprite;
+    public Sprite HubBackgroundSprite => _hubBackgroundSprite;
     public Sprite FloorSprite => _floorSprite;
 
     private void OnValidate()

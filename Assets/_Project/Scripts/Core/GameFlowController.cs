@@ -60,6 +60,7 @@ public sealed class GameFlowController : MonoBehaviour
 
     private int _oresBroken;
     private int _oreXp;
+    private float _clearBonusXpMultiplier;
     private int _oreTotalAtRunStart;
     private string _pendingRevealZoneId = "";
     private int _lastDisplayedSeconds = -1;
@@ -438,6 +439,7 @@ public sealed class GameFlowController : MonoBehaviour
         TotalOreCount = spawned;
         _oresBroken = 0;
         _oreXp = 0;
+        _clearBonusXpMultiplier = stats.ClearBonusXpMultiplier;
         _oreTotalAtRunStart = _wallet.GetTotalOreAmount();
         _pendingBoardClear = false;
 
@@ -726,7 +728,7 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
-        int clearBonusXp = isBoardCleared ? _progress.AddClearBonusXp(_oreXp, _config.ClearBonusXpMultiplier) : 0;
+        int clearBonusXp = isBoardCleared ? _progress.AddClearBonusXp(_oreXp, _clearBonusXpMultiplier) : 0;
         var result = new RunResult
         {
             oresBroken = _oresBroken,

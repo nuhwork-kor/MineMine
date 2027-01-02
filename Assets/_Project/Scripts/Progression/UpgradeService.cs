@@ -118,7 +118,7 @@ public sealed class UpgradeService
             return ore.DisplayName;
         }
 
-        return oreId ?? "";
+        return "미확인 원석";
     }
 
     public OreDataSO GetOreData(string oreId)
@@ -372,6 +372,7 @@ public sealed class UpgradeService
                 Mathf.FloorToInt(pickaxe.Damage * (1f + damagePercent) + GetBonus(MasteryStatType.TickDamage))),
             TickInterval = Mathf.Max(_config.MinTickInterval, pickaxe.AttackInterval / (1f + GetBonus(MasteryStatType.AttackSpeed))),
             RunDurationSeconds = _config.RunDurationSeconds,
+            ClearBonusXpMultiplier = _config.ClearBonusXpMultiplier * (1f + GetBonus(MasteryStatType.ClearBonusPercent)),
             SpawnCount = _config.DefaultOreCount,
             SpawnAreaWidth = _config.SpawnAreaWidth,
             SpawnAreaHeight = _config.SpawnAreaHeight,

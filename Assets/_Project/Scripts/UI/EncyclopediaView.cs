@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// v4.1 광물 도감의 표시와 버튼 클릭 전달만 담당한다.
 /// 6열 × 6행 카드 그리드(36칸): 각 칸에 원석(*_gem) 이미지 + 이름 + 레벨 + 진행 게이지(현재/필요),
-/// 원석 능력치(예: 공격력 +0.3%/Lv)와 현재 누적 수치(예: 현재 +0.9%)를 함께 보여 준다.
+/// 원석 능력치(예: 레벨당 공격력 +0.3%)와 현재 누적 수치(예: 현재 +0.9%)를 함께 보여 준다.
 /// 상단 헤더에는 발견률 %와 게이지 바를 둔다(‘레벨업 가능’ 문구 제거).
 /// 가득 차면 [레벨업!] 버튼이 나타난다. 하단 [모두 레벨업] 버튼은 오버홀로 밀린 레벨을 한 번에 올린다.
 /// 상태 구독·문자열 포맷은 EncyclopediaPresenter가 한다.
@@ -126,14 +126,7 @@ public sealed class EncyclopediaView : MonoBehaviour
         SetText(_statCurrentTexts[index], statCurrentText);
 
         Image gaugeFill = _gaugeFills[index];
-        if (gaugeFill != null)
-        {
-            float fill = Mathf.Clamp01(gauge);
-            if (!Mathf.Approximately(gaugeFill.fillAmount, fill))
-            {
-                gaugeFill.fillAmount = fill;
-            }
-        }
+        UiSkin.SetGauge(gaugeFill, gauge);
 
         Button button = _levelUpButtons[index];
         if (button != null)
@@ -163,14 +156,7 @@ public sealed class EncyclopediaView : MonoBehaviour
     // 상단 발견률 게이지 바(0~1).
     public void SetDiscoveryGauge(float fill01)
     {
-        if (_discoveryGaugeFill != null)
-        {
-            float fill = Mathf.Clamp01(fill01);
-            if (!Mathf.Approximately(_discoveryGaugeFill.fillAmount, fill))
-            {
-                _discoveryGaugeFill.fillAmount = fill;
-            }
-        }
+        UiSkin.SetGauge(_discoveryGaugeFill, fill01);
     }
 
     public void SetLevelUpAll(bool hasAnyLevelUp)

@@ -130,7 +130,7 @@ public sealed class EncyclopediaPresenter : IDisposable
             string statEffect = MasteryStatText.FormatEffect(statType, bonusPerLevel);
             string statCurrent = MasteryStatText.FormatCurrent(statType, bonusPerLevel, level);
 
-            _view.SetCell(i, ore.GemSprite, ore.DisplayName, $"Lv {level}", $"{collected}/{required}", gauge,
+            _view.SetCell(i, ore.GemSprite, ore.DisplayName, $"레벨 {level}", $"{collected}/{required}", gauge,
                 statEffect, statCurrent, canLevelUp, levelUpLabel);
 
             if (collected > 0)

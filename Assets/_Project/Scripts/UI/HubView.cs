@@ -12,7 +12,7 @@ public enum SkillNodeVisual { Locked, Unlocked, Available, Maxed }
 
 /// <summary>
 /// v4 허브 UI(광산 캐러셀 + 하단 4버튼 + 오버레이 4종: 곡괭이·스킬·연구소·도감)의 표시와 입력 전달만 담당한다.
-/// - 메인: 6개 광산 정면 입구(entrance)·바닥(floor) 슬라이드 캐러셀, 하단 곡괭이·스킬·연구소·도감 버튼, 우상단 ⚙ 설정.
+/// - 메인: 광산별 배경 전환과 투명 입구 캐러셀, 하단 곡괭이·스킬·연구소·도감 버튼, 우상단 ⚙ 설정.
 /// - 연구소: 좌측 드론 카드 / 우측 일반 연구 + 다음 잠긴 광산 해금 카드 / 고정 상세 패널(원석 최대 5줄 + [강화]/[해금]).
 /// - 스킬: 연결선·상태 색·남은 스킬 포인트 배지(MM-18 유지).
 /// 현재 인덱스·해금 상태·문구·비용 계산은 HubPresenter가 하고, 이 View는 받은 값을 그리기만 한다.
@@ -21,28 +21,27 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 {
     private const float HiddenSlideOffset = 1.51f;
     private const float BlockedSwipeMaxViewportFraction = 1f / 3f;
-    private const float SkillNodeBorderThickness = 3f;
     private const float ZoneRevealDuration = 0.7f;
     private static readonly Color LockedTint = new Color(0.55f, 0.55f, 0.6f, 1f);
-    private static readonly Color LockedFloorTint = new Color(0.35f, 0.35f, 0.42f, 1f);
+    private const float BackgroundFadeSeconds = 0.32f;
 
     [Header("Root")]
     [SerializeField] private GameObject _root;
     [SerializeField] private Image _entranceBackground;
+    [SerializeField] private Image _nextBackground;
+    [SerializeField] private GameObject _mineSign;
+    private float _fadeProgress;
 
     [Header("Top-Left Status")]
     [SerializeField] private GameObject _statusBar;
-    [SerializeField] private Text _oreTotalText;
     [SerializeField] private Text _playerLevelText;
     [SerializeField] private Text _xpText;
     [SerializeField] private Image _xpBarFill;
-    [SerializeField] private Text _skillPointsText;
 
     [Header("Carousel")]
     [SerializeField] private RectTransform _carouselViewport;
     [SerializeField] private RectTransform _carouselTrack;
     [SerializeField] private Image[] _slideBackgrounds = Array.Empty<Image>();
-    [SerializeField] private Image[] _slideFloors = Array.Empty<Image>();
     [SerializeField] private Image[] _slideIcons = Array.Empty<Image>();
     [SerializeField] private Image[] _slideLockIcons = Array.Empty<Image>();
     [Tooltip("입구 스프라이트가 비어 있을 때 쓰는 실루엣 아이콘 스프라이트.")]
@@ -78,25 +77,20 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private Button _encyclopediaCloseButton;
 
     [Header("Skills Overlay")]
+    [SerializeField] private SkillTreeViewport _skillViewport;
+    [SerializeField] private Sprite _activeNodeSprite;
+    [SerializeField] private Sprite _lockedNodeSprite;
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private Button[] _skillNodeButtons = Array.Empty<Button>();
     [SerializeField] private Text[] _skillNodeTexts = Array.Empty<Text>();
-    [Tooltip("스킬 오버레이 상단의 남은 스킬 포인트 배지(남은 스킬 포인트: N SP).")]
+    [Tooltip("스킬 화면에서만 남은 포인트를 표시한다.")]
     [SerializeField] private Text _skillPointsBadgeText;
-    [Tooltip("선행 연결선을 생성할 컨테이너. SkillsPanel의 첫 자식이어야 노드 카드 뒤에 그려진다.")]
+    [Tooltip("선행 연결선을 생성할 컨테이너. 트리 콘텐츠의 첫 자식이어야 노드 카드 뒤에 그려진다.")]
     [SerializeField] private RectTransform _skillLinesRoot;
     [Tooltip("노드 상태 색. 잠금 = 어두운 배경 + 흐린 글씨, 구매 가능 = 밝은 강조 테두리, 마스터 = 완료 색.")]
-    [SerializeField] private Color _skillLineLockedColor = new Color32(84, 94, 112, 200);
+    [SerializeField] private Color _skillLineLockedColor = new Color32(158, 177, 203, 230);
     [SerializeField] private Color _skillLineUnlockedColor = new Color32(47, 205, 150, 255);
     [SerializeField] private float _skillLineThickness = 6f;
-    [SerializeField] private Color _skillNodeLockedBackground = new Color32(13, 17, 25, 255);
-    [SerializeField] private Color _skillNodeLockedBorder = new Color32(44, 52, 66, 255);
-    [SerializeField] private Color _skillNodeUnlockedBackground = new Color32(27, 41, 59, 255);
-    [SerializeField] private Color _skillNodeUnlockedBorder = new Color32(58, 86, 114, 255);
-    [SerializeField] private Color _skillNodeAvailableBorder = new Color32(47, 205, 150, 255);
-    [SerializeField] private Color _skillNodeMaxedBackground = new Color32(16, 64, 56, 255);
-    [SerializeField] private Color _skillNodeMaxedBorder = new Color32(47, 205, 150, 255);
-    [SerializeField, Range(0f, 1f)] private float _skillNodeLockedTextAlpha = 0.45f;
 
     [Header("Lab Overlay (v4: Drones + General Research + Fixed Detail)")]
     [SerializeField] private LabCardView[] _droneCards = Array.Empty<LabCardView>();
@@ -113,11 +107,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     private readonly List<(Button Button, UnityAction Handler)> _listeners = new();
     private readonly List<(LabCardView Card, Action Handler)> _cardListeners = new();
     private readonly List<SkillLine> _skillLines = new();
-    private Image[] _skillNodeBorders = Array.Empty<Image>();
-    private Image[] _skillNodeBodies = Array.Empty<Image>();
     private bool _skillVisualsReady;
     private bool _skillLinesBuilt;
     private bool _skillLinesDirty;
+    private bool[] _lockedSlides;
     private int _slideCount;
     private float _displayPosition;
     private float _targetPosition;
@@ -177,7 +170,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         for (int i = 0; i < _skillNodeButtons.Length; i++)
         {
             int index = i;
-            Listen(_skillNodeButtons[i], () => SkillNodeClicked?.Invoke(index));
+            Listen(_skillNodeButtons[i], () =>
+            {
+                if (_skillViewport == null || !_skillViewport.IsPinching)
+                {
+                    SkillNodeClicked?.Invoke(index);
+                }
+            });
         }
 
         for (int i = 0; i < _droneCards.Length; i++)
@@ -224,16 +223,9 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
     }
 
-    // v4 원석 직결 경제: 골드 대신 보유 원석 총량을 보여 준다.
-    public void SetOreTotal(int total)
-    {
-        SetText(_oreTotalText, "원석 " + total);
-    }
-
     public void SetSkillPoints(int skillPoints)
     {
-        SetText(_skillPointsText, "스킬 포인트 " + skillPoints);
-        SetText(_skillPointsBadgeText, "남은 스킬 포인트: " + skillPoints + " SP");
+        SetText(_skillPointsBadgeText, "남은 포인트: " + skillPoints);
     }
 
     public void SetPlayerLevel(int level) => SetText(_playerLevelText, "레벨 " + level);
@@ -241,14 +233,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public void SetXp(int current, int required)
     {
         SetText(_xpText, "경험치 " + current + "/" + required);
-        if (_xpBarFill != null)
-        {
-            float fill = required > 0 ? Mathf.Clamp01(current / (float)required) : 0f;
-            if (!Mathf.Approximately(_xpBarFill.fillAmount, fill))
-            {
-                _xpBarFill.fillAmount = fill;
-            }
-        }
+        UiSkin.SetGauge(_xpBarFill, required > 0 ? current / (float)required : 0f);
     }
 
     // 캐러셀에 보여 줄 광산 수만큼 슬라이드를 켜고 끈다.
@@ -265,19 +250,77 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         ApplySlideLayout(GetVisualPosition());
     }
 
-    public void SetZoneBackground(Sprite entrance, Color theme)
+    public void SetZoneBackground(Sprite sprite)
     {
-        // 입구의 색은 유지하되 앞쪽 광산 이름과 버튼이 묻히지 않도록 어둡게 깐다.
-        SetCoverImage(_entranceBackground, entrance, Color.Lerp(theme, Color.white, 0.5f));
-    }
-
-    private static void SetCoverImage(Image image, Sprite sprite, Color tint)
-    {
-        if (image == null)
+        if (_entranceBackground == null)
         {
             return;
         }
 
+        if (_nextBackground == null || !_entranceBackground.enabled || !isActiveAndEnabled || sprite == null)
+        {
+            SetCoverImage(_entranceBackground, sprite);
+            if (_nextBackground != null)
+            {
+                _nextBackground.enabled = false;
+            }
+
+            return;
+        }
+
+        if (_nextBackground.enabled)
+        {
+            if (_nextBackground.sprite == sprite)
+            {
+                return;
+            }
+
+            // 원래 광산으로 돌아올 때는 두 층을 바꾸고 같은 혼합 비율에서 역방향으로 이어 간다.
+            if (_entranceBackground.sprite == sprite)
+            {
+                (_entranceBackground, _nextBackground) = (_nextBackground, _entranceBackground);
+                _entranceBackground.transform.SetAsFirstSibling();
+                _entranceBackground.color = Color.white;
+                _fadeProgress = 1f - _fadeProgress;
+                _nextBackground.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, _fadeProgress));
+                return;
+            }
+
+            // 세 번째 광산으로 넘기면 현재 더 선명한 그림에서 다시 시작한다.
+            if (_fadeProgress >= 0.5f)
+            {
+                SetCoverImage(_entranceBackground, _nextBackground.sprite);
+            }
+
+            _nextBackground.enabled = false;
+        }
+
+        if (_entranceBackground.sprite != sprite)
+        {
+            SetCoverImage(_nextBackground, sprite);
+            _fadeProgress = 0f;
+            _nextBackground.color = new Color(1f, 1f, 1f, 0f);
+        }
+    }
+
+    private void UpdateBackgroundFade()
+    {
+        if (_nextBackground == null || !_nextBackground.enabled)
+        {
+            return;
+        }
+
+        _fadeProgress = Mathf.Min(1f, _fadeProgress + Time.unscaledDeltaTime / BackgroundFadeSeconds);
+        _nextBackground.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, _fadeProgress));
+        if (_fadeProgress >= 1f)
+        {
+            SetCoverImage(_entranceBackground, _nextBackground.sprite);
+            _nextBackground.enabled = false;
+        }
+    }
+
+    private static void SetCoverImage(Image image, Sprite sprite)
+    {
         if (image.sprite != sprite)
         {
             image.sprite = sprite;
@@ -288,44 +331,26 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         image.enabled = sprite != null;
-        SetImageColor(image, tint);
     }
 
-    // 슬라이드 1장: 테마 배경색 + 바닥(floor) 이미지 + 정면 입구(entrance) 이미지 + 잠금 자물쇠(icon_lock).
-    public void SetSlide(int index, Color backgroundColor, Sprite floorSprite, Sprite entranceSprite, bool isLocked,
-                         Color fallbackIconColor)
+    public void SetSlide(int index, Sprite entranceSprite, bool isLocked)
     {
         if (index < 0 || index >= _slideBackgrounds.Length)
         {
             return;
         }
 
-        Image background = _slideBackgrounds[index];
-        if (background != null && background.color != backgroundColor)
+        _lockedSlides ??= new bool[_slideBackgrounds.Length];
+        _lockedSlides[index] = isLocked;
+        _lastLaidOutPosition = float.NaN;
+        if (_slideBackgrounds[index] != null)
         {
-            background.color = backgroundColor;
-        }
-
-        if (index < _slideFloors.Length)
-        {
-            SetCoverImage(_slideFloors[index], floorSprite, isLocked ? LockedFloorTint : Color.white);
+            _slideBackgrounds[index].enabled = false;
         }
 
         if (index < _slideIcons.Length && _slideIcons[index] != null)
         {
-            Image icon = _slideIcons[index];
-            Sprite sprite = entranceSprite != null ? entranceSprite : _fallbackIconSprite;
-            if (icon.sprite != sprite)
-            {
-                icon.sprite = sprite;
-            }
-
-            // 입구 아트가 있으면 잠긴 광산은 어둡게, 열린 광산은 원본 색으로 표시한다.
-            Color color = entranceSprite != null ? (isLocked ? LockedTint : Color.white) : fallbackIconColor;
-            if (icon.color != color)
-            {
-                icon.color = color;
-            }
+            _slideIcons[index].sprite = entranceSprite != null ? entranceSprite : _fallbackIconSprite;
         }
 
         if (index < _slideLockIcons.Length && _slideLockIcons[index] != null)
@@ -420,7 +445,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         SetActive(_prevButton != null ? _prevButton.gameObject : null, showMain);
         SetActive(_nextButton != null ? _nextButton.gameObject : null, showMain);
         SetActive(_zoneActionButton != null ? _zoneActionButton.gameObject : null, showMain);
-        SetActive(_zoneNameText != null ? _zoneNameText.gameObject : null, showMain);
+        SetActive(_mineSign != null ? _mineSign : _zoneNameText?.gameObject, showMain);
         SetActive(_pickaxeButton != null ? _pickaxeButton.gameObject : null, showMain);
         SetActive(_skillsButton != null ? _skillsButton.gameObject : null, showMain);
         SetActive(_labButton != null ? _labButton.gameObject : null, showMain);
@@ -436,7 +461,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
         if (overlay == HubOverlay.Skills)
         {
-            // 스킬 패널이 실제로 활성화된 뒤 노드 중심 기준으로 연결선을 다시 배치한다.
+            // 스킬 패널이 실제로 활성화된 뒤 카드 위아래에 맞춰 연결선을 다시 배치한다.
             EnsureSkillVisuals();
             _skillLinesDirty = true;
             LayoutSkillLines();
@@ -682,7 +707,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     private void Update()
     {
-        // 해상도·캔버스 크기가 바뀌면 스킬 연결선을 노드 중심에 맞춰 다시 그린다.
+        UpdateBackgroundFade();
+        if (_openOverlay == HubOverlay.Skills && _skillViewport != null)
+        {
+            _skillViewport.TickPinch();
+        }
+
+        // 해상도·캔버스 크기가 바뀌면 스킬 연결선을 카드 가장자리에 맞춰 다시 그린다.
         if (_skillLinesDirty && _skillsPanel != null && _skillsPanel.activeInHierarchy)
         {
             LayoutSkillLines();
@@ -773,7 +804,15 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             }
 
             slide.anchoredPosition = new Vector2(offset * _slideSpacing, 0f);
-            float scale = Mathf.Lerp(1f, 0.86f, Mathf.Clamp01(Mathf.Abs(offset)));
+            float distance = Mathf.Clamp01(Mathf.Abs(offset));
+            float scale = Mathf.Lerp(1f, 0.78f, distance);
+            if (i < _slideIcons.Length)
+            {
+                Color tint = _lockedSlides != null && _lockedSlides[i] ? LockedTint : Color.white;
+                float brightness = Mathf.Lerp(1f, 0.72f, distance);
+                SetImageColor(_slideIcons[i], new Color(tint.r * brightness, tint.g * brightness, tint.b * brightness, 1f));
+            }
+
             if (i == _revealIndex && _revealRemaining > 0f)
             {
                 float progress = 1f - _revealRemaining / ZoneRevealDuration;
@@ -815,105 +854,34 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         _skillVisualsReady = true;
-        int count = Mathf.Min(_skillNodeTexts.Length, _skillNodeButtons.Length);
-        _skillNodeBorders = new Image[count];
-        _skillNodeBodies = new Image[count];
-        for (int i = 0; i < count; i++)
-        {
-            Button button = _skillNodeButtons[i];
-            if (button == null)
-            {
-                continue;
-            }
-
-            Image border = button.targetGraphic as Image;
-            if (border == null)
-            {
-                border = button.GetComponent<Image>();
-            }
-
-            _skillNodeBorders[i] = border;
-            _skillNodeBodies[i] = EnsureSkillNodeBody(button);
-
-            // 상태 색을 직접 칠하므로 비활성(구매 불가) 틴트로 색이 한 번 더 어두워지지 않게 한다.
-            ColorBlock colors = button.colors;
-            colors.disabledColor = Color.white;
-            button.colors = colors;
-        }
-
         BuildSkillLines();
-    }
-
-    // 버튼 Image를 테두리로 쓰고, 그 안쪽에 3px 인셋한 배경 Image("Inner")를 한 겹 깐다.
-    private static Image EnsureSkillNodeBody(Button button)
-    {
-        Transform existing = button.transform.Find("Inner");
-        if (existing != null)
-        {
-            if (!existing.TryGetComponent(out Image existingImage))
-            {
-                existingImage = existing.gameObject.AddComponent<Image>();
-            }
-
-            existingImage.raycastTarget = false;
-            return existingImage;
-        }
-
-        var go = new GameObject("Inner", typeof(RectTransform), typeof(Image));
-        var rect = (RectTransform)go.transform;
-        rect.SetParent(button.transform, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(SkillNodeBorderThickness, SkillNodeBorderThickness);
-        rect.offsetMax = new Vector2(-SkillNodeBorderThickness, -SkillNodeBorderThickness);
-        rect.SetSiblingIndex(0); // 글씨(Label) 뒤에 깔리도록 첫 자식으로 둔다.
-        Image image = go.GetComponent<Image>();
-        image.raycastTarget = false;
-        return image;
     }
 
     private void ApplySkillNodeStyle(int index, SkillNodeVisual visual)
     {
-        Color border;
-        Color background;
-        float textAlpha;
-        switch (visual)
+        bool locked = visual == SkillNodeVisual.Locked;
+        Button button = _skillNodeButtons[index];
+        if (button != null && button.targetGraphic is Image frame)
         {
-            case SkillNodeVisual.Locked:
-                border = _skillNodeLockedBorder;
-                background = _skillNodeLockedBackground;
-                textAlpha = _skillNodeLockedTextAlpha;
-                break;
-            case SkillNodeVisual.Maxed:
-                border = _skillNodeMaxedBorder;
-                background = _skillNodeMaxedBackground;
-                textAlpha = 1f;
-                break;
-            case SkillNodeVisual.Available:
-                border = _skillNodeAvailableBorder;
-                background = _skillNodeUnlockedBackground;
-                textAlpha = 1f;
-                break;
-            default:
-                border = _skillNodeUnlockedBorder;
-                background = _skillNodeUnlockedBackground;
-                textAlpha = 1f;
-                break;
-        }
+            Sprite sprite = locked ? _lockedNodeSprite : _activeNodeSprite;
+            if (sprite != null && frame.sprite != sprite)
+            {
+                UiSkin.ApplySliced(frame, sprite);
+            }
 
-        SetImageColor(_skillNodeBorders[index], border);
-        SetImageColor(_skillNodeBodies[index], background);
+            Color tint = visual switch
+            {
+                SkillNodeVisual.Maxed => new Color32(154, 255, 194, 255),
+                SkillNodeVisual.Unlocked => new Color32(202, 201, 192, 255),
+                _ => Color.white
+            };
+            SetImageColor(frame, tint);
+        }
 
         Text label = _skillNodeTexts[index];
         if (label != null)
         {
-            Color textColor = Color.white;
-            textColor.a = textAlpha;
-            if (label.color != textColor)
-            {
-                label.color = textColor;
-            }
+            label.color = locked ? new Color32(215, 224, 233, 255) : new Color32(55, 32, 21, 255);
         }
     }
 
@@ -980,8 +948,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         LayoutSkillLines();
     }
 
-    // 선 컨테이너는 패널 전체에 스트레치하고 피벗을 (0.5, 0.5)로 둔다.
-    // 그러면 컨테이너 로컬 원점 = 패널 중심이고, 노드 중심을 InverseTransformPoint로 바꾼 값이 그대로 자식 anchoredPosition이 된다.
+    // 선과 카드가 같은 콘텐츠 좌표계에서 움직이도록 선 컨테이너의 중심을 부모 중심에 맞춘다.
     private RectTransform ResolveSkillLinesRoot()
     {
         if (_skillLinesRoot == null)
@@ -1003,7 +970,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         _skillLinesRoot.offsetMax = Vector2.zero;
         _skillLinesRoot.localRotation = Quaternion.identity;
         _skillLinesRoot.localScale = Vector3.one;
-        // 패널의 첫 자식이어야 노드 카드(뒤 형제) 아래에 그려진다.
+        // 콘텐츠의 첫 자식이어야 노드 카드(뒤 형제) 아래에 그려진다.
         _skillLinesRoot.SetAsFirstSibling();
         return _skillLinesRoot;
     }
@@ -1033,7 +1000,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         _skillLines.Add(line);
     }
 
-    // 노드가 움직이거나 패널 크기가 바뀌어도 항상 두 노드의 실제 RectTransform 중심점을 선 컨테이너 로컬 좌표로 변환해 다시 잇는다.
+    // 노드가 움직이거나 패널 크기가 바뀌어도 항상 카드의 위아래 연결점을 선 컨테이너 로컬 좌표로 변환해 다시 잇는다.
     private void LayoutSkillLines()
     {
         _skillLinesDirty = false;
@@ -1074,8 +1041,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         line.Rect.localRotation = Quaternion.Euler(0f, 0f, angle);
     }
 
-    // 두 노드의 실제 RectTransform 중심(rect.center)을 월드로 올린 뒤 선 컨테이너 로컬 좌표로 변환한다.
-    // 앵커·피벗·부모 계층·캔버스 스케일과 무관하게 중심과 중심을 정확히 잇는다.
+    // 부모 카드의 아래쪽과 바로 다음 행 카드의 위쪽을 잇는다.
     private static bool TryGetSkillLineGeometry(RectTransform linesRoot, RectTransform parentRect, RectTransform childRect,
         out Vector2 midpoint, out float angle, out float length)
     {
@@ -1087,8 +1053,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             return false;
         }
 
-        Vector3 fromLocal = linesRoot.InverseTransformPoint(parentRect.TransformPoint(parentRect.rect.center));
-        Vector3 toLocal = linesRoot.InverseTransformPoint(childRect.TransformPoint(childRect.rect.center));
+        Vector2 from = new Vector2(parentRect.rect.center.x, parentRect.rect.yMin);
+        Vector2 to = new Vector2(childRect.rect.center.x, childRect.rect.yMax);
+        Vector3 fromLocal = linesRoot.InverseTransformPoint(parentRect.TransformPoint(from));
+        Vector3 toLocal = linesRoot.InverseTransformPoint(childRect.TransformPoint(to));
         float dx = toLocal.x - fromLocal.x;
         float dy = toLocal.y - fromLocal.y;
         length = Mathf.Sqrt(dx * dx + dy * dy);

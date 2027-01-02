@@ -15,11 +15,11 @@ using Object = UnityEngine.Object;
 /// MineMine v4 전체 구성을 메뉴 한 번(MineMine → Setup v4 (All-in-One))으로 끝내는 통합 에디터 툴.
 /// 기존 1~9번 툴(Week1/Week2/Week3/ArtVfx/Content/UiV2/UiV3/UiV3Polish/V4Core)의 기능을 모두 대체한다.
 /// 하는 일:
-///  1) 확정 아트 126장(광석 72 · 바닥 6 · 입구 6 · 곡괭이 30 · UI 12)의 임포트 설정과 9-slice(rect·border) 적용
+///  1) 확정 아트 144장(광석 72 · 바닥 6 · 입구 6 · 허브 6 · 곡괭이 30 · UI 24)의 임포트 설정과 9-slice(rect·border) 적용
 ///  2) Game.unity 월드 구성: 카메라 · 광석/시뮬레이션/픽업/커서 · 오디오/타격감/드론/폭탄/희귀 이벤트 서비스 · 프리팹
-///  3) ScriptableObject: MineConfig · 스킬 12 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6(v4 아트·비용 매핑)
+///  3) ScriptableObject: MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6(v4 아트·비용 매핑)
 ///  4) v4 UI 전체를 GameCanvas 아래에 새로 구성(허브 캐러셀·곡괭이 창·스킬 트리·연구소 좌/우+고정 상세·도감 6×6·HUD·일시정지 팝업·결과·희귀 이벤트·환경설정)
-///  5) 모든 직렬화 참조 배선 + 9-slice 스킨(ui_panel_frame·ui_button_primary/secondary/evolve)과 아이콘 8종 연결
+///  5) 모든 직렬화 참조 배선 + 굵은 도트 스킨 12종과 아이콘 8종 연결
 /// 여러 번 실행해도 같은 경로의 에셋과 같은 이름의 씬 오브젝트를 갱신할 뿐 중복 생성하지 않는다.
 /// .meta 파일은 직접 만들거나 고치지 않는다(Unity 에디터가 생성·관리). downloads/ 등 레포 밖 폴더는 건드리지 않는다.
 /// </summary>
@@ -33,6 +33,8 @@ public static class MineMineV4AllInOneSetupTool
     private const string EntrancesSpriteFolder = ArtSpritesFolder + "/Entrances";
     private const string PickaxesSpriteFolder = ArtSpritesFolder + "/Pickaxes";
     private const string UiSpriteFolder = ArtSpritesFolder + "/UI";
+    private const string BoldFolder = UiSpriteFolder + "/Bold";
+    private const string HubBackgroundFolder = ArtSpritesFolder + "/HubBackgrounds";
     private const string TempSpriteFolder = ArtSpritesFolder + "/Temp";
     private const string OresPlaceholderFolder = RootFolder + "/Art/Placeholder/Ores";
     private const string FxFolder = RootFolder + "/Art/Placeholder/FX";
@@ -63,7 +65,7 @@ public static class MineMineV4AllInOneSetupTool
     private const int CursorRingSize = 64;
     private const int CursorRingPixelsPerUnit = 64;
     private const float CameraOrthographicSize = 5.4f;
-    private const float SkillTopPadding = 104f;
+    private const float SkillTopPadding = 82f;
 
     private static readonly Vector2 Center = new(0.5f, 0.5f);
     private static readonly Vector2 Top = new(0.5f, 1f);
@@ -82,7 +84,6 @@ public static class MineMineV4AllInOneSetupTool
     private static readonly Color ButtonColor = new Color32(45, 81, 112, 255);
     private static readonly Color AccentColor = new Color32(15, 117, 105, 255);
     private static readonly Color XpFillColor = new Color32(47, 205, 150, 255);
-    private static readonly Color DangerColor = new Color32(150, 55, 55, 255);
     private static readonly Color MutedTextColor = new Color32(168, 184, 204, 255);
     private static readonly Color BadgeTextColor = new Color32(47, 205, 150, 255);
     private static readonly Color ClearColor = new Color(0f, 0f, 0f, 0f);
@@ -92,10 +93,19 @@ public static class MineMineV4AllInOneSetupTool
 
     private static readonly string[] FontNameHints = { "Pretendard", "NotoSansKR", "NotoSansCJKkr", "Noto Sans KR" };
 
-    private enum SkinKind { None, Panel, Primary, Secondary, Evolve }
+    private enum SkinKind { Panel, Primary, Secondary, Evolve, Danger }
 
     private static Font s_KoreanFont;
     private static Sprite s_PanelFrame;
+    private static Sprite s_WoodPanel;
+    private static Sprite s_CreamPanel;
+    private static Sprite s_ButtonDanger;
+    private static Sprite s_NodeActive;
+    private static Sprite s_NodeLocked;
+    private static Sprite s_Track;
+    private static Sprite s_GreenFill;
+    private static Sprite s_GoldFill;
+    private static readonly Color Ink = new Color32(63, 35, 24, 255);
     private static Sprite s_ButtonPrimary;
     private static Sprite s_ButtonSecondary;
     private static Sprite s_ButtonEvolve;
@@ -190,7 +200,7 @@ public static class MineMineV4AllInOneSetupTool
             + $"- 아트 스프라이트 임포트 설정: {s_ArtCount}장 확인\n"
             + $"- 에셋 생성 {s_Created} / 갱신 {s_Updated} / 유지 {s_Kept}\n"
             + "- 월드: 카메라 · 광석 · 시뮬레이션 · 픽업 · 커서 · 서비스 · 프리팹\n"
-            + "- 데이터: MineConfig · 스킬 12 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6\n"
+            + "- 데이터: MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6\n"
             + "- UI: v4 허브(캐러셀·곡괭이·스킬·연구소·도감) · HUD · 일시정지 팝업 · 결과 · 희귀 이벤트 · 환경설정\n"
             + $"- 폰트: {(s_KoreanFont != null ? s_KoreanFont.name : "LegacyRuntime.ttf(한글 □ 가능)")}\n"
             + (s_Warnings > 0 ? $"\n경고 {s_Warnings}건 — Console의 [MineMineV4AllInOne] 로그를 확인하세요." : "\n경고 없음");
@@ -374,7 +384,7 @@ public static class MineMineV4AllInOneSetupTool
     }
 
     // ---------------------------------------------------------------------
-    // 1) 확정 아트 126장 임포트 설정 (126 = 광석 72 + 바닥 6 + 입구 6 + 곡괭이 30 + UI 12)
+    // 1) 확정 아트 144장 임포트 설정
     // ---------------------------------------------------------------------
 
     private static readonly NineSliceDraft[] NineSliceDrafts =
@@ -393,16 +403,24 @@ public static class MineMineV4AllInOneSetupTool
         s_ArtCount += ConfigureSpriteFolder(PickaxesSpriteFolder, 512f, FilterMode.Point, true);
         // 바닥·입구: 큰 일러스트(1344×756 / 1024×1024) — 캐러셀 UI에서 축소 표시하므로 Bilinear
         s_ArtCount += ConfigureSpriteFolder(FloorsSpriteFolder, 100f, FilterMode.Bilinear, false);
-        s_ArtCount += ConfigureSpriteFolder(EntrancesSpriteFolder, 100f, FilterMode.Bilinear, false);
+        s_ArtCount += ConfigureSpriteFolder(EntrancesSpriteFolder, 100f, FilterMode.Bilinear, true);
+        s_ArtCount += ConfigureSpriteFolder(HubBackgroundFolder, 100f, FilterMode.Point, false);
 
-        // UI 폴더: 아이콘 8종(256×256) + 9-slice 4종(1024×1024)
+        // UI 폴더: 아이콘 8종 + 기존 프레임 4종 + 굵은 도트 12종
         string[] uiPaths = FindPngPaths(UiSpriteFolder);
         foreach (string path in uiPaths)
         {
             string fileName = Path.GetFileName(path);
             // struct는 null을 담을 수 없으므로 못 찾은 경우를 Nullable로 구분한다.
             NineSliceDraft? draft = FindNineSliceDraft(fileName);
-            if (draft.HasValue)
+            if (path.StartsWith(BoldFolder + "/", StringComparison.Ordinal))
+            {
+                Vector4 border = fileName.StartsWith("ui_bold_bar_", StringComparison.Ordinal)
+                    ? new Vector4(10f, 8f, 10f, 8f)
+                    : Vector4.one * (fileName.StartsWith("ui_bold_btn_", StringComparison.Ordinal) ? 16f : 24f);
+                ConfigureSprite(path, 100f, FilterMode.Point, true, border);
+            }
+            else if (draft.HasValue)
             {
                 ConfigureNineSlice(path, draft.Value);
             }
@@ -414,9 +432,9 @@ public static class MineMineV4AllInOneSetupTool
             s_ArtCount++;
         }
 
-        if (s_ArtCount != 126)
+        if (s_ArtCount != 144)
         {
-            Warn($"확정 아트로 기대한 126장 중 {s_ArtCount}장만 확인했습니다(광석 72 · 바닥 6 · 입구 6 · 곡괭이 30 · UI 12).");
+            Warn($"확정 아트 144장과 실제 확인한 {s_ArtCount}장의 수가 다릅니다(광석 72 · 바닥 6 · 입구 6 · 허브 6 · 곡괭이 30 · UI 24).");
         }
     }
 
@@ -453,8 +471,9 @@ public static class MineMineV4AllInOneSetupTool
         return paths.ToArray();
     }
 
-    // 단일 Sprite로 임포트한다: Point/Bilinear 필터, 무압축, 밉맵 없음, 피벗 중앙.
-    private static bool ConfigureSprite(string path, float pixelsPerUnit, FilterMode filterMode, bool alphaIsTransparency)
+    // 단일 스프라이트를 중앙 피벗·무압축·밉맵 없음으로 설정한다.
+    private static bool ConfigureSprite(string path, float pixelsPerUnit, FilterMode filterMode,
+        bool alphaIsTransparency, Vector4? border = null)
     {
         if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
         {
@@ -525,6 +544,14 @@ public static class MineMineV4AllInOneSetupTool
 
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
+        if (border.HasValue && (settings.spriteMeshType != SpriteMeshType.FullRect || settings.spriteBorder != border.Value))
+        {
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            settings.spriteBorder = border.Value;
+            importer.SetTextureSettings(settings);
+            changed = true;
+        }
+
         if (settings.spriteAlignment != (int)SpriteAlignment.Center ||
             (settings.spritePivot - Center).sqrMagnitude > 0.0001f)
         {
@@ -1134,9 +1161,37 @@ public static class MineMineV4AllInOneSetupTool
             return;
         }
 
+        Object bgm = so.FindProperty("_bgmSource")?.objectReferenceValue;
+        // 구 씬의 희귀 루프 소스만 해제한다. 재저장으로 로컬 ID가 달라진 경우에는 옛 클립도 확인한다.
+        foreach (AudioSource source in audio.GetComponents<AudioSource>())
+        {
+            if (source == oneShot.objectReferenceValue || source == bgm)
+            {
+                continue;
+            }
+
+            bool oldLoop = source.clip != null &&
+                AssetDatabase.GetAssetPath(source.clip) == AudioFolder + "sfx_rare_loop_placeholder.mp3";
+            if (GlobalObjectId.GetGlobalObjectIdSlow(source).targetObjectId != 1979934624UL && !oldLoop)
+            {
+                continue;
+            }
+
+            if (!source.enabled && !source.loop && !source.playOnAwake && source.clip == null)
+            {
+                continue;
+            }
+
+            source.playOnAwake = false;
+            source.loop = false;
+            source.clip = null;
+            source.enabled = false;
+            EditorUtility.SetDirty(source);
+        }
+
         if (oneShot.objectReferenceValue == null)
         {
-            oneShot.objectReferenceValue = EnsureOneShotSource(audio, so.FindProperty("_bgmSource")?.objectReferenceValue);
+            oneShot.objectReferenceValue = EnsureOneShotSource(audio, bgm);
         }
 
         // 폭탄 폭발음으로도 쓰는 클립은 유지한다.
@@ -1152,7 +1207,7 @@ public static class MineMineV4AllInOneSetupTool
     {
         foreach (AudioSource existing in audio.GetComponents<AudioSource>())
         {
-            if (existing != bgmSource && !existing.loop && !existing.playOnAwake)
+            if (existing != bgmSource && existing.enabled && !existing.loop && !existing.playOnAwake)
             {
                 return existing;
             }
@@ -1495,7 +1550,7 @@ public static class MineMineV4AllInOneSetupTool
     }
 
     // ---------------------------------------------------------------------
-    // 4) 데이터 에셋 — MineConfig · 스킬 12 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6
+    // 4) 데이터 에셋 — MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6
     // ---------------------------------------------------------------------
 
     private static MineConfigSO EnsureMineConfig()
@@ -1534,21 +1589,38 @@ public static class MineMineV4AllInOneSetupTool
 
     private static readonly SkillDraft[] SkillDrafts =
     {
-        new SkillDraft("mining_basics", "채굴 기초", 3, MasteryStatType.TickDamage, 1f, 0f, 0f),
-        new SkillDraft("strong_arm", "강한 팔", 3, MasteryStatType.TickDamage, 1f, -180f, -100f, "mining_basics"),
-        new SkillDraft("wide_swing", "넓은 스윙", 3, MasteryStatType.MiningRadius, 0.15f, -360f, -200f, "strong_arm"),
-        new SkillDraft("heavy_swing", "강타", 3, MasteryStatType.TickDamage, 2f, -180f, -200f, "strong_arm"),
-        new SkillDraft("greed", "탐욕", 3, MasteryStatType.ValueMultiplier, 0.1f, 0f, -100f, "mining_basics"),
-        new SkillDraft("deep_pockets", "깊은 주머니", 3, MasteryStatType.ValueMultiplier, 0.1f, 0f, -200f, "greed"),
-        new SkillDraft("lucky_eye", "행운의 눈", 2, MasteryStatType.Luck, 0.01f, 0f, -300f, "deep_pockets"),
-        new SkillDraft("quick_hands", "빠른 손", 3, MasteryStatType.AttackSpeed, 0.1f, 180f, -100f, "mining_basics"),
-        new SkillDraft("rapid_strikes", "연타", 3, MasteryStatType.AttackSpeed, 0.1f, 360f, -200f, "quick_hands"),
-        new SkillDraft("sharp_edge", "예리한 날", 3, MasteryStatType.CritChance, 0.05f, 180f, -200f, "quick_hands"),
-        new SkillDraft("earthbreaker", "대지 분쇄", 1, MasteryStatType.MiningRadius, 0.3f, -360f, -300f, "wide_swing", "heavy_swing"),
-        new SkillDraft("bomb_node", "폭탄 해금", 1, MasteryStatType.Bomb, 0f, 180f, -300f, "mining_basics"),
+        new SkillDraft("mining_basics", "채굴 기초", 3, MasteryStatType.ValueMultiplier, 0.05f, 0f, 0f),
+
+        // 타격·치명타
+        new SkillDraft("strong_arm", "강한 팔", 3, MasteryStatType.TickDamage, 1f, -558f, -178f, "mining_basics"),
+        new SkillDraft("heavy_swing", "강타", 3, MasteryStatType.CritChance, 0.04f, -558f, -332f, "strong_arm"),
+        new SkillDraft("sharp_edge", "예리한 날", 3, MasteryStatType.CritChance, 0.05f, -558f, -486f, "heavy_swing"),
+        new SkillDraft("precise_blow", "정밀 타격", 3, MasteryStatType.CritDamagePercent, 0.1f, -558f, -640f, "sharp_edge"),
+        new SkillDraft("master_strike", "결정타", 2, MasteryStatType.FinalDamagePercent, 0.05f, -558f, -794f, "precise_blow"),
+
+        // 속도·범위
+        new SkillDraft("quick_hands", "빠른 손", 3, MasteryStatType.AttackSpeed, 0.04f, -186f, -178f, "mining_basics"),
+        new SkillDraft("rapid_strikes", "연타", 3, MasteryStatType.AttackSpeed, 0.04f, -186f, -332f, "quick_hands"),
+        new SkillDraft("wide_swing", "넓은 스윙", 3, MasteryStatType.MiningRadius, 0.05f, -186f, -486f, "rapid_strikes"),
+        new SkillDraft("long_reach", "긴 자루", 3, MasteryStatType.RangePercent, 0.06f, -186f, -640f, "wide_swing"),
+        new SkillDraft("fast_mining", "쾌속 채굴", 2, MasteryStatType.AttackSpeed, 0.05f, -186f, -794f, "long_reach"),
+
+        // 폭탄·드론
+        new SkillDraft("drone_motor", "드론 가속", 3, MasteryStatType.DroneAttackSpeedPercent, 0.06f, 186f, -178f, "mining_basics"),
+        new SkillDraft("bomb_node", "폭탄 해금", 1, MasteryStatType.Bomb, 0f, 186f, -332f, "drone_motor"),
+        new SkillDraft("earthbreaker", "대지 분쇄", 1, MasteryStatType.Bomb, 0f, 186f, -486f, "bomb_node"),
+        new SkillDraft("drone_amp", "드론 증폭", 3, MasteryStatType.DroneDamagePercent, 0.1f, 186f, -640f, "earthbreaker"),
+        new SkillDraft("drone_sight", "드론 조준", 2, MasteryStatType.DroneCritPercent, 0.05f, 186f, -794f, "drone_amp"),
+
+        // 획득·성장
+        new SkillDraft("greed", "탐욕", 3, MasteryStatType.ValueMultiplier, 0.08f, 558f, -178f, "mining_basics"),
+        new SkillDraft("deep_pockets", "깊은 주머니", 3, MasteryStatType.ValueMultiplier, 0.08f, 558f, -332f, "greed"),
+        new SkillDraft("lucky_eye", "행운의 눈", 2, MasteryStatType.Luck, 0.015f, 558f, -486f, "deep_pockets"),
+        new SkillDraft("gem_sorting", "원석 선별", 3, MasteryStatType.ValueMultiplier, 0.1f, 558f, -640f, "lucky_eye"),
+        new SkillDraft("field_study", "현장 학습", 3, MasteryStatType.ClearBonusPercent, 0.1f, 558f, -794f, "gem_sorting"),
     };
 
-    // 스킬 에셋은 없을 때만 위 기본값으로 만들고, 이미 있으면 표시 이름만 한글로 맞춘다(PR41의 밸런스 조정값 보존).
+    // 기존 저장 ID와 조정된 능력치·비용은 보존하고 선행 관계와 화면 배치는 다시 맞춘다.
     private static SkillNodeSO[] EnsureSkills()
     {
         var result = new SkillNodeSO[SkillDrafts.Length];
@@ -1569,17 +1641,17 @@ public static class MineMineV4AllInOneSetupTool
             if (created)
             {
                 changed |= SetString(so, "_id", draft.Id, path);
-                changed |= SetString(so, "_displayName", draft.DisplayName, path);
                 changed |= SetInt(so, "_maxLevel", draft.MaxLevel, path);
                 changed |= SetInt(so, "_skillPointCost", 1, path);
                 changed |= SetInt(so, "_statType", (int)draft.StatType, path);
                 changed |= SetFloat(so, "_valuePerLevel", draft.ValuePerLevel, path);
-                changed |= SetVector2(so, "_uiPosition", new Vector2(draft.UiX, draft.UiY), path);
-                changed |= SetStringArray(so, "_prerequisiteIds", draft.Prerequisites ?? Array.Empty<string>(), path);
             }
-            else if (asset.Id == draft.Id)
+
+            if (created || asset.Id == draft.Id)
             {
                 changed |= SetString(so, "_displayName", draft.DisplayName, path);
+                changed |= SetVector2(so, "_uiPosition", new Vector2(draft.UiX, draft.UiY), path);
+                changed |= SetStringArray(so, "_prerequisiteIds", draft.Prerequisites ?? Array.Empty<string>(), path);
             }
 
             if (changed)
@@ -1772,10 +1844,10 @@ public static class MineMineV4AllInOneSetupTool
         new GeneralFacilityDraft("Facility_value_multiplier", "value_multiplier", "원석 추가 획득", FacilityEffectType.ValueMultiplier, FacilityLabCategory.Mining,
             5, 20, 1.4f, 0.1f, 0, 0f, "coal_mine",
             new[] { new CostDraft("coal_scorched", 4), new CostDraft("coal_lignite", 2) }),
-        new GeneralFacilityDraft("Facility_run_duration", "run_duration", "런 시간 연장", FacilityEffectType.RunDuration, FacilityLabCategory.ZoneTime,
+        new GeneralFacilityDraft("Facility_run_duration", "run_duration", "채굴 시간 연장", FacilityEffectType.RunDuration, FacilityLabCategory.ZoneTime,
             5, 12, 1.45f, 2f, 0, 0f, "stone_mine",
             new[] { new CostDraft("stone_pebble", 4), new CostDraft("stone_granite", 2) }),
-        new GeneralFacilityDraft("Facility_spawn_expansion", "spawn_expansion", "스폰량 확장", FacilityEffectType.SpawnExpansion, FacilityLabCategory.ZoneTime,
+        new GeneralFacilityDraft("Facility_spawn_expansion", "spawn_expansion", "광석 수 확장", FacilityEffectType.SpawnExpansion, FacilityLabCategory.ZoneTime,
             15, 15, 1.38f, 0f, 100, 1.5f, "coal_mine",
             new[] { new CostDraft("coal_scorched", 3), new CostDraft("coal_lignite", 2), new CostDraft("coal_bituminous", 1) }),
     };
@@ -1800,10 +1872,10 @@ public static class MineMineV4AllInOneSetupTool
         new DroneFacilityDraft("Facility_drone_luck_crit", "drone_luck_crit", "드론 행운·치명타", FacilityEffectType.DroneLuckCrit, 5, 1.45f,
             0.05f, 0.04f, 1, 1.5f, 0.8f, "iron_silver_mine",
             new[] { new CostDraft("iron_dolomite", 4), new CostDraft("iron_ore", 3) }),
-        new DroneFacilityDraft("Facility_drone_smart_target", "drone_smart_target", "스마트 타겟팅", FacilityEffectType.DroneSmartTarget, 1, 1f,
+        new DroneFacilityDraft("Facility_drone_smart_target", "drone_smart_target", "목표 자동 선택", FacilityEffectType.DroneSmartTarget, 1, 1f,
             0f, 0f, 1, 1.5f, 0.8f, "iron_silver_mine",
             new[] { new CostDraft("iron_dolomite", 6), new CostDraft("iron_ore", 4), new CostDraft("iron_nickel", 2) }),
-        new DroneFacilityDraft("Facility_drone_overclock", "drone_overclock", "오버클럭", FacilityEffectType.DroneOverclock, 5, 1.5f,
+        new DroneFacilityDraft("Facility_drone_overclock", "drone_overclock", "연속 채굴 가속", FacilityEffectType.DroneOverclock, 5, 1.5f,
             0.03f, 0f, 1, 1.5f, 0.8f, "crystal_mine",
             new[] { new CostDraft("crystal_clear_quartz", 4), new CostDraft("crystal_amethyst", 2) }),
     };
@@ -2108,6 +2180,12 @@ public static class MineMineV4AllInOneSetupTool
 
         Sprite entrance = LoadFirstSprite($"{EntrancesSpriteFolder}/{draft.EntranceFile}");
         Sprite floor = LoadFirstSprite($"{FloorsSpriteFolder}/{draft.FloorFile}");
+        string hubFile = draft.EntranceFile.Replace("entrance_", "hub_bg_");
+        Sprite hubBackground = LoadFirstSprite($"{HubBackgroundFolder}/{hubFile}");
+        if (hubBackground == null)
+        {
+            Warn($"{draft.ZoneName}의 허브 배경을 찾지 못했습니다. {hubFile}");
+        }
         if (entrance == null || floor == null)
         {
             Warn($"{draft.ZoneName}의 입구/바닥 스프라이트를 찾지 못했습니다. ({draft.EntranceFile}, {draft.FloorFile})");
@@ -2127,6 +2205,11 @@ public static class MineMineV4AllInOneSetupTool
             changed |= SetObject(so, "_entranceSprite", entrance, path);
             // 기존 미리보기 슬롯도 같은 입구 이미지로 맞춰 둔다.
             changed |= SetObject(so, "_previewSprite", entrance, path);
+        }
+
+        if (hubBackground != null)
+        {
+            changed |= SetObject(so, "_hubBackgroundSprite", hubBackground, path);
         }
 
         if (floor != null)
@@ -2482,10 +2565,18 @@ public static class MineMineV4AllInOneSetupTool
 
     private static void LoadUiSprites()
     {
-        s_PanelFrame = LoadFirstSprite(UiSpriteFolder + "/ui_panel_frame.png");
-        s_ButtonPrimary = LoadFirstSprite(UiSpriteFolder + "/ui_button_primary.png");
-        s_ButtonSecondary = LoadFirstSprite(UiSpriteFolder + "/ui_button_secondary.png");
-        s_ButtonEvolve = LoadFirstSprite(UiSpriteFolder + "/ui_button_evolve.png");
+        s_PanelFrame = LoadBoldSprite("panel_slate");
+        s_WoodPanel = LoadBoldSprite("panel_wood");
+        s_CreamPanel = LoadBoldSprite("panel_cream");
+        s_ButtonPrimary = LoadBoldSprite("btn_gold");
+        s_ButtonSecondary = LoadBoldSprite("btn_wood");
+        s_ButtonEvolve = LoadBoldSprite("btn_green");
+        s_ButtonDanger = LoadBoldSprite("btn_red");
+        s_NodeActive = LoadBoldSprite("node_active");
+        s_NodeLocked = LoadBoldSprite("node_locked");
+        s_Track = LoadBoldSprite("bar_track");
+        s_GreenFill = LoadBoldSprite("bar_fill_green");
+        s_GoldFill = LoadBoldSprite("bar_fill_gold");
         s_IconBag = LoadFirstSprite(UiSpriteFolder + "/icon_bag.png");
         s_IconPause = LoadFirstSprite(UiSpriteFolder + "/icon_pause.png");
         s_IconSettings = LoadFirstSprite(UiSpriteFolder + "/icon_settings.png");
@@ -2497,10 +2588,6 @@ public static class MineMineV4AllInOneSetupTool
 
         foreach (string missing in new[]
                  {
-                     s_PanelFrame == null ? "ui_panel_frame" : null,
-                     s_ButtonPrimary == null ? "ui_button_primary" : null,
-                     s_ButtonSecondary == null ? "ui_button_secondary" : null,
-                     s_ButtonEvolve == null ? "ui_button_evolve" : null,
                      s_IconBag == null ? "icon_bag" : null,
                      s_IconPause == null ? "icon_pause" : null,
                      s_IconSettings == null ? "icon_settings" : null,
@@ -2518,8 +2605,27 @@ public static class MineMineV4AllInOneSetupTool
         }
     }
 
+    private static Sprite LoadBoldSprite(string key)
+    {
+        string path = $"{BoldFolder}/ui_bold_{key}.png";
+        Sprite sprite = LoadFirstSprite(path);
+        if (sprite == null)
+        {
+            Warn($"굵은 도트 스프라이트를 찾지 못했습니다. {path}");
+        }
+
+        return sprite;
+    }
+
     private static Font ResolveKoreanFont()
     {
+        Font bold = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "/Galmuri11-Bold.ttf");
+        if (bold != null)
+        {
+            return bold;
+        }
+
+        Warn("Galmuri11-Bold.ttf를 찾지 못해 다른 한글 폰트를 사용합니다.");
         if (AssetDatabase.IsValidFolder(FontFolder))
         {
             string[] guids = AssetDatabase.FindAssets("t:Font", new[] { FontFolder });
@@ -2552,7 +2658,7 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         Warn($"한글 폰트를 {FontFolder}/에서 찾지 못해 LegacyRuntime.ttf로 대체합니다. " +
-             "Pretendard 또는 Noto Sans KR(OFL, .ttf/.otf)을 넣고 이 툴을 다시 실행하면 모든 UI Text에 자동 연결됩니다(한글이 □로 보일 수 있음).");
+             "Galmuri11-Bold.ttf를 복구한 뒤 이 툴을 다시 실행하세요. 한글이 □로 보일 수 있습니다.");
         return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     }
 
@@ -2611,7 +2717,8 @@ public static class MineMineV4AllInOneSetupTool
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        // 가로로 긴 휴대폰에서도 기준 해상도의 도감 6행과 하단 버튼을 모두 확보한다.
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         canvasObject.AddComponent<GraphicRaycaster>();
         s_Created++;
         RectTransform canvasRect = (RectTransform)canvasObject.transform;
@@ -2647,6 +2754,24 @@ public static class MineMineV4AllInOneSetupTool
         ApplyKoreanFontToCanvas(canvasObject);
     }
 
+    private static RectTransform BuildLevelBadge(RectTransform root, out Text level, out Image xpFill, out Text xpText)
+    {
+        Image badge = EnsureChildImage(root, "StatusBar", TopLeft, new Vector2(246f, -52f),
+            new Vector2(452f, 80f), SurfaceColor, false);
+        UiSkin.ApplyPanel(badge, s_WoodPanel);
+        level = EnsureText(badge.transform, "LevelText", 22, LeftMiddle, new Vector2(96f, 0f),
+            new Vector2(132f, 44f), "레벨 1");
+        StyleText(level, 22, TextAnchor.MiddleCenter, true, 16, 22, true);
+        AddTextShadow(level);
+        RectTransform track = EnsureRect(badge.transform, "XpTrack", out _);
+        SetRect(track, LeftMiddle, new Vector2(292f, 0f), new Vector2(252f, 40f));
+        xpFill = EnsureGauge(track, "XpBar", s_GreenFill);
+        xpText = EnsureText(track, "XpText", 22, Center, Vector2.zero, new Vector2(236f, 36f), "경험치 0/3");
+        StyleText(xpText, 22, TextAnchor.MiddleCenter, false, 14, 22, true);
+        AddTextShadow(xpText);
+        return badge.rectTransform;
+    }
+
     private static HudView BuildHud(RectTransform canvas)
     {
         RectTransform root = EnsureRect(canvas, "HUD", out _);
@@ -2655,17 +2780,13 @@ public static class MineMineV4AllInOneSetupTool
         var so = new SerializedObject(view);
         so.Update();
 
-        // 상단 중앙: 남은 시간·광석 수
-        Text timer = EnsureText(root, "TimerText", 34, Top, new Vector2(-130f, -44f), new Vector2(260f, 56f), "Time 0s");
-        Text oreCount = EnsureText(root, "OreCountText", 26, Top, new Vector2(170f, -44f), new Vector2(300f, 56f), "Ores 0/0");
+        Image counters = EnsureChildImage(root, "Counters", Top, new Vector2(0f, -52f),
+            new Vector2(600f, 80f), SurfaceColor, false);
+        UiSkin.ApplyPanel(counters, s_PanelFrame);
+        Text timer = EnsureText(counters.transform, "TimerText", 22, Center, new Vector2(-152f, 0f), new Vector2(240f, 50f), "남은 시간 0초");
+        Text oreCount = EnsureText(counters.transform, "OreCountText", 22, Center, new Vector2(116f, 0f), new Vector2(292f, 50f), "남은 광석 0/0");
 
-        // 좌상단: 레벨 + XP 바
-        Text level = EnsureText(root, "LevelText", 22, TopLeft, new Vector2(66f, -30f), new Vector2(100f, 40f), "Lv 1", TextAnchor.MiddleLeft);
-        RectTransform xpTrack = EnsureRect(root, "XpTrack", out _);
-        SetRect(xpTrack, TopLeft, new Vector2(260f, -30f), new Vector2(280f, 26f));
-        EnsureImage(xpTrack, TrackColor, false);
-        Image xpFill = EnsuredFilledImage(EnsureRect(xpTrack, "XpBar", out _), XpFillColor);
-        Text xpText = EnsureText(xpTrack, "XpText", 15, Center, Vector2.zero, new Vector2(280f, 26f), "XP 0/3");
+        BuildLevelBadge(root, out Text level, out Image xpFill, out Text xpText);
 
         // 우상단: 일시정지 버튼(icon_pause)
         RectTransform pauseRect = EnsureRect(root, "PauseButton", out _);
@@ -2690,16 +2811,16 @@ public static class MineMineV4AllInOneSetupTool
         // 우상단: Auto Run 토글 — 일시정지 버튼 바로 좌측에 나란히(16:9·4:3 모두 안전).
         // PauseButton: TopRight (-64, -52), 72×72 → 왼쪽 경계 -100. 12px 간격 두고 폭 210 버튼을 놓는다.
         Button autoRun = CreateSkinnedButton(root, "AutoRunButton", TopRight, new Vector2(-217f, -52f), new Vector2(210f, 58f),
-            "Auto Run: OFF", 18, SkinKind.Secondary, out Text autoLabel, "AutoRunLabel");
+            "자동 반복 꺼짐", 18, SkinKind.Secondary, out Text autoLabel, "AutoRunLabel");
 
-        // 중앙 일시정지 팝업(화면을 전체 덮지 않는 작은 패널, ui_panel_frame)
+        // 중앙 일시정지 팝업(작은 석판 프레임)
         RectTransform pausePopup = EnsureRect(root, "PausePopup", out _);
         SetRect(pausePopup, Center, Vector2.zero, new Vector2(760f, 520f));
         Image pausePanelImage = EnsureImage(pausePopup, SurfaceColor, true);
         ApplySkin(pausePanelImage, SkinKind.Panel, 150f);
         Text pauseTitle = EnsureText(pausePopup, "TitleText", 30, Center, new Vector2(0f, 150f), new Vector2(400f, 44f), "일시정지");
         pauseTitle.fontStyle = FontStyle.Bold;
-        Text progress = EnsureText(pausePopup, "ProgressText", 21, Center, new Vector2(0f, 96f), new Vector2(620f, 44f), "이번 런 진행률 — 캔 광석 0/0 · 남은 시간 0초");
+        Text progress = EnsureText(pausePopup, "ProgressText", 21, Center, new Vector2(0f, 96f), new Vector2(620f, 44f), "채굴한 광석 0/0 · 남은 시간 0초");
         progress.color = MutedTextColor;
         CreateSkinnedButton(pausePopup, "ResumeButton", Center, new Vector2(0f, 26f), new Vector2(420f, 72f), "이어하기", 26, SkinKind.Primary, out _);
         CreateSkinnedButton(pausePopup, "RestartButton", Center, new Vector2(0f, -52f), new Vector2(420f, 64f), "재도전", 24, SkinKind.Secondary, out _);
@@ -2745,7 +2866,23 @@ public static class MineMineV4AllInOneSetupTool
         button.targetGraphic = image;
         SetDisabledTint(button);
         labelText = EnsureText(rect, labelName, fontSize, Center, Vector2.zero, size, label, TextAnchor.MiddleCenter, bold);
+        if (skin == SkinKind.Primary || skin == SkinKind.Evolve)
+        {
+            labelText.color = Ink;
+        }
+        else
+        {
+            AddTextShadow(labelText);
+        }
+
         return button;
+    }
+
+    private static void AddTextShadow(Text label)
+    {
+        Shadow shadow = GetOrAddComponent<Shadow>(label.gameObject);
+        shadow.effectColor = new Color32(43, 22, 14, 230);
+        shadow.effectDistance = new Vector2(0f, -2f);
     }
 
     private static Button CreateIconButton(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size,
@@ -2766,63 +2903,36 @@ public static class MineMineV4AllInOneSetupTool
         button.colors = colors;
     }
 
-    private static bool ApplySkin(Image image, SkinKind kind, float artHeight)
+    private static void ApplySkin(Image image, SkinKind kind, float height)
     {
-        switch (kind)
+        if (kind == SkinKind.Panel)
         {
-            case SkinKind.Panel:
-                if (UiSkin.ApplyPanel(image, s_PanelFrame, artHeight))
-                {
-                    return true;
-                }
-
-                image.color = SurfaceColor;
-                return false;
-            case SkinKind.Primary:
-                if (UiSkin.ApplyButton(image, s_ButtonPrimary, artHeight))
-                {
-                    return true;
-                }
-
-                image.color = AccentColor;
-                return false;
-            case SkinKind.Secondary:
-                if (UiSkin.ApplyButton(image, s_ButtonSecondary, artHeight))
-                {
-                    return true;
-                }
-
-                image.color = ButtonColor;
-                return false;
-            case SkinKind.Evolve:
-                if (UiSkin.ApplyButton(image, s_ButtonEvolve, artHeight))
-                {
-                    return true;
-                }
-
-                image.color = AccentColor;
-                return false;
-            default:
-                return false;
+            UiSkin.ApplyPanel(image, s_PanelFrame, height);
+            return;
         }
+
+        Sprite sprite = kind switch
+        {
+            SkinKind.Primary => s_ButtonPrimary,
+            SkinKind.Evolve => s_ButtonEvolve,
+            SkinKind.Danger => s_ButtonDanger,
+            _ => s_ButtonSecondary
+        };
+        UiSkin.ApplyButton(image, sprite, height);
     }
 
-    private static void SetupFilledImage(Image fill)
+    private static Image EnsureGauge(RectTransform track, string fillName, Sprite fillSprite)
     {
-        // uGUI는 스프라이트가 없으면 Filled 설정과 무관하게 사각형 전체를 그린다.
-        fill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-        fill.type = Image.Type.Filled;
-        fill.fillMethod = Image.FillMethod.Horizontal;
-        fill.fillOrigin = (int)Image.OriginHorizontal.Left;
-        fill.fillAmount = 0f;
-    }
-
-    private static Image EnsuredFilledImage(RectTransform rect, Color color)
-    {
+        Image frame = EnsureImage(track, TrackColor, false);
+        UiSkin.ApplySliced(frame, s_Track);
+        RectTransform inset = EnsureRect(track, "Inset", out _);
+        float padding = track.sizeDelta.y <= 16f ? 1f : 4f;
+        Stretch(inset, padding, padding, padding, padding);
+        RectTransform rect = EnsureRect(inset, fillName, out _);
         StretchInParent(rect);
-        Image fill = EnsureImage(rect, color, false);
-        fill.color = color;
-        SetupFilledImage(fill);
+        Image fill = EnsureImage(rect, XpFillColor, false);
+        UiSkin.ApplySliced(fill, fillSprite);
+        UiSkin.SetGauge(fill, 0f);
         return fill;
     }
 
@@ -2954,11 +3064,13 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         text.font = s_KoreanFont;
-        text.fontSize = fontSize;
+        // 밀집된 카드만 작은 글꼴을 허용하고, 일반 문구는 갈무리의 기본 격자에 맞춘다.
+        text.fontSize = fontSize < 18 ? fontSize : fontSize < 28 ? 22 : fontSize < 40 ? 33 : 44;
         text.alignment = alignment;
         text.color = Color.white;
         text.raycastTarget = false;
-        text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        // 이미 굵은 서체 위에 합성 볼드를 덧씌우지 않는다.
+        text.fontStyle = FontStyle.Normal;
         text.resizeTextForBestFit = bestFit;
         if (bestFit)
         {
@@ -2967,7 +3079,7 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.verticalOverflow = bestFit ? VerticalWrapMode.Truncate : VerticalWrapMode.Overflow;
     }
 
     // ---------------------------------------------------------------------
@@ -2985,54 +3097,39 @@ public static class MineMineV4AllInOneSetupTool
         so.Update();
         SetRef(so, "_root", root.gameObject);
 
-        RectTransform backdrop = EnsureRect(root, "EntranceBackground", out _);
-        backdrop.SetAsFirstSibling();
-        SetRef(so, "_entranceBackground", EnsureCoverImage(backdrop));
+        SetRef(so, "_entranceBackground", EnsureCoverImage(EnsureRect(root, "HubBackground", out _)));
+        SetRef(so, "_nextBackground", EnsureCoverImage(EnsureRect(root, "NextBackground", out _)));
 
-        // 좌상단 상태 바: 보유 원석 · 레벨/XP 바 · 스킬 포인트
-        RectTransform statusBar = EnsureRect(root, "StatusBar", out _);
-        statusBar.anchorMin = statusBar.anchorMax = TopLeft;
-        statusBar.pivot = TopLeft;
-        statusBar.anchoredPosition = new Vector2(16f, -16f);
-        statusBar.sizeDelta = new Vector2(860f, 60f);
-        EnsureImage(statusBar, SurfaceColor, false);
-        Text oreTotal = EnsureText(statusBar, "OreTotalText", 24, LeftMiddle, new Vector2(120f, 0f), new Vector2(230f, 48f), "원석 0", TextAnchor.MiddleLeft);
-        Text playerLevel = EnsureText(statusBar, "PlayerLevelText", 20, LeftMiddle, new Vector2(285f, 0f), new Vector2(110f, 48f), "레벨 1", TextAnchor.MiddleLeft);
-        RectTransform xpTrack = EnsureRect(statusBar, "XpTrack", out _);
-        SetRect(xpTrack, LeftMiddle, new Vector2(460f, 0f), new Vector2(240f, 24f));
-        EnsureImage(xpTrack, TrackColor, false);
-        Image xpFill = EnsuredFilledImage(EnsureRect(xpTrack, "XpBar", out _), XpFillColor);
-        Text xpText = EnsureText(xpTrack, "XpText", 15, Center, Vector2.zero, new Vector2(240f, 24f), "경험치 0/0");
-        Text skillPoints = EnsureText(statusBar, "SkillPointsText", 20, LeftMiddle, new Vector2(740f, 0f), new Vector2(220f, 48f), "스킬 포인트 0", TextAnchor.MiddleLeft);
+        RectTransform statusBar = BuildLevelBadge(root, out Text playerLevel, out Image xpFill, out Text xpText);
+        Button settingsButton = CreateSkinnedButton(root, "SettingsButton", TopRight, new Vector2(-68f, -58f),
+            new Vector2(84f, 84f), "", 22, SkinKind.Secondary, out _);
+        EnsureChildIcon(settingsButton.transform, "Gear", Center, Vector2.zero, new Vector2(56f, 56f), s_IconSettings);
 
-        // 우상단 ⚙ 설정 버튼(오버레이가 열리면 HubView가 숨긴다)
-        Button settingsButton = CreateIconButton(root, "SettingsButton", TopRight, new Vector2(-115f, -46f), new Vector2(180f, 56f),
-            "설정", 22, s_IconSettings, SkinKind.Secondary, out _);
+        Image sign = EnsureChildImage(root, "MineSign", Top, new Vector2(0f, -166f),
+            new Vector2(544f, 112f), SurfaceColor, false);
+        UiSkin.ApplyPanel(sign, s_WoodPanel, 96f);
+        Text zoneName = EnsureText(sign.transform, "ZoneNameText", 44, Center, Vector2.zero,
+            new Vector2(440f, 76f), "광산 이름");
+        AddTextShadow(zoneName);
 
-        // 중앙 가로 캐러셀: 6개 광산 정면 입구(entrance) + 바닥(floor) + 잠금 아이콘(icon_lock)
+        // 입구 누끼만 보이도록 슬라이드와 드래그 영역은 투명하게 둔다.
         RectTransform viewport = EnsureRect(root, "CarouselViewport", out _);
-        SetRect(viewport, Center, new Vector2(0f, 60f), new Vector2(1180f, 440f));
-        Image viewportImage = EnsureImage(viewport, ClearColor, true);
-        viewportImage.color = ClearColor;
+        SetRect(viewport, Center, new Vector2(0f, 6f), new Vector2(1560f, 524f));
+        EnsureImage(viewport, ClearColor, true);
         GetOrAddComponent<RectMask2D>(viewport.gameObject);
         RectTransform track = EnsureRect(viewport, "CarouselTrack", out _);
         SetRect(track, Center, Vector2.zero, Vector2.zero);
 
         var slideBackgrounds = new Image[6];
-        var slideFloors = new Image[6];
         var slideIcons = new Image[6];
         var slideLocks = new Image[6];
         for (int i = 0; i < 6; i++)
         {
             RectTransform slide = EnsureRect(track, $"Slide{i}", out _);
-            SetRect(slide, Center, Vector2.zero, new Vector2(480f, 360f));
-            slideBackgrounds[i] = EnsureImage(slide, SurfaceColor, false);
-            GetOrAddComponent<RectMask2D>(slide.gameObject);
-
-            RectTransform floorRect = EnsureRect(slide, "Floor", out _);
-            slideFloors[i] = EnsureCoverImage(floorRect);
-
-            Image entrance = EnsureChildImage(slide, "EntranceIcon", Center, new Vector2(0f, 8f), new Vector2(280f, 280f), Color.white, false);
+            SetRect(slide, Center, Vector2.zero, new Vector2(564f, 456f));
+            slideBackgrounds[i] = EnsureImage(slide, ClearColor, false);
+            Image entrance = EnsureChildImage(slide, "EntranceIcon", Center, Vector2.zero,
+                new Vector2(564f, 456f), Color.white, false);
             entrance.preserveAspect = true;
             slideIcons[i] = entrance;
 
@@ -3046,10 +3143,12 @@ public static class MineMineV4AllInOneSetupTool
             slideLocks[i] = lockIcon;
         }
 
-        Button prev = CreateSkinnedButton(root, "CarouselPrevButton", Center, new Vector2(-665f, 60f), new Vector2(76f, 96f), "◀", 34, SkinKind.Secondary, out _);
-        Button next = CreateSkinnedButton(root, "CarouselNextButton", Center, new Vector2(665f, 60f), new Vector2(76f, 96f), "▶", 34, SkinKind.Secondary, out _);
-        Text zoneName = EnsureText(root, "ZoneNameText", 34, Center, new Vector2(0f, -176f), new Vector2(900f, 56f), "광산 이름", TextAnchor.MiddleCenter, true);
-        Button zoneAction = CreateSkinnedButton(root, "ZoneActionButton", Center, new Vector2(0f, -256f), new Vector2(360f, 70f), "입장", 26, SkinKind.Primary, out Text zoneActionText, "Label", true);
+        Button prev = CreateSkinnedButton(root, "CarouselPrevButton", Center, new Vector2(-808f, 6f),
+            new Vector2(76f, 96f), "◀", 33, SkinKind.Secondary, out _);
+        Button next = CreateSkinnedButton(root, "CarouselNextButton", Center, new Vector2(808f, 6f),
+            new Vector2(76f, 96f), "▶", 33, SkinKind.Secondary, out _);
+        Button zoneAction = CreateSkinnedButton(root, "ZoneActionButton", Bottom, new Vector2(0f, 202f),
+            new Vector2(388f, 100f), "입장", 44, SkinKind.Primary, out Text zoneActionText);
 
         // 하단 4버튼: 곡괭이 · 스킬 · 연구소 · 도감 (아이콘 적용)
         Button pickaxeButton = CreateIconButton(root, "PickaxeButton", BottomLeft, new Vector2(115f, 64f), new Vector2(190f, 64f), "곡괭이", 22, s_IconPickaxe, SkinKind.Secondary, out _);
@@ -3078,15 +3177,13 @@ public static class MineMineV4AllInOneSetupTool
         encyclopediaPanel.gameObject.SetActive(false);
 
         SetRef(so, "_statusBar", statusBar.gameObject);
-        SetRef(so, "_oreTotalText", oreTotal);
+        SetRef(so, "_mineSign", sign.gameObject);
         SetRef(so, "_playerLevelText", playerLevel);
         SetRef(so, "_xpText", xpText);
         SetRef(so, "_xpBarFill", xpFill);
-        SetRef(so, "_skillPointsText", skillPoints);
         SetRef(so, "_carouselViewport", viewport);
         SetRef(so, "_carouselTrack", track);
         SetArray(so, "_slideBackgrounds", slideBackgrounds);
-        SetArray(so, "_slideFloors", slideFloors);
         SetArray(so, "_slideIcons", slideIcons);
         SetArray(so, "_slideLockIcons", slideLocks);
         SetRef(so, "_fallbackIconSprite", AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"));
@@ -3096,7 +3193,7 @@ public static class MineMineV4AllInOneSetupTool
         SetRef(so, "_zoneActionButton", zoneAction);
         SetRef(so, "_zoneActionText", zoneActionText);
         SetRef(so, "_zoneNameText", zoneName);
-        SetFloat(so, "_slideSpacing", 720f, "HubView");
+        SetFloat(so, "_slideSpacing", 550f, "HubView");
         SetFloat(so, "_snapSmoothTime", 0.14f, "HubView");
         SetFloat(so, "_swipeThreshold", 0.18f, "HubView");
         SetRef(so, "_pickaxeButton", pickaxeButton);
@@ -3135,10 +3232,7 @@ public static class MineMineV4AllInOneSetupTool
     {
         RectTransform panel = EnsureRect(hubRoot, name, out _);
         Stretch(panel, 48f, 96f, 48f, 40f);
-        // 허브 하위 화면에서도 현재 광산의 입구가 패널 뒤로 은은하게 보인다.
-        Color panelTint = SurfaceColor;
-        panelTint.a = 0.91f;
-        EnsureImage(panel, panelTint, true);
+        UiSkin.ApplyPanel(EnsureImage(panel, SurfaceColor, true), s_PanelFrame, 96f);
 
         EnsureTopLeftText(panel, "TitleText", 26, new Vector2(100f, -40f), new Vector2(400f, 44f), title, TextAnchor.MiddleLeft, true);
         closeButton = CreateSkinnedButton(panel, "CloseButton", TopRight, new Vector2(-70f, -40f), new Vector2(120f, 48f), "닫기", 20, SkinKind.Secondary, out _);
@@ -3147,36 +3241,60 @@ public static class MineMineV4AllInOneSetupTool
 
     private static void BuildSkillsOverlay(RectTransform panel, SkillNodeSO[] skills, SerializedObject hubSo)
     {
+        Text badge = EnsureTopLeftText(panel, "SkillPointsBadgeText", 22, new Vector2(240f, -24f),
+            new Vector2(500f, 44f), "남은 포인트: 0", TextAnchor.MiddleLeft);
+        badge.color = BadgeTextColor;
+        Text hint = EnsureText(panel, "ZoomHint", 22, Top, new Vector2(0f, -46f), new Vector2(714f, 44f),
+            "휠이나 두 손가락으로 확대·축소   ·   끌어서 이동");
+        hint.color = MutedTextColor;
+        Button zoomOut = CreateSkinnedButton(panel, "ZoomOut", TopRight, new Vector2(-380f, -50f),
+            new Vector2(72f, 60f), "-", 33, SkinKind.Secondary, out _);
+        Button zoomIn = CreateSkinnedButton(panel, "ZoomIn", TopRight, new Vector2(-290f, -50f),
+            new Vector2(72f, 60f), "+", 33, SkinKind.Secondary, out _);
+
+        RectTransform viewport = EnsureRect(panel, "TreeViewport", out _);
+        StretchInParent(viewport);
+        viewport.offsetMin = new Vector2(28f, 32f);
+        viewport.offsetMax = new Vector2(-28f, -100f);
+        EnsureImage(viewport, ClearColor, true);
+        GetOrAddComponent<RectMask2D>(viewport.gameObject);
+        RectTransform content = EnsureRect(viewport, "TreeContent", out _);
+        SetRect(content, Center, Vector2.zero, new Vector2(1520f, 960f));
+        var gestures = GetOrAddComponent<SkillTreeViewport>(viewport.gameObject);
+        var gestureSo = new SerializedObject(gestures);
+        SetRef(gestureSo, "_content", content);
+        SetRef(gestureSo, "_zoomIn", zoomIn);
+        SetRef(gestureSo, "_zoomOut", zoomOut);
+        gestureSo.ApplyModifiedPropertiesWithoutUndo();
+
+        RectTransform linesRoot = EnsureRect(content, "SkillLines", out _);
+        StretchInParent(linesRoot);
         var buttons = new Button[skills.Length];
         var texts = new Text[skills.Length];
         for (int i = 0; i < skills.Length; i++)
         {
             SkillNodeSO node = skills[i];
             Vector2 position = node != null ? node.UiPosition : Vector2.zero;
-            RectTransform rect = EnsureRect(panel, $"SkillNode{i}", out _);
-            SetRect(rect, Top, new Vector2(position.x, position.y - SkillTopPadding), new Vector2(168f, 84f));
-            Image image = EnsureImage(rect, new Color32(13, 17, 25, 255), true);
+            RectTransform rect = EnsureRect(content, $"SkillNode{i}", out _);
+            SetRect(rect, Top, position - Vector2.up * SkillTopPadding, new Vector2(334f, 122f));
+            Image image = EnsureImage(rect, CardColor, true);
+            UiSkin.ApplySliced(image, s_NodeLocked);
             Button button = GetOrAddComponent<Button>(rect.gameObject);
             button.targetGraphic = image;
             ColorBlock colors = button.colors;
             colors.disabledColor = Color.white;
             button.colors = colors;
 
-            Text label = EnsureText(rect, "Label", 12, Center, Vector2.zero, new Vector2(168f, 84f), node != null ? node.DisplayName : string.Empty, TextAnchor.MiddleCenter);
-            StyleText(label, 12, TextAnchor.MiddleCenter, false, 8, 12, true);
+            Text label = EnsureText(rect, "Label", 22, Center, Vector2.zero, new Vector2(302f, 102f),
+                node != null ? node.DisplayName : string.Empty);
+            StyleText(label, 22, TextAnchor.MiddleCenter, false, 16, 22, true);
             buttons[i] = button;
             texts[i] = label;
         }
 
-        // 연결선은 HubView가 SO 선행 관계로 만든다. 항상 첫 자식(빈 컨테이너)으로 두고 패널 전체에 스트레치한다.
-        // (컨테이너 피벗 = 패널 중심 → HubView가 노드 중심을 InverseTransformPoint로 컨테이너 로컬 좌표에 그대로 배치)
-        RectTransform linesRoot = EnsureRect(panel, "SkillLines", out _);
-        StretchInParent(linesRoot);
-        linesRoot.SetAsFirstSibling();
-
-        Text badge = EnsureTopLeftText(panel, "SkillPointsBadgeText", 20, new Vector2(200f, -42f), new Vector2(460f, 40f), "남은 스킬 포인트: 0 SP", TextAnchor.MiddleLeft, true);
-        badge.color = BadgeTextColor;
-
+        SetRef(hubSo, "_skillViewport", gestures);
+        SetRef(hubSo, "_activeNodeSprite", s_NodeActive);
+        SetRef(hubSo, "_lockedNodeSprite", s_NodeLocked);
         SetObjectArray(hubSo, "_skillNodes", skills, "HubView");
         SetArray(hubSo, "_skillNodeButtons", buttons);
         SetArray(hubSo, "_skillNodeTexts", texts);
@@ -3196,8 +3314,8 @@ public static class MineMineV4AllInOneSetupTool
         Image pickaxeImage = EnsureImage(imageRect, Color.white, false);
         pickaxeImage.preserveAspect = true;
         pickaxeImage.enabled = false;
-        Text levelTitle = EnsureText(panel, "LevelTitleText", 26, Center, new Vector2(-540f, -120f), new Vector2(560f, 44f), "1단계 곡괭이 · Lv 1 / 3", TextAnchor.MiddleCenter, true);
-        Text statsText = EnsureText(panel, "StatsText", 24, Center, new Vector2(-540f, -230f), new Vector2(560f, 130f), "공격력 1\n공속 2/s\n범위 1.15");
+        Text levelTitle = EnsureText(panel, "LevelTitleText", 26, Center, new Vector2(-540f, -120f), new Vector2(560f, 44f), "1단계 곡괭이 · 레벨 1 / 3", TextAnchor.MiddleCenter, true);
+        Text statsText = EnsureText(panel, "StatsText", 24, Center, new Vector2(-540f, -230f), new Vector2(560f, 130f), "공격력 1\n공격 속도 초당 2회\n범위 1.15");
         Text traitsText = EnsureText(panel, "TraitsText", 20, Center, new Vector2(-540f, -350f), new Vector2(560f, 80f), "특성: 나무·돌 · 다음 진화까지 2레벨 남음", TextAnchor.MiddleCenter);
         traitsText.color = MutedTextColor;
 
@@ -3276,14 +3394,16 @@ public static class MineMineV4AllInOneSetupTool
         LabCardView unlockCard = BuildLabCard(panel, "UnlockCard", TopLeft, new Vector2(1012f, -775f), new Vector2(480f, 130f), 19, 15);
         unlockCard.SetVisible(false);
 
-        // 우측 맨 끝 고정 상세 패널(504×800, ui_panel_frame)
+        // 우측 맨 끝 고정 상세 패널(504×800)
         RectTransform detail = EnsureRect(panel, "LabDetailPanel", out _);
         SetRect(detail, TopLeft, new Vector2(1524f, -504f), new Vector2(504f, 800f));
         Image detailImage = EnsureImage(detail, SurfaceColor, true);
         ApplySkin(detailImage, SkinKind.Panel, 110f);
 
         Text detailTitle = EnsureText(detail, "DetailTitleText", 22, Top, new Vector2(0f, -60f), new Vector2(420f, 44f), "상세", TextAnchor.MiddleCenter, true);
+        StyleText(detailTitle, 22, TextAnchor.MiddleCenter, true, 16, 22, true);
         Text detailEffect = EnsureText(detail, "DetailEffectText", 18, Top, new Vector2(0f, -150f), new Vector2(420f, 130f), "카드를 선택하세요.", TextAnchor.UpperCenter);
+        StyleText(detailEffect, 22, TextAnchor.UpperCenter, false, 16, 22, true);
         detailEffect.color = MutedTextColor;
         Text costHeader = EnsureText(detail, "DetailCostHeaderText", 17, Top, new Vector2(0f, -230f), new Vector2(420f, 28f), "필요 원석");
         costHeader.color = MutedTextColor;
@@ -3326,6 +3446,7 @@ public static class MineMineV4AllInOneSetupTool
         RectTransform card = EnsureRect(parent, name, out _);
         SetRect(card, anchor, position, size);
         Image background = EnsureImage(card, CardColor, true);
+        UiSkin.ApplySliced(background, s_NodeLocked);
         Button button = GetOrAddComponent<Button>(card.gameObject);
         button.targetGraphic = background;
         SetDisabledTint(button);
@@ -3356,6 +3477,8 @@ public static class MineMineV4AllInOneSetupTool
         float textWidth = size.x - textLeft - 12f;
         Text nameText = EnsureTopLeftText(card, "NameText", nameFont, new Vector2(textLeft, -10f), new Vector2(textWidth, 30f), "시설 이름", TextAnchor.MiddleLeft, true);
         Text statText = EnsureTopLeftText(card, "StatText", statFont, new Vector2(textLeft, -42f), new Vector2(textWidth, size.y - 48f), "현재 → 다음", TextAnchor.UpperLeft);
+        StyleText(nameText, 22, TextAnchor.MiddleLeft, true, 14, 22, true);
+        StyleText(statText, statFont, TextAnchor.UpperLeft, false, 12, statFont, true);
         statText.color = MutedTextColor;
 
         LabCardView view = GetOrAddComponent<LabCardView>(card.gameObject);
@@ -3378,14 +3501,13 @@ public static class MineMineV4AllInOneSetupTool
         so.Update();
 
         // 상단 헤더: 발견률 % + 게이지 바(‘레벨업 가능’ 문구는 넣지 않는다).
-        Text summary = EnsureText(panel, "SummaryText", 20, TopRight, new Vector2(-700f, -42f), new Vector2(400f, 36f),
+        Text summary = EnsureText(panel, "SummaryText", 20, TopRight, new Vector2(-864f, -44f), new Vector2(420f, 36f),
             "발견 0% (0 / 36)", TextAnchor.MiddleRight);
         summary.color = MutedTextColor;
 
         RectTransform discoveryTrack = EnsureRect(panel, "DiscoveryTrack", out _);
-        SetRect(discoveryTrack, TopRight, new Vector2(-280f, -44f), new Vector2(420f, 16f));
-        EnsureImage(discoveryTrack, TrackColor, false);
-        Image discoveryFill = EnsuredFilledImage(EnsureRect(discoveryTrack, "DiscoveryFill", out _), XpFillColor);
+        SetRect(discoveryTrack, TopRight, new Vector2(-420f, -44f), new Vector2(420f, 28f));
+        Image discoveryFill = EnsureGauge(discoveryTrack, "DiscoveryFill", s_GoldFill);
 
         const int cellCount = 36;
         var cellRoots = new GameObject[cellCount];
@@ -3409,7 +3531,7 @@ public static class MineMineV4AllInOneSetupTool
 
             RectTransform cell = EnsureRect(panel, $"OreCell{i}", out _);
             SetRect(cell, TopLeft, new Vector2(x, y), new Vector2(278f, 114f));
-            EnsureImage(cell, CardColor, false);
+            UiSkin.ApplySliced(EnsureImage(cell, CardColor, false), s_NodeLocked);
 
             // 원석(*_gem) 이미지
             Image gem = EnsureChildImage(cell, "Gem", TopLeft, new Vector2(42f, -50f), new Vector2(64f, 64f), Color.white, false);
@@ -3417,10 +3539,13 @@ public static class MineMineV4AllInOneSetupTool
             gem.enabled = false;
 
             Text nameText = EnsureTopLeftText(cell, "NameText", 15, new Vector2(80f, -4f), new Vector2(122f, 22f), string.Empty, TextAnchor.MiddleLeft, true);
-            Text levelText = EnsureTopLeftText(cell, "LevelText", 13, new Vector2(200f, -4f), new Vector2(72f, 22f), "Lv 0", TextAnchor.MiddleRight);
+            Text levelText = EnsureTopLeftText(cell, "LevelText", 13, new Vector2(200f, -4f), new Vector2(72f, 22f), "레벨 0", TextAnchor.MiddleRight);
+            StyleText(nameText, 15, TextAnchor.MiddleLeft, true, 11, 15, true);
+            StyleText(levelText, 13, TextAnchor.MiddleRight, false, 11, 13, true);
             levelText.color = MutedTextColor;
-            // 원석 능력치 효과(예: 공격력 +0.3%/Lv)와 현재 누적 수치(예: 현재 +0.9%).
+            // 원석 능력치 효과(예: 레벨당 공격력 +0.3%)와 현재 누적 수치(예: 현재 +0.9%).
             Text statText = EnsureTopLeftText(cell, "StatText", 12, new Vector2(80f, -24f), new Vector2(192f, 18f), "-", TextAnchor.MiddleLeft);
+            StyleText(statText, 12, TextAnchor.MiddleLeft, false, 10, 12, true);
             statText.color = BadgeTextColor;
             Text statCurrentText = EnsureTopLeftText(cell, "CurrentText", 12, new Vector2(80f, -42f), new Vector2(110f, 18f), string.Empty, TextAnchor.MiddleLeft);
             statCurrentText.color = MutedTextColor;
@@ -3433,13 +3558,12 @@ public static class MineMineV4AllInOneSetupTool
             RectTransform track = EnsureRect(cell, "GaugeTrack", out _);
             track.anchorMin = track.anchorMax = TopLeft;
             track.pivot = Center;
-            track.anchoredPosition = new Vector2(175f, -64f);
-            track.sizeDelta = new Vector2(192f, 8f);
-            EnsureImage(track, TrackColor, false);
-            Image fill = EnsuredFilledImage(EnsureRect(track, "GaugeFill", out _), XpFillColor);
+            track.anchoredPosition = new Vector2(175f, -67f);
+            track.sizeDelta = new Vector2(192f, 12f);
+            Image fill = EnsureGauge(track, "GaugeFill", s_GreenFill);
 
             // 가득 차면 나타나는 [레벨업!] 버튼
-            Button levelUp = CreateSkinnedButton(cell, "LevelUpButton", TopLeft, new Vector2(175f, -95f), new Vector2(192f, 30f),
+            Button levelUp = CreateSkinnedButton(cell, "LevelUpButton", TopLeft, new Vector2(175f, -92f), new Vector2(192f, 28f),
                 "레벨업!", 13, SkinKind.Primary, out Text levelUpLabel, "Label", true);
             levelUp.gameObject.SetActive(false);
 
@@ -3494,15 +3618,16 @@ public static class MineMineV4AllInOneSetupTool
         RectTransform panel = EnsureRect(root, "Panel", out _);
         SetRect(panel, Center, Vector2.zero, new Vector2(620f, 440f));
         Image panelImage = EnsureImage(panel, SurfaceColor, true);
-        ApplySkin(panelImage, SkinKind.Panel, 180f);
+        UiSkin.ApplyPanel(panelImage, s_CreamPanel, 96f);
 
-        Text title = EnsureText(panel, "TitleText", 32, Center, new Vector2(0f, 128f), new Vector2(520f, 44f), "RUN ENDED", TextAnchor.MiddleCenter, true);
+        Text title = EnsureText(panel, "TitleText", 32, Center, new Vector2(0f, 128f), new Vector2(520f, 44f), "채굴 종료", TextAnchor.MiddleCenter, true);
         Text oresBroken = EnsureText(panel, "OresBrokenText", 23, Center, new Vector2(0f, 58f), new Vector2(520f, 44f), string.Empty);
         Text oresEarned = EnsureText(panel, "GoldEarnedText", 23, Center, new Vector2(0f, 8f), new Vector2(540f, 44f), string.Empty);
         Text xp = EnsureText(panel, "XpText", 23, Center, new Vector2(0f, -42f), new Vector2(560f, 44f), string.Empty);
-        Button toHub = CreateSkinnedButton(panel, "ToHubButton", Center, new Vector2(-168f, -108f), new Vector2(154f, 54f), "To Hub", 20, SkinKind.Secondary, out _);
-        Button runAgain = CreateSkinnedButton(panel, "RunAgainButton", Center, new Vector2(0f, -108f), new Vector2(154f, 54f), "Run Again", 20, SkinKind.Primary, out _);
-        Button autoRun = CreateSkinnedButton(panel, "AutoRunButton", Center, new Vector2(168f, -108f), new Vector2(154f, 54f), "Auto Run", 20, SkinKind.Secondary, out _);
+        title.color = oresBroken.color = oresEarned.color = xp.color = Ink;
+        Button toHub = CreateSkinnedButton(panel, "ToHubButton", Center, new Vector2(-168f, -108f), new Vector2(154f, 54f), "허브로", 20, SkinKind.Secondary, out _);
+        Button runAgain = CreateSkinnedButton(panel, "RunAgainButton", Center, new Vector2(0f, -108f), new Vector2(154f, 54f), "재도전", 20, SkinKind.Primary, out _);
+        Button autoRun = CreateSkinnedButton(panel, "AutoRunButton", Center, new Vector2(168f, -108f), new Vector2(154f, 54f), "자동 반복", 20, SkinKind.Secondary, out _);
 
         SetRef(so, "_titleText", title);
         SetRef(so, "_oresBrokenText", oresBroken);
@@ -3533,14 +3658,14 @@ public static class MineMineV4AllInOneSetupTool
 
         Image oreImage = EnsureChildImage(overlay, "OreImage", Center, Vector2.zero, new Vector2(420f, 420f), Color.white, false);
         oreImage.preserveAspect = true;
-        Text title = EnsureText(overlay, "TitleText", 44, Center, new Vector2(0f, 323f), new Vector2(600f, 68f), "RARE ORE!", TextAnchor.MiddleCenter, true);
+        Text title = EnsureText(overlay, "TitleText", 44, Center, new Vector2(0f, 323f), new Vector2(600f, 68f), "희귀 광석 발견!", TextAnchor.MiddleCenter, true);
         Text progress = EnsureText(overlay, "ProgressText", 32, Center, new Vector2(0f, -278f), new Vector2(400f, 50f), "0 / 5");
-        Text prompt = EnsureText(overlay, "PromptText", 28, Center, new Vector2(0f, -336f), new Vector2(600f, 50f), "Tap to crack!");
+        Text prompt = EnsureText(overlay, "PromptText", 28, Center, new Vector2(0f, -336f), new Vector2(600f, 50f), "눌러서 광석을 깨세요!");
 
         RectTransform jackpot = EnsureRect(overlay, "JackpotPanel", out _);
         SetRect(jackpot, Center, Vector2.zero, new Vector2(440f, 176f));
-        EnsureImage(jackpot, SurfaceColor, false);
-        Text jackpotText = EnsureText(jackpot, "JackpotText", 36, Center, Vector2.zero, new Vector2(400f, 150f), "+3 Ore\n+10 XP");
+        UiSkin.ApplyPanel(EnsureImage(jackpot, SurfaceColor, false), s_WoodPanel, 96f);
+        Text jackpotText = EnsureText(jackpot, "JackpotText", 36, Center, Vector2.zero, new Vector2(400f, 150f), "원석 +3\n경험치 +10");
         jackpot.gameObject.SetActive(false);
 
         RectTransform tap = EnsureRect(overlay, "TapButton", out _);
@@ -3589,29 +3714,25 @@ public static class MineMineV4AllInOneSetupTool
         Text title = EnsureText(panel, "TitleText", 30, Top, new Vector2(0f, -70f), new Vector2(400f, 46f), "환경설정", TextAnchor.MiddleCenter, true);
         Button closeButton = CreateSkinnedButton(panel, "CloseButton", TopRight, new Vector2(-80f, -70f), new Vector2(120f, 46f), "닫기", 20, SkinKind.Secondary, out _);
 
-        EnsureText(panel, "TouchOffsetRowLabel", 22, LeftMiddle, new Vector2(250f, 250f), new Vector2(360f, 46f), "Y축 터치 오프셋", TextAnchor.MiddleLeft);
-        Button touchButton = CreateSkinnedButton(panel, "TouchOffsetButton", RightMiddle, new Vector2(-190f, 250f), new Vector2(240f, 50f), "ON", 22, SkinKind.Secondary, out Text touchValue);
-        EnsureText(panel, "SoundRowLabel", 22, LeftMiddle, new Vector2(250f, 170f), new Vector2(360f, 46f), "전체 사운드", TextAnchor.MiddleLeft);
-        Button soundButton = CreateSkinnedButton(panel, "SoundButton", RightMiddle, new Vector2(-190f, 170f), new Vector2(240f, 50f), "ON", 22, SkinKind.Secondary, out Text soundValue);
+        EnsureText(panel, "TouchOffsetRowLabel", 22, LeftMiddle, new Vector2(250f, 250f), new Vector2(360f, 46f), "터치 위치 위로 보정", TextAnchor.MiddleLeft);
+        Button touchButton = CreateSkinnedButton(panel, "TouchOffsetButton", RightMiddle, new Vector2(-190f, 250f), new Vector2(240f, 50f), "켜짐", 22, SkinKind.Secondary, out Text touchValue);
+        EnsureText(panel, "SoundRowLabel", 22, LeftMiddle, new Vector2(250f, 170f), new Vector2(360f, 46f), "전체 소리", TextAnchor.MiddleLeft);
+        Button soundButton = CreateSkinnedButton(panel, "SoundButton", RightMiddle, new Vector2(-190f, 170f), new Vector2(240f, 50f), "켜짐", 22, SkinKind.Secondary, out Text soundValue);
 
-        EnsureText(panel, "SfxRowLabel", 22, LeftMiddle, new Vector2(250f, 90f), new Vector2(360f, 46f), "효과음 볼륨", TextAnchor.MiddleLeft);
+        EnsureText(panel, "SfxRowLabel", 22, LeftMiddle, new Vector2(250f, 90f), new Vector2(360f, 46f), "효과음 크기", TextAnchor.MiddleLeft);
         Slider sfxSlider = EnsureSlider(panel, "SfxSlider", new Vector2(-300f, 90f), new Vector2(250f, 26f));
         Text sfxValue = EnsureText(panel, "SfxValueText", 20, RightMiddle, new Vector2(-80f, 90f), new Vector2(110f, 44f), "100%");
 
-        EnsureText(panel, "BgmRowLabel", 22, LeftMiddle, new Vector2(250f, 10f), new Vector2(360f, 46f), "배경음 볼륨", TextAnchor.MiddleLeft);
+        EnsureText(panel, "BgmRowLabel", 22, LeftMiddle, new Vector2(250f, 10f), new Vector2(360f, 46f), "배경음 크기", TextAnchor.MiddleLeft);
         Slider bgmSlider = EnsureSlider(panel, "BgmSlider", new Vector2(-300f, 10f), new Vector2(250f, 26f));
         Text bgmValue = EnsureText(panel, "BgmValueText", 20, RightMiddle, new Vector2(-80f, 10f), new Vector2(110f, 44f), "70%");
 
         EnsureText(panel, "ScreenShakeRowLabel", 22, LeftMiddle, new Vector2(250f, -70f), new Vector2(360f, 46f), "화면 흔들림", TextAnchor.MiddleLeft);
-        Button shakeButton = CreateSkinnedButton(panel, "ScreenShakeButton", RightMiddle, new Vector2(-190f, -70f), new Vector2(240f, 50f), "ON", 22, SkinKind.Secondary, out Text shakeValue);
-        EnsureText(panel, "HapticsRowLabel", 22, LeftMiddle, new Vector2(250f, -150f), new Vector2(360f, 46f), "진동/햅틱", TextAnchor.MiddleLeft);
-        Button hapticsButton = CreateSkinnedButton(panel, "HapticsButton", RightMiddle, new Vector2(-190f, -150f), new Vector2(240f, 50f), "ON", 22, SkinKind.Secondary, out Text hapticsValue);
+        Button shakeButton = CreateSkinnedButton(panel, "ScreenShakeButton", RightMiddle, new Vector2(-190f, -70f), new Vector2(240f, 50f), "켜짐", 22, SkinKind.Secondary, out Text shakeValue);
+        EnsureText(panel, "HapticsRowLabel", 22, LeftMiddle, new Vector2(250f, -150f), new Vector2(360f, 46f), "진동", TextAnchor.MiddleLeft);
+        Button hapticsButton = CreateSkinnedButton(panel, "HapticsButton", RightMiddle, new Vector2(-190f, -150f), new Vector2(240f, 50f), "켜짐", 22, SkinKind.Secondary, out Text hapticsValue);
 
-        Button resetButton = CreateSkinnedButton(panel, "ResetButton", Center, new Vector2(0f, -290f), new Vector2(360f, 66f), "세이브 초기화", 24, SkinKind.None, out _);
-        if (resetButton.targetGraphic is Image resetImage)
-        {
-            resetImage.color = DangerColor;
-        }
+        Button resetButton = CreateSkinnedButton(panel, "ResetButton", Center, new Vector2(0f, -290f), new Vector2(360f, 66f), "저장 데이터 초기화", 24, SkinKind.Danger, out _);
 
         // 2단계 확인 팝업
         RectTransform confirmPopup = EnsureRect(popup, "ConfirmPopup", out _);
@@ -3624,13 +3745,9 @@ public static class MineMineV4AllInOneSetupTool
         Image confirmPanelImage = EnsureImage(confirmPanel, SurfaceColor, true);
         ApplySkin(confirmPanelImage, SkinKind.Panel, 130f);
         EnsureText(confirmPanel, "ConfirmText", 24, Center, new Vector2(0f, 56f), new Vector2(620f, 130f),
-            "정말 세이브를 초기화할까요?\n모든 원석·레벨·강화 기록이 사라지고 되돌릴 수 없습니다.");
+            "저장 데이터를 초기화할까요?\n모든 원석·레벨·강화 기록이 사라지고 되돌릴 수 없습니다.");
         Button cancelButton = CreateSkinnedButton(confirmPanel, "ConfirmCancelButton", Center, new Vector2(-170f, -100f), new Vector2(260f, 64f), "취소", 22, SkinKind.Secondary, out _);
-        Button confirmButton = CreateSkinnedButton(confirmPanel, "ConfirmResetButton", Center, new Vector2(170f, -100f), new Vector2(260f, 64f), "정말 초기화", 22, SkinKind.None, out _);
-        if (confirmButton.targetGraphic is Image confirmImage)
-        {
-            confirmImage.color = DangerColor;
-        }
+        Button confirmButton = CreateSkinnedButton(confirmPanel, "ConfirmResetButton", Center, new Vector2(170f, -100f), new Vector2(260f, 64f), "정말 초기화", 22, SkinKind.Danger, out _);
 
         confirmPopup.gameObject.SetActive(false);
 
@@ -3670,7 +3787,7 @@ public static class MineMineV4AllInOneSetupTool
         RectTransform root = EnsureRect(parent, name, out _);
         SetRect(root, RightMiddle, position, size);
         Image track = EnsureImage(root, TrackColor, true);
-        track.color = TrackColor;
+        UiSkin.ApplySliced(track, s_Track);
         Slider slider = GetOrAddComponent<Slider>(root.gameObject);
 
         RectTransform fillArea = EnsureRect(root, "Fill Area", out _);
@@ -3682,7 +3799,7 @@ public static class MineMineV4AllInOneSetupTool
         RectTransform fill = EnsureRect(fillArea, "Fill", out _);
         StretchInParent(fill);
         Image fillImage = EnsureImage(fill, XpFillColor, false);
-        fillImage.color = XpFillColor;
+        UiSkin.ApplySliced(fillImage, s_GreenFill);
 
         RectTransform handleArea = EnsureRect(root, "Handle Slide Area", out _);
         handleArea.anchorMin = new Vector2(0f, 0f);
@@ -3697,7 +3814,7 @@ public static class MineMineV4AllInOneSetupTool
         handle.sizeDelta = new Vector2(24f, 0f);
         handle.anchoredPosition = Vector2.zero;
         Image handleImage = EnsureImage(handle, XpFillColor, true);
-        handleImage.color = Color.white;
+        UiSkin.ApplySliced(handleImage, s_GoldFill);
 
         slider.fillRect = fill;
         slider.handleRect = handle;
@@ -3864,7 +3981,7 @@ public static class MineMineV4AllInOneSetupTool
         public readonly int MaxHp;
         public readonly int Value;
         public readonly float SpawnWeight;
-        // v4.1 도감 원석 능력치(레벨당 증가, %는 비율 0.003 = +0.3%/Lv).
+        // v4.1 도감 원석 능력치(레벨당 증가, %는 비율 0.003 = 레벨당 +0.3%).
         public readonly MasteryStatType MasteryStat;
         public readonly float MasteryBonus;
 

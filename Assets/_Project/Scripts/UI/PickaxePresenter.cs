@@ -116,8 +116,8 @@ public sealed class PickaxePresenter : IDisposable
 
         PickaxeStats stats = _pickaxe.CurrentStats;
 
-        string levelTitle = $"{_pickaxe.StageNumber}단계 곡괭이 · Lv {_pickaxe.SubLevel} / {_pickaxe.StageMaxSubLevel}";
-        string statsText = $"공격력  {stats.Damage}\n공속  {stats.AttacksPerSecond:0.##}/s\n범위  {stats.Range:0.##}";
+        string levelTitle = $"{_pickaxe.StageNumber}단계 곡괭이 · 레벨 {_pickaxe.SubLevel} / {_pickaxe.StageMaxSubLevel}";
+        string statsText = $"공격력  {stats.Damage}\n공격 속도  초당 {stats.AttacksPerSecond:0.##}회\n범위  {stats.Range:0.##}";
         _view.SetPickaxe(_pickaxe.CurrentSprite, levelTitle, statsText, FormatTraits());
 
         IReadOnlyList<OreCostEntry> cost = _pickaxe.GetUpgradeCost();
@@ -128,14 +128,14 @@ public sealed class PickaxePresenter : IDisposable
             OreCostEntry entry = cost[i];
             OreDataSO ore = _upgrades.GetOreData(entry.OreId);
             Sprite icon = ore != null ? ore.GemSprite : null;
-            string oreName = ore != null ? ore.DisplayName : entry.OreId;
+            string oreName = ore != null ? ore.DisplayName : "미확인 원석";
             int owned = _wallet.GetOreAmount(entry.OreId);
             _view.SetCostRow(i, icon, $"{oreName} · {owned} / {entry.Amount}");
         }
 
         if (_pickaxe.IsMaxLevel)
         {
-            _view.SetAction("MAX", false, false);
+            _view.SetAction("최대 레벨", false, false);
         }
         else
         {

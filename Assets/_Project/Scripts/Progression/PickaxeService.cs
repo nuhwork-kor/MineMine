@@ -56,8 +56,8 @@ public sealed class PickaxeService
     // 서브레벨이 최대이고 아직 최종 단계가 아니면 버튼이 [진화!]로 바뀐다.
     public bool IsEvolutionReady => IsMaxSubLevel && !IsMaxStage;
 
-    // 다음 강화 버튼 라벨. 서브레벨 최대 = 진화 직전이면 "진화!", 최종 단계 최대면 "MAX".
-    public string NextActionLabel => IsMaxLevel ? "MAX" : (IsEvolutionReady ? "진화!" : "레벨업");
+    // 다음 강화 버튼 라벨. 서브레벨 최대 = 진화 직전이면 "진화!", 최종 단계 최대면 "최대 레벨".
+    public string NextActionLabel => IsMaxLevel ? "최대 레벨" : (IsEvolutionReady ? "진화!" : "레벨업");
 
     public int TierIndex => StageIndex / StagesPerTier;
     public string TierName => _data.GetTierName(TierIndex);

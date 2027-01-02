@@ -136,7 +136,6 @@ public sealed class HubPresenter : IDisposable
             return;
         }
 
-        _view.SetOreTotal(_wallet.GetTotalOreAmount());
         RefreshUpgrades();
         RefreshZones();
     }
@@ -301,7 +300,6 @@ public sealed class HubPresenter : IDisposable
 
     private void RefreshAll()
     {
-        _view.SetOreTotal(_wallet.GetTotalOreAmount());
         _view.SetSkillPoints(_progress.SkillPoints);
         _view.SetPlayerLevel(_progress.Level);
         _view.SetXp(_progress.Xp, _progress.XpToNextLevel);
@@ -356,8 +354,7 @@ public sealed class HubPresenter : IDisposable
         _slideCount = Mathf.Min(zones.Count, MaxSlides);
         _view.SetSlideCount(_slideCount);
         MineZoneSO centered = GetCenteredZone();
-        _view.SetZoneBackground(centered != null ? centered.EntranceSprite : null,
-            centered != null ? centered.BackgroundColor : Color.white);
+        _view.SetZoneBackground(centered != null ? centered.HubBackgroundSprite : null);
         if (_slideCount == 0)
         {
             _view.SetZoneName("-");
@@ -376,9 +373,7 @@ public sealed class HubPresenter : IDisposable
             }
 
             bool isUnlocked = _flow.IsZoneUnlocked(zone.ZoneId);
-            Color background = FormatSlideColor(zone.BackgroundColor, isUnlocked);
-            Color iconColor = Color.Lerp(background, Color.white, 0.55f);
-            _view.SetSlide(i, background, zone.FloorSprite, zone.EntranceSprite, !isUnlocked, iconColor);
+            _view.SetSlide(i, zone.EntranceSprite, !isUnlocked);
         }
 
         if (centered == null)
@@ -404,16 +399,6 @@ public sealed class HubPresenter : IDisposable
             // 순차 해금: 바로 다음 잠긴 광산이 아니면 연구소에서 앞 광산부터 해금해야 열린다.
             _view.SetZoneAction("잠김", false);
         }
-    }
-
-    // 테마 배경색은 어두워서(0x1C212E 등) 슬라이드에 그대로 쓰면 구분이 안 된다.
-    // 해금된 광산은 테마 색상을 밝고 선명하게, 잠긴 광산은 회색에 가깝게 낮춰 표시한다.
-    private static Color FormatSlideColor(Color theme, bool isUnlocked)
-    {
-        Color.RGBToHSV(theme, out float hue, out float saturation, out float value);
-        float displaySaturation = isUnlocked ? Mathf.Clamp(saturation + 0.28f, 0.25f, 0.85f) : 0.1f;
-        float displayValue = isUnlocked ? Mathf.Clamp(value + 0.3f, 0.38f, 1f) : 0.24f;
-        return Color.HSVToRGB(hue, displaySaturation, displayValue);
     }
 
     private void RefreshUpgrades()
@@ -455,7 +440,8 @@ public sealed class HubPresenter : IDisposable
                 visual = SkillNodeVisual.Unlocked;
             }
 
-            string text = $"{node.DisplayName}  Lv {level}/{node.MaxLevel}\n{FormatSkillEffect(node, level)}\n({node.SkillPointCost} 스킬 포인트)";
+            string cost = isMaxed ? "최대 레벨" : $"필요 포인트 {node.SkillPointCost}";
+            string text = $"{node.DisplayName}  레벨 {level}/{node.MaxLevel}\n{FormatSkillEffect(node, level)}\n{cost}";
             _view.SetSkillNode(i, text, visual, isLearned);
         }
     }
@@ -479,33 +465,18 @@ public sealed class HubPresenter : IDisposable
             return "-";
         }
 
-        string statName = GetStatName(node.StatType);
-        switch (node.StatType)
+        string stat = MasteryStatText.GetLabel(node.StatType);
+        if (node.StatType == MasteryStatType.MiningRadius || node.StatType == MasteryStatType.TickDamage)
         {
-            case MasteryStatType.AttackSpeed:
-            case MasteryStatType.CritChance:
-            case MasteryStatType.ValueMultiplier:
-            case MasteryStatType.Luck:
-                return $"{statName} +{node.ValuePerLevel * 100f:0.#}%p/Lv";
-            default:
-                return $"{statName} +{node.ValuePerLevel:0.##}/Lv";
+            return $"레벨당 {stat} +{node.ValuePerLevel:0.##}";
         }
-    }
 
-    private static string GetStatName(MasteryStatType statType)
-    {
-        switch (statType)
+        if (node.StatType == MasteryStatType.CritDamagePercent)
         {
-            case MasteryStatType.MiningRadius: return "채굴 반경";
-            case MasteryStatType.TickDamage: return "틱 피해";
-            case MasteryStatType.AttackSpeed: return "공격 속도";
-            case MasteryStatType.CritChance: return "치명타 확률";
-            case MasteryStatType.MagnetRange: return "자석 범위";
-            case MasteryStatType.ValueMultiplier: return "원석 추가 획득";
-            case MasteryStatType.Luck: return "행운";
-            case MasteryStatType.Bomb: return "폭탄";
-            default: return "-";
+            return $"레벨당 치명타 배율 +{node.ValuePerLevel:0.##}";
         }
+
+        return $"레벨당 {stat} +{node.ValuePerLevel * 100f:0.#}%";
     }
 
     // ---- v4 연구소: 드론 8종 · 일반 연구 · 다음 잠긴 광산 해금 카드 · 고정 상세 패널 ----
@@ -641,7 +612,7 @@ public sealed class HubPresenter : IDisposable
         {
             FacilityUpgradeSO facility = _droneFacilities[i];
             int level = _upgrades.GetFacilityLevel(facility.Id);
-            string title = $"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}";
+            string title = $"{facility.DisplayName}  레벨 {level}/{facility.MaxLevel}";
             string stat = FormatFacilityProgress(facility, level);
             bool selected = _labSelection == LabSelectionKind.Drone && _labSelectionIndex == i;
             _view.SetDroneCard(i, facility.Icon, GetLabCategoryColor(facility.LabCategory), title, stat, selected);
@@ -654,7 +625,7 @@ public sealed class HubPresenter : IDisposable
         {
             FacilityUpgradeSO facility = _generalFacilities[i];
             int level = _upgrades.GetFacilityLevel(facility.Id);
-            string title = $"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}";
+            string title = $"{facility.DisplayName}  레벨 {level}/{facility.MaxLevel}";
             string stat = FormatFacilityProgress(facility, level);
             bool selected = _labSelection == LabSelectionKind.General && _labSelectionIndex == i;
             _view.SetGeneralCard(i, facility.Icon, GetLabCategoryColor(facility.LabCategory), title, stat, selected);
@@ -729,7 +700,7 @@ public sealed class HubPresenter : IDisposable
         FacilityUpgradeSO facility = list[index];
         int level = _upgrades.GetFacilityLevel(facility.Id);
         bool isMaxed = facility.IsMaxLevel(level);
-        _view.SetLabDetail($"{facility.DisplayName}  Lv {level}/{facility.MaxLevel}",
+        _view.SetLabDetail($"{facility.DisplayName}  레벨 {level}/{facility.MaxLevel}",
             FormatFacilityProgress(facility, level));
 
         OreCostEntry[] nextCost = isMaxed ? Array.Empty<OreCostEntry>() : _upgrades.GetNextFacilityCost(facility.Id);
@@ -754,7 +725,7 @@ public sealed class HubPresenter : IDisposable
             OreCostEntry entry = cost[i];
             OreDataSO ore = _upgrades.GetOreData(entry.OreId);
             Sprite icon = ore != null ? ore.GemSprite : null;
-            string oreName = ore != null ? ore.DisplayName : entry.OreId;
+            string oreName = ore != null ? ore.DisplayName : "미확인 원석";
             int owned = _wallet.GetOreAmount(entry.OreId);
             _view.SetLabDetailCost(i, icon, $"{oreName} · {owned} / {entry.Amount}");
         }
@@ -837,18 +808,18 @@ public sealed class HubPresenter : IDisposable
             }
             case FacilityEffectType.RunDuration:
             {
-                string current = $"런 시간 +{facility.ValuePerLevel * level:0.#}초";
+                string current = $"채굴 시간 +{facility.ValuePerLevel * level:0.#}초";
                 return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next:0.#}초";
             }
             case FacilityEffectType.SpawnExpansion:
             {
-                string current = $"스폰량 +{facility.SpawnCountPerLevel * level} · 맵 너비 +{facility.MapWidthPerLevel * level:0.#}";
+                string current = $"광석 수 +{facility.SpawnCountPerLevel * level} · 광산 너비 +{facility.MapWidthPerLevel * level:0.#}";
                 if (isMaxed)
                 {
                     return current + " (최대)";
                 }
 
-                return $"{current} → 스폰량 +{facility.SpawnCountPerLevel * next} · 맵 너비 +{facility.MapWidthPerLevel * next:0.#}";
+                return $"{current} → 광석 수 +{facility.SpawnCountPerLevel * next} · 광산 너비 +{facility.MapWidthPerLevel * next:0.#}";
             }
             // ---- v4 드론 8종 ----
             case FacilityEffectType.DroneDamage:
@@ -878,20 +849,20 @@ public sealed class HubPresenter : IDisposable
             }
             case FacilityEffectType.DroneLuckCrit:
             {
-                string current = $"치명타 +{facility.ValuePerLevel * level * 100f:0.#}% · 추가 드랍 +{facility.BonusDropChancePerLevel * level * 100f:0.#}%";
+                string current = $"치명타 +{facility.ValuePerLevel * level * 100f:0.#}% · 추가 획득 +{facility.BonusDropChancePerLevel * level * 100f:0.#}%";
                 if (isMaxed)
                 {
                     return current + " (최대)";
                 }
 
-                return $"{current} → 치명타 +{facility.ValuePerLevel * next * 100f:0.#}% · 추가 드랍 +{facility.BonusDropChancePerLevel * next * 100f:0.#}%";
+                return $"{current} → 치명타 +{facility.ValuePerLevel * next * 100f:0.#}% · 추가 획득 +{facility.BonusDropChancePerLevel * next * 100f:0.#}%";
             }
             case FacilityEffectType.DroneSmartTarget:
-                return level >= 1 ? "스마트 타겟팅 활성: 체력 낮은·고티어 광석 우선 (최대)" : "미해금 → 가까운 광석 대신 체력 낮은·고티어 광석 우선";
+                return level >= 1 ? "체력이 낮거나 등급이 높은 광석 우선 (최대)" : "해금 시 체력이 낮거나 등급이 높은 광석 우선";
             case FacilityEffectType.DroneOverclock:
             {
-                string current = $"연속 파쇄 시 이속·공속 +{facility.ValuePerLevel * level * 100f:0.#}%/스택";
-                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%/스택";
+                string current = $"연속 파쇄 시 이동·공격 속도 +{facility.ValuePerLevel * level * 100f:0.#}%씩";
+                return isMaxed ? current + " (최대)" : $"{current} → +{facility.ValuePerLevel * next * 100f:0.#}%씩";
             }
             default:
                 return "-";

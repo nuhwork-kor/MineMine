@@ -123,24 +123,24 @@ public sealed class ResultPopupView : MonoBehaviour
         RunResult result = _lastResult;
         if (_titleText != null)
         {
-            _titleText.text = result.isBoardCleared ? "BOARD CLEAR!" : "RUN ENDED";
+            _titleText.text = result.isBoardCleared ? "광산 완주!" : "채굴 종료";
         }
 
         if (_oresBrokenText != null)
         {
-            _oresBrokenText.text = "Ores Broken  " + result.oresBroken;
+            _oresBrokenText.text = "채굴한 광석  " + result.oresBroken;
         }
 
         if (_goldEarnedText != null)
         {
-            _goldEarnedText.text = "Ores Collected  +" + result.oresCollected;
+            _goldEarnedText.text = "획득한 원석  +" + result.oresCollected;
         }
 
         if (_xpText != null)
         {
             _xpText.text = result.clearBonusXp > 0
-                ? "XP  +" + result.oreXp + "  (Clear Bonus +" + result.clearBonusXp + ")"
-                : "XP  +" + result.oreXp;
+                ? "경험치  +" + result.oreXp + "  (완주 보너스 +" + result.clearBonusXp + ")"
+                : "경험치  +" + result.oreXp;
         }
 
         _root.SetActive(true);
