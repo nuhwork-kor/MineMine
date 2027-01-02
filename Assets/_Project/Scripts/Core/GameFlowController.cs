@@ -37,8 +37,9 @@ public sealed class GameFlowController : MonoBehaviour
     private const string MissingReferenceMessage =
         "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장·강화 서비스와 광석 테이블을 모두 연결하세요.";
 
-    [Header("Hub Camera")]
+    [Header("Mine Camera")]
     [SerializeField] private Camera _miningCamera;
+    [SerializeField] private SpriteRenderer _mineFloor;
 
     private MineConfigSO _config;
     private OreSimulationManager _simulation;
@@ -55,6 +56,7 @@ public sealed class GameFlowController : MonoBehaviour
     private string _selectedZoneId;
     private Camera _camera;
     private float _baseOrthoSize;
+    private Vector2 _floorViewSize;
 
     private int _oresBroken;
     private int _oreXp;
@@ -173,13 +175,46 @@ public sealed class GameFlowController : MonoBehaviour
         ApplyZoneBackground(initial);
     }
 
-    // 광산별 배경색을 메인 카메라에 반영한다. 새 컴포넌트 없이 카메라 배경색만 바꾼다.
     private void ApplyZoneBackground(MineZoneSO zone)
     {
         if (_camera != null && zone != null)
         {
             _camera.backgroundColor = zone.BackgroundColor;
         }
+
+        if (_mineFloor != null)
+        {
+            _mineFloor.sprite = zone != null ? zone.FloorSprite : null;
+            _mineFloor.enabled = _mineFloor.sprite != null;
+            _floorViewSize = Vector2.zero;
+            FitMineFloor();
+        }
+    }
+
+    private void FitMineFloor()
+    {
+        if (_mineFloor == null || !_mineFloor.enabled || _camera == null || !_camera.orthographic)
+        {
+            return;
+        }
+
+        float height = _camera.orthographicSize * 2f;
+        Vector2 viewSize = new Vector2(height * _camera.aspect, height);
+        if (_floorViewSize == viewSize)
+        {
+            return;
+        }
+
+        if (_mineFloor.sprite == null)
+        {
+            return;
+        }
+
+        // 화면을 채우도록 등비 확대하고, 가장자리의 픽셀 반올림 오차도 덮는다.
+        Vector2 size = _mineFloor.sprite.bounds.size;
+        float scale = Mathf.Max(viewSize.x / size.x, viewSize.y / size.y) * 1.002f;
+        _mineFloor.transform.localScale = new Vector3(scale, scale, 1f);
+        _floorViewSize = viewSize;
     }
 
     private MineZoneSO FindZone(string zoneId)
@@ -378,7 +413,8 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         // v4: 카메라 크기에 맞춰 광석 월드 크기를 다시 계산한다(초반 큰 돌 · 수량이 늘어도 최소 가독 크기 유지).
-        _simulation.SetOreScale(SpawnAreaCalculator.GetOreWorldScale(orthoSize, _config));
+        float oreScale = SpawnAreaCalculator.GetOreWorldScale(orthoSize, _config);
+        _simulation.SetOreScale(oreScale);
 
         Rect area = ComputeSpawnArea(stats);
         stats.SpawnAreaWidth = area.width;
@@ -416,7 +452,7 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
-        TrySpawnRareOre(stats, area);
+        TrySpawnRareOre(stats, area, oreScale, orthoSize * 2f);
 
         // HUD가 런 시작 직후 남은 초를 바로 보여 주도록 표시용 초를 1회 강제로 발행한다.
         int initialSeconds = Mathf.CeilToInt(RemainingTime);
@@ -424,7 +460,7 @@ public sealed class GameFlowController : MonoBehaviour
         RunTimerTicked?.Invoke(initialSeconds);
     }
 
-    private void TrySpawnRareOre(EffectiveStats stats, Rect area)
+    private void TrySpawnRareOre(EffectiveStats stats, Rect area, float oreScale, float viewHeight)
     {
         MineZoneSO zone = SelectedZone;
         if (_rareEventController == null || !_rareEventController.isActiveAndEnabled ||
@@ -454,7 +490,7 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         TotalOreCount++;
-        _rareEventController.BeginTelegraph(ore);
+        _rareEventController.BeginTelegraph(ore, oreScale, viewHeight);
         BoardCountChanged?.Invoke(_simulation.ActiveOreCount, TotalOreCount);
     }
 
@@ -618,6 +654,8 @@ public sealed class GameFlowController : MonoBehaviour
 
     private void Update()
     {
+        // 일시정지·결과 화면에서도 화면 비율이나 줌이 바뀔 수 있다.
+        FitMineFloor();
         if (State != GameFlowState.Running)
         {
             return;

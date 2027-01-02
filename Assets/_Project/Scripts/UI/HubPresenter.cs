@@ -355,6 +355,9 @@ public sealed class HubPresenter : IDisposable
         var zones = _flow.Zones;
         _slideCount = Mathf.Min(zones.Count, MaxSlides);
         _view.SetSlideCount(_slideCount);
+        MineZoneSO centered = GetCenteredZone();
+        _view.SetZoneBackground(centered != null ? centered.EntranceSprite : null,
+            centered != null ? centered.BackgroundColor : Color.white);
         if (_slideCount == 0)
         {
             _view.SetZoneName("-");
@@ -362,7 +365,6 @@ public sealed class HubPresenter : IDisposable
             return;
         }
 
-        _carouselIndex = Mathf.Clamp(_carouselIndex, 0, _slideCount - 1);
         // 현재 광산 양옆 슬라이드의 해금 여부를 알려 스와이프 저항·화살표 비활성에 쓴다.
         _view.SetCarouselStepAvailability(IsSlideUnlocked(_carouselIndex - 1), IsSlideUnlocked(_carouselIndex + 1));
         for (int i = 0; i < _slideCount; i++)
@@ -379,7 +381,6 @@ public sealed class HubPresenter : IDisposable
             _view.SetSlide(i, background, zone.FloorSprite, zone.EntranceSprite, !isUnlocked, iconColor);
         }
 
-        MineZoneSO centered = zones[_carouselIndex];
         if (centered == null)
         {
             _view.SetZoneName("-");

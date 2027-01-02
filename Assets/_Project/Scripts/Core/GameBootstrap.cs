@@ -239,7 +239,6 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void HandleRunEnded(RunResult result)
     {
-        _audioService?.StopRareLoop();
         _gameFeelService?.StopAll();
         // 런이 정산될 때마다 저장해 앱이 갑자기 종료되어도 보상을 잃지 않게 한다.
         SaveAll();
@@ -283,7 +282,6 @@ public sealed class GameBootstrap : MonoBehaviour
 
         _rareEventController?.OnRunEnded();
         _gameFeelService?.StopAll();
-        _audioService?.StopRareLoop();
 
         if (_flow != null)
         {

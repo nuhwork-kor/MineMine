@@ -6,10 +6,14 @@ public sealed class RareEventController : MonoBehaviour
     private enum EventState { Idle, Telegraph, CloseUp, Jackpot }
 
     private const float PulseSpeed = 5f;
-    private const float PulseDepth = 0.15f;
+    private const float MinAuraScreenFraction = 0.09f;
+    private const int HaloSize = 128;
 
-    [Header("Aura (선택)")]
+    [Header("Aura")]
+    [SerializeField] private Material _haloMaterial;
+    [Tooltip("광석 뒤에 겹치는 선택형 장식. 후광은 프리팹 없이도 표시한다.")]
     [SerializeField] private SpriteRenderer _auraPrefab;
+    [Tooltip("광석 크기 대비 후광 지름. 밝은 고리의 지름은 후광의 절반이다.")]
     [SerializeField] private float _auraScale = 3f;
     [SerializeField] private Color _auraColor = new Color(1f, 0.85f, 0.3f, 0.35f);
 
@@ -21,7 +25,9 @@ public sealed class RareEventController : MonoBehaviour
     private GameFeelService _gameFeel;
     private HapticsService _haptics;
     private SpriteRenderer _aura;
-    private Sprite _fallbackSprite;
+    private Sprite _haloSprite;
+    private Texture2D _haloTexture;
+    private float _auraDiameter;
     private OreInstance _ore;
     private EventState _state;
     private float _jackpotTimer;
@@ -51,22 +57,59 @@ public sealed class RareEventController : MonoBehaviour
         Transform parent = worldRoot != null ? worldRoot : transform;
         if (_aura == null)
         {
+            _aura = new GameObject("Rare Ore Halo").AddComponent<SpriteRenderer>();
+            _haloSprite = CreateHaloSprite();
+            _aura.sprite = _haloSprite;
+            _aura.sortingOrder = 2;
+            if (_haloMaterial != null)
+            {
+                _aura.sharedMaterial = _haloMaterial;
+            }
+
             if (_auraPrefab != null)
             {
-                _aura = Instantiate(_auraPrefab, parent);
-            }
-            else
-            {
-                _aura = new GameObject("Rare Ore Aura").AddComponent<SpriteRenderer>();
-                _fallbackSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f),
-                    Vector2.one * 0.5f, 1f);
-                _aura.sprite = _fallbackSprite;
+                SpriteRenderer accent = Instantiate(_auraPrefab, _aura.transform);
+                accent.sortingOrder = -1;
+                accent.color = _auraColor;
             }
         }
 
         _aura.transform.SetParent(parent, false);
-        _aura.sortingOrder = Mathf.Max(1, _aura.sortingOrder);
         _aura.gameObject.SetActive(false);
+    }
+
+    private Sprite CreateHaloSprite()
+    {
+        // 중앙은 투명하게 두고, 밝은 바닥에서도 고리가 보이도록 금빛 테두리와 주황색 외곽선을 함께 굽는다.
+        var pixels = new Color32[HaloSize * HaloSize];
+        Color rim = Color.Lerp(_auraColor, Color.white, 0.6f);
+        Color outline = new Color(0.85f, 0.28f, 0.02f);
+        for (int y = 0; y < HaloSize; y++)
+        {
+            for (int x = 0; x < HaloSize; x++)
+            {
+                float dx = (x + 0.5f) * 2f / HaloSize - 1f;
+                float dy = (y + 0.5f) * 2f / HaloSize - 1f;
+                float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                float distance = Mathf.Abs(radius - 0.5f);
+                float glow = Mathf.Clamp01(1f - distance * 2f);
+                float edge = Mathf.Clamp01(1f - Mathf.Abs(radius - 0.55f) * 24f);
+                float core = Mathf.Clamp01((0.045f - distance) * 50f);
+                Color color = Color.Lerp(Color.Lerp(_auraColor, outline, edge), rim, core);
+                color.a = Mathf.Max(glow * glow * 0.65f, Mathf.Max(edge, core));
+                pixels[y * HaloSize + x] = color;
+            }
+        }
+
+        _haloTexture = new Texture2D(HaloSize, HaloSize, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        _haloTexture.SetPixels32(pixels);
+        _haloTexture.Apply(false, true);
+        return Sprite.Create(_haloTexture, new Rect(0f, 0f, HaloSize, HaloSize),
+            Vector2.one * 0.5f, HaloSize, 0, SpriteMeshType.FullRect);
     }
 
     public bool IsTracking(OreInstance ore)
@@ -74,7 +117,7 @@ public sealed class RareEventController : MonoBehaviour
         return _state == EventState.Telegraph && _ore == ore;
     }
 
-    public void BeginTelegraph(OreInstance ore)
+    public void BeginTelegraph(OreInstance ore, float oreScale, float viewHeight)
     {
         if (_state != EventState.Idle || ore == null || !ore.IsRareEvent || _aura == null)
         {
@@ -84,11 +127,16 @@ public sealed class RareEventController : MonoBehaviour
         _ore = ore;
         _state = EventState.Telegraph;
         _aura.transform.position = ore.Position;
-        _aura.transform.localScale = Vector3.one * _auraScale;
-        _aura.color = _auraColor;
+        _auraDiameter = Mathf.Max(oreScale * _auraScale, viewHeight * MinAuraScreenFraction);
+        UpdatePulse();
         _aura.gameObject.SetActive(true);
-        _audio?.PlayImpact();
-        _audio?.StartRareLoop();
+    }
+
+    private void UpdatePulse()
+    {
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * PulseSpeed);
+        _aura.transform.localScale = Vector3.one * (_auraDiameter * Mathf.Lerp(0.92f, 1.08f, pulse));
+        _aura.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.72f, 1f, pulse));
     }
 
     public void BeginCloseUp(OreInstance ore)
@@ -102,7 +150,6 @@ public sealed class RareEventController : MonoBehaviour
         _state = EventState.CloseUp;
         CurrentStage = 0;
         _aura.gameObject.SetActive(false);
-        _audio?.StopRareLoop();
         _flow.SetPausedForRareEvent(true);
         _gameFeel?.StopAll();
         _audio?.PlayHit();
@@ -156,9 +203,7 @@ public sealed class RareEventController : MonoBehaviour
     {
         if (_state == EventState.Telegraph)
         {
-            Color color = _auraColor;
-            color.a = Mathf.Clamp01(color.a + Mathf.Sin(Time.unscaledTime * PulseSpeed) * PulseDepth);
-            _aura.color = color;
+            UpdatePulse();
         }
         else if (_state == EventState.Jackpot)
         {
@@ -183,7 +228,6 @@ public sealed class RareEventController : MonoBehaviour
         _ore = null;
         CurrentStage = 0;
         _jackpotTimer = 0f;
-        _audio?.StopRareLoop();
         if (_aura != null)
         {
             _aura.gameObject.SetActive(false);
@@ -214,9 +258,14 @@ public sealed class RareEventController : MonoBehaviour
             Destroy(_aura.gameObject);
         }
 
-        if (_fallbackSprite != null)
+        if (_haloSprite != null)
         {
-            Destroy(_fallbackSprite);
+            Destroy(_haloSprite);
+        }
+
+        if (_haloTexture != null)
+        {
+            Destroy(_haloTexture);
         }
     }
 }

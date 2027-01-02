@@ -999,8 +999,24 @@ public static class MineMineV4AllInOneSetupTool
 
         if (refs.Flow != null && refs.Camera != null)
         {
+            // 카메라와 함께 흔들려도 바닥 가장자리가 노출되지 않게 한다.
+            Transform floor = FindOrCreateChild(refs.Camera.transform, "MineFloor");
+            floor.localPosition = Vector3.forward * -refs.Camera.transform.position.z;
+            floor.localRotation = Quaternion.identity;
+            floor.localScale = Vector3.one;
+            SpriteRenderer renderer = GetOrAddComponent<SpriteRenderer>(floor.gameObject);
+            renderer.sortingOrder = -100;
+            renderer.drawMode = SpriteDrawMode.Simple;
+            renderer.color = Color.white;
+            Material floorMaterial = GetSpriteDefaultMaterial();
+            if (floorMaterial != null)
+            {
+                renderer.sharedMaterial = floorMaterial;
+            }
+
             var so = new SerializedObject(refs.Flow);
             SetRef(so, "_miningCamera", refs.Camera);
+            SetRef(so, "_mineFloor", renderer);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(refs.Flow);
         }
@@ -1112,37 +1128,31 @@ public static class MineMineV4AllInOneSetupTool
 
         var so = new SerializedObject(audio);
         SerializedProperty oneShot = so.FindProperty("_oneShotSource");
-        SerializedProperty loop = so.FindProperty("_loopSource");
-        if (oneShot == null || loop == null)
+        if (oneShot == null)
         {
-            Warn("AudioService에서 _oneShotSource/_loopSource 필드를 찾지 못했습니다.");
+            Warn("AudioService에서 _oneShotSource 필드를 찾지 못했습니다.");
             return;
         }
 
         if (oneShot.objectReferenceValue == null)
         {
-            oneShot.objectReferenceValue = EnsureAudioSource(audio, loop.objectReferenceValue, false);
+            oneShot.objectReferenceValue = EnsureOneShotSource(audio, so.FindProperty("_bgmSource")?.objectReferenceValue);
         }
 
-        if (loop.objectReferenceValue == null)
-        {
-            loop.objectReferenceValue = EnsureAudioSource(audio, oneShot.objectReferenceValue, true);
-        }
-
+        // 폭탄 폭발음으로도 쓰는 클립은 유지한다.
         SetAudioClip(so, "_impactClip", "sfx_rare_impact.ogg");
         SetAudioClip(so, "_hitClip", "sfx_mine_hit_01.ogg");
         SetAudioClip(so, "_breakClip", "sfx_rock_break_01.ogg");
         SetAudioClip(so, "_jackpotClip", "sfx_coins_burst.ogg");
-        SetAudioClip(so, "_rareLoopClip", "sfx_rare_loop_placeholder.mp3");
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(audio);
     }
 
-    private static AudioSource EnsureAudioSource(AudioService audio, Object other, bool loop)
+    private static AudioSource EnsureOneShotSource(AudioService audio, Object bgmSource)
     {
         foreach (AudioSource existing in audio.GetComponents<AudioSource>())
         {
-            if (existing != other && existing.loop == loop && !existing.playOnAwake)
+            if (existing != bgmSource && !existing.loop && !existing.playOnAwake)
             {
                 return existing;
             }
@@ -1150,7 +1160,7 @@ public static class MineMineV4AllInOneSetupTool
 
         var source = audio.gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
-        source.loop = loop;
+        source.loop = false;
         source.spatialBlend = 0f;
         return source;
     }
@@ -1190,7 +1200,7 @@ public static class MineMineV4AllInOneSetupTool
         Shader shader = Shader.Find("Sprites/Default");
         if (shader == null)
         {
-            Warn("'Sprites/Default' 셰이더를 찾지 못해 OffsetLine 머티리얼을 설정하지 못했습니다.");
+            Warn("'Sprites/Default' 셰이더를 찾지 못해 기본 머티리얼을 유지합니다.");
             return null;
         }
 
@@ -1410,6 +1420,14 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         var so = new SerializedObject(controller);
+        // 기존 장식 프리팹이 연결된 씬도 조명에 영향을 받지 않는 후광 머티리얼을 적용한다.
+        Material haloMaterial = GetSpriteDefaultMaterial();
+        if (haloMaterial != null && SetRef(so, "_haloMaterial", haloMaterial))
+        {
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(controller);
+        }
+
         SerializedProperty slot = so.FindProperty("_auraPrefab");
         if (slot == null)
         {
@@ -2967,6 +2985,10 @@ public static class MineMineV4AllInOneSetupTool
         so.Update();
         SetRef(so, "_root", root.gameObject);
 
+        RectTransform backdrop = EnsureRect(root, "EntranceBackground", out _);
+        backdrop.SetAsFirstSibling();
+        SetRef(so, "_entranceBackground", EnsureCoverImage(backdrop));
+
         // 좌상단 상태 바: 보유 원석 · 레벨/XP 바 · 스킬 포인트
         RectTransform statusBar = EnsureRect(root, "StatusBar", out _);
         statusBar.anchorMin = statusBar.anchorMax = TopLeft;
@@ -3005,13 +3027,10 @@ public static class MineMineV4AllInOneSetupTool
             RectTransform slide = EnsureRect(track, $"Slide{i}", out _);
             SetRect(slide, Center, Vector2.zero, new Vector2(480f, 360f));
             slideBackgrounds[i] = EnsureImage(slide, SurfaceColor, false);
+            GetOrAddComponent<RectMask2D>(slide.gameObject);
 
             RectTransform floorRect = EnsureRect(slide, "Floor", out _);
-            StretchInParent(floorRect);
-            Image floor = EnsureImage(floorRect, Color.white, false);
-            floor.preserveAspect = true;
-            floor.enabled = false;
-            slideFloors[i] = floor;
+            slideFloors[i] = EnsureCoverImage(floorRect);
 
             Image entrance = EnsureChildImage(slide, "EntranceIcon", Center, new Vector2(0f, 8f), new Vector2(280f, 280f), Color.white, false);
             entrance.preserveAspect = true;
@@ -3101,13 +3120,25 @@ public static class MineMineV4AllInOneSetupTool
         return hub;
     }
 
+    private static Image EnsureCoverImage(RectTransform rect)
+    {
+        StretchInParent(rect);
+        Image image = EnsureImage(rect, Color.white, false);
+        image.preserveAspect = false;
+        image.enabled = false;
+        var fitter = GetOrAddComponent<AspectRatioFitter>(rect.gameObject);
+        fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        return image;
+    }
+
     private static RectTransform BuildOverlayPanel(RectTransform hubRoot, string name, string title, out Button closeButton)
     {
         RectTransform panel = EnsureRect(hubRoot, name, out _);
         Stretch(panel, 48f, 96f, 48f, 40f);
-        Image image = EnsureImage(panel, SurfaceColor, true);
-        image.color = SurfaceColor;
-        image.raycastTarget = true;
+        // 허브 하위 화면에서도 현재 광산의 입구가 패널 뒤로 은은하게 보인다.
+        Color panelTint = SurfaceColor;
+        panelTint.a = 0.91f;
+        EnsureImage(panel, panelTint, true);
 
         EnsureTopLeftText(panel, "TitleText", 26, new Vector2(100f, -40f), new Vector2(400f, 44f), title, TextAnchor.MiddleLeft, true);
         closeButton = CreateSkinnedButton(panel, "CloseButton", TopRight, new Vector2(-70f, -40f), new Vector2(120f, 48f), "닫기", 20, SkinKind.Secondary, out _);
