@@ -66,35 +66,28 @@ public sealed class HudView : MonoBehaviour
 
     public void SetTimer(int seconds)
     {
-        SetText(_timerText, "Time " + seconds + "s");
+        SetText(_timerText, "남은 시간 " + seconds + "초");
     }
 
     public void SetOreCount(int remaining, int total)
     {
-        SetText(_oreCountText, "Ores " + remaining + "/" + total);
+        SetText(_oreCountText, "남은 광석 " + remaining + "/" + total);
     }
 
     public void SetLevel(int level)
     {
-        SetText(_levelText, "Lv " + level);
+        SetText(_levelText, "레벨 " + level);
     }
 
     public void SetXp(int current, int required)
     {
-        SetText(_xpText, "XP " + current + "/" + required);
-        if (_xpBarFill != null)
-        {
-            float fill = required > 0 ? Mathf.Clamp01(current / (float)required) : 0f;
-            if (!Mathf.Approximately(_xpBarFill.fillAmount, fill))
-            {
-                _xpBarFill.fillAmount = fill;
-            }
-        }
+        SetText(_xpText, "경험치 " + current + "/" + required);
+        UiSkin.SetGauge(_xpBarFill, required > 0 ? current / (float)required : 0f);
     }
 
     public void SetAutoRun(bool isEnabled)
     {
-        SetText(_autoRunLabel, isEnabled ? "Auto Run: ON" : "Auto Run: OFF");
+        SetText(_autoRunLabel, isEnabled ? "자동 반복 켜짐" : "자동 반복 꺼짐");
     }
 
     public void SetPauseVisible(bool isVisible)

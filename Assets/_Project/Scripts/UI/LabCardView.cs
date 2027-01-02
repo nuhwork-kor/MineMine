@@ -14,8 +14,8 @@ public sealed class LabCardView : MonoBehaviour
     [SerializeField] private Image _icon;
     [SerializeField] private Text _nameText;
     [SerializeField] private Text _statText;
-    [SerializeField] private Color _normalColor = new Color32(33, 50, 72, 255);
-    [SerializeField] private Color _selectedColor = new Color32(15, 117, 105, 255);
+    [SerializeField] private Color _normalColor = Color.white;
+    [SerializeField] private Color _selectedColor = new Color32(128, 255, 190, 255);
 
     public event Action Clicked;
 

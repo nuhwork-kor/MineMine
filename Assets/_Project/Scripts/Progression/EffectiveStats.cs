@@ -7,6 +7,7 @@ public struct EffectiveStats
     public int TickDamage;
     public float TickInterval;
     public float RunDurationSeconds;
+    public float ClearBonusXpMultiplier;
     public int SpawnCount;
     public float SpawnAreaWidth;
     public float SpawnAreaHeight;

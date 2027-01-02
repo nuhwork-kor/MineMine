@@ -52,8 +52,8 @@ public sealed class RareEventView : MonoBehaviour
             _oreBaseColor = data != null ? data.TintColor : Color.white;
         }
 
-        SetText(_titleText, "RARE ORE!");
-        SetText(_promptText, "Tap to crack!");
+        SetText(_titleText, "희귀 광석 발견!");
+        SetText(_promptText, "눌러서 광석을 깨세요!");
         SetText(_jackpotText, "");
         SetCrackStage(0, totalTaps);
         if (_jackpotPanel != null)
@@ -87,7 +87,7 @@ public sealed class RareEventView : MonoBehaviour
     {
         SetText(_promptText, "");
         SetText(_progressText, "");
-        SetText(_jackpotText, $"+{oreAmount} Ore\n+{bonusXp} XP");
+        SetText(_jackpotText, $"원석 +{oreAmount}\n경험치 +{bonusXp}");
         if (_jackpotPanel != null)
         {
             _jackpotPanel.SetActive(true);

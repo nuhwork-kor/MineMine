@@ -111,7 +111,7 @@ public sealed class HudPresenter : IDisposable
         int remaining = Mathf.Clamp(_flow.RemainingOreCount, 0, total);
         int broken = Mathf.Max(0, total - remaining);
         int seconds = Mathf.Max(0, Mathf.CeilToInt(_flow.RemainingTime));
-        return $"이번 런 진행률 — 캔 광석 {broken}/{total} · 남은 시간 {seconds}초";
+        return $"채굴한 광석 {broken}/{total} · 남은 시간 {seconds}초";
     }
 
     private void HandleAutoRunToggleClicked()
