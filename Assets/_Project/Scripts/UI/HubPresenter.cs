@@ -154,9 +154,31 @@ public sealed class HubPresenter : IDisposable
             return;
         }
 
-        _carouselIndex = ((_carouselIndex + direction) % _slideCount + _slideCount) % _slideCount;
+        int targetIndex = ((_carouselIndex + direction) % _slideCount + _slideCount) % _slideCount;
+        // 미해금 광산으로는 넘어가지 않는다(▶/◀ 버튼과 스와이프 둘 다 같은 규칙).
+        if (!IsSlideUnlocked(targetIndex))
+        {
+            RefreshZones();
+            return;
+        }
+
+        _carouselIndex = targetIndex;
         _view.SetCarouselIndex(_carouselIndex, false);
         HandleCenteredZoneChanged();
+    }
+
+    private bool IsSlideUnlocked(int index)
+    {
+        var zones = _flow.Zones;
+        int count = Mathf.Min(zones.Count, MaxSlides);
+        if (count <= 0)
+        {
+            return false;
+        }
+
+        index = ((index % count) + count) % count;
+        MineZoneSO zone = zones[index];
+        return zone != null && _flow.IsZoneUnlocked(zone.ZoneId);
     }
 
     private void HandleCenteredZoneChanged()
@@ -341,6 +363,8 @@ public sealed class HubPresenter : IDisposable
         }
 
         _carouselIndex = Mathf.Clamp(_carouselIndex, 0, _slideCount - 1);
+        // 현재 광산 양옆 슬라이드의 해금 여부를 알려 스와이프 저항·화살표 비활성에 쓴다.
+        _view.SetCarouselStepAvailability(IsSlideUnlocked(_carouselIndex - 1), IsSlideUnlocked(_carouselIndex + 1));
         for (int i = 0; i < _slideCount; i++)
         {
             MineZoneSO zone = zones[i];

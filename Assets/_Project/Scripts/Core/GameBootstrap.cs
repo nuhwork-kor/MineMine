@@ -25,6 +25,8 @@ public sealed class GameBootstrap : MonoBehaviour
     [SerializeField] private MiningCursorController _cursor;
     [SerializeField] private OrePickupService _pickupService;
     [SerializeField] private Transform _bagTarget;
+    [Tooltip("v4.1: HUD 좌하단 UI 가방 아이콘(BagTarget RectTransform). 픽업이 화면 좌표 기준으로 이 아이콘에 쏙 들어간다.")]
+    [SerializeField] private RectTransform _uiBagTarget;
 
     [Header("Week 3 Auto Miners")]
     [SerializeField] private DroneController _droneController;
@@ -106,7 +108,7 @@ public sealed class GameBootstrap : MonoBehaviour
 
         _cursor.Initialize(_config, _simulation, _settings.IsTouchOffsetEnabled);
         // 가방 위치는 연출에만 필요하므로 연결하지 않아도 적립 구독까지 진행한다.
-        _pickupService.Initialize(_simulation, _bagTarget);
+        _pickupService.Initialize(_simulation, _bagTarget, _uiBagTarget);
         _wallet.Initialize(_pickupService);
         _progress.Initialize(_pickupService);
         _haptics = new HapticsService(_settings);

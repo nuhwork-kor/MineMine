@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// v4 도감 Presenter. 6개 광산의 광석(일반 5 + 희귀 1)을 순서대로 36칸 그리드에 채우고,
-/// 마스터리 레벨·진행 게이지(현재/필요)·레벨업 가능 여부를 갱신한다.
+/// v4.1 도감 Presenter. 6개 광산의 광석(일반 5 + 희귀 1)을 순서대로 36칸 그리드에 채우고,
+/// 마스터리 레벨·진행 게이지(현재/필요)·레벨업 가능 여부·원석 능력치(레벨당 효과 + 현재 누적)를 갱신한다.
+/// 상단 헤더는 발견률 %와 게이지 바로 보여 준다(‘레벨업 가능’ 텍스트 없음).
 /// 수집량이 여러 임계치를 넘으면(오버플로) [레벨업!]·[모두 레벨업] 모두 밀린 레벨을 한 번에 올린다(OreMasteryService).
 /// </summary>
 public sealed class EncyclopediaPresenter : IDisposable
@@ -111,7 +112,6 @@ public sealed class EncyclopediaPresenter : IDisposable
         _view.SetCellCount(count);
 
         int found = 0;
-        int ready = 0;
         for (int i = 0; i < count; i++)
         {
             OreDataSO ore = _allOres[i];
@@ -124,22 +124,26 @@ public sealed class EncyclopediaPresenter : IDisposable
             bool canLevelUp = _mastery.CanLevelUp(ore.Id);
             int pending = _mastery.GetLevelUpCount(ore.Id);
             string levelUpLabel = pending > 1 ? $"레벨업! ×{pending}" : "레벨업!";
+            // 원석 능력치: 레벨당 효과 + 현재 마스터리 레벨까지의 누적 합산 수치.
+            MasteryStatType statType = ore.MasteryStatType;
+            float bonusPerLevel = ore.MasteryBonusPerLevel;
+            string statEffect = MasteryStatText.FormatEffect(statType, bonusPerLevel);
+            string statCurrent = MasteryStatText.FormatCurrent(statType, bonusPerLevel, level);
 
             _view.SetCell(i, ore.GemSprite, ore.DisplayName, $"Lv {level}", $"{collected}/{required}", gauge,
-                canLevelUp, levelUpLabel);
+                statEffect, statCurrent, canLevelUp, levelUpLabel);
 
             if (collected > 0)
             {
                 found++;
             }
-
-            if (canLevelUp)
-            {
-                ready++;
-            }
         }
 
-        _view.SetSummary($"발견 {found}/{count} · 레벨업 가능 {ready}");
+        // 상단 헤더: 발견률 %와 게이지 바. ‘레벨업 가능’ 문구는 제거했다.
+        float discoveryRatio = count > 0 ? found / (float)count : 0f;
+        int percent = Mathf.RoundToInt(discoveryRatio * 100f);
+        _view.SetSummary($"발견 {percent}% ({found} / {count})");
+        _view.SetDiscoveryGauge(discoveryRatio);
         _view.SetLevelUpAll(_mastery.HasAnyLevelUpAvailable());
     }
 }

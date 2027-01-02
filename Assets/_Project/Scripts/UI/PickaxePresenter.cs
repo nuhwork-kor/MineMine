@@ -114,10 +114,9 @@ public sealed class PickaxePresenter : IDisposable
             return;
         }
 
-        int level = _pickaxe.Level;
         PickaxeStats stats = _pickaxe.CurrentStats;
 
-        string levelTitle = $"Lv {level} · {_pickaxe.TierName} {_pickaxe.TierLevel}/{PickaxeService.LevelsPerTier}";
+        string levelTitle = $"{_pickaxe.StageNumber}단계 곡괭이 · Lv {_pickaxe.SubLevel} / {_pickaxe.StageMaxSubLevel}";
         string statsText = $"공격력  {stats.Damage}\n공속  {stats.AttacksPerSecond:0.##}/s\n범위  {stats.Range:0.##}";
         _view.SetPickaxe(_pickaxe.CurrentSprite, levelTitle, statsText, FormatTraits());
 
@@ -144,22 +143,22 @@ public sealed class PickaxePresenter : IDisposable
         }
     }
 
-    // 특성: 현재 티어와 다음 진화 조건을 데이터에서 그대로 파생해 보여 준다(새 수치를 만들지 않는다).
+    // 특성: 현재 단계의 티어와 진화 조건을 데이터에서 그대로 파생해 보여 준다(새 수치를 만들지 않는다).
     private string FormatTraits()
     {
         if (_pickaxe.IsMaxLevel)
         {
-            return $"특성: {_pickaxe.TierName} · 최대 레벨 달성";
+            return $"특성: {_pickaxe.TierName} · 최종 단계 최대 레벨 달성";
         }
 
         if (_pickaxe.IsEvolutionReady)
         {
             int nextTier = Mathf.Min(PickaxeDataSO.TierCount - 1, _pickaxe.TierIndex + 1);
-            return $"특성: {_pickaxe.TierName} · 진화 대기 — 진화하면 '{_pickaxe.Data.GetTierName(nextTier)}' 티어";
+            string nextTierName = _pickaxe.Data.GetTierName(nextTier);
+            return $"특성: {_pickaxe.TierName} · 진화 대기 — 진화하면 {_pickaxe.StageNumber + 1}단계 곡괭이 ({nextTierName})";
         }
 
-        int evolutionLevel = (_pickaxe.TierIndex + 1) * PickaxeService.LevelsPerTier;
-        int remaining = evolutionLevel - _pickaxe.Level;
-        return $"특성: {_pickaxe.TierName} · 다음 진화까지 Lv {evolutionLevel} ({remaining}레벨 남음)";
+        int remaining = _pickaxe.StageMaxSubLevel - _pickaxe.SubLevel;
+        return $"특성: {_pickaxe.TierName} · 다음 진화까지 {remaining}레벨 남음 (진화 시 {_pickaxe.StageNumber + 1}단계)";
     }
 }

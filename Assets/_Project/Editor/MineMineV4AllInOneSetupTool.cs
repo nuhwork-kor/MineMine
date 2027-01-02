@@ -883,19 +883,16 @@ public static class MineMineV4AllInOneSetupTool
         oresRoot.transform.localScale = Vector3.one;
         refs.OreRoot = oresRoot.transform;
 
-        // BagTarget(월드): 픽업이 날아가는 목적지. v4 HUD 가방 아이콘(좌하단) 방향에 맞춰 왼쪽 아래로 옯긴다.
+        // v4.1: 월드 안 가방 오브젝트는 더 이상 그리지 않는다. 픽업은 HUD 좌하단 UI 가방 아이콘(RectTransform)으로 날아간다.
+        // 월드 BagTarget은 예전 씬 호환용 참조로만 남겨 두고 렌더러·오브젝트를 숨긴다.
         GameObject bagTarget = FindOrCreateRoot(scene, "BagTarget");
         bagTarget.transform.position = new Vector3(-8.0f, -4.0f, 0f);
         bagTarget.transform.rotation = Quaternion.identity;
         bagTarget.transform.localScale = Vector3.one * 0.6f;
         SpriteRenderer bagRenderer = GetOrAddComponent<SpriteRenderer>(bagTarget);
-        if (bagRenderer.sprite == null && oreSquare != null)
-        {
-            bagRenderer.sprite = oreSquare;
-        }
-
-        bagRenderer.color = new Color(0.45f, 0.8f, 1f, 0.3f);
-        bagRenderer.sortingOrder = 1;
+        bagRenderer.sprite = null;
+        bagRenderer.enabled = false;
+        bagTarget.SetActive(false);
         refs.BagTarget = bagTarget.transform;
 
         // Simulation
@@ -1594,16 +1591,17 @@ public static class MineMineV4AllInOneSetupTool
         bool changed = false;
         changed |= SetStringArray(so, "_tierZoneIds", TierZoneIds, PickaxeAssetPath);
         changed |= SetStringArray(so, "_tierNames", TierNames, PickaxeAssetPath);
-        changed |= SetIntArray(so, "_damageByLevel", PickaxeDamageByLevel, PickaxeAssetPath);
-        changed |= SetFloatArray(so, "_attacksPerSecondByLevel", PickaxeAttacksPerSecondByLevel, PickaxeAssetPath);
-        changed |= SetFloatArray(so, "_rangeByLevel", PickaxeRangeByLevel, PickaxeAssetPath);
+        changed |= SetIntArray(so, "_maxSubLevelByStage", PickaxeMaxSubLevels, PickaxeAssetPath);
+        changed |= SetIntArray(so, "_damageByStep", PickaxeDamageByStep, PickaxeAssetPath);
+        changed |= SetFloatArray(so, "_attacksPerSecondByStep", PickaxeAttacksPerSecondByStep, PickaxeAssetPath);
+        changed |= SetFloatArray(so, "_rangeByStep", PickaxeRangeByStep, PickaxeAssetPath);
         changed |= SetIntArray(so, "_costPattern", PickaxeCostPattern, PickaxeAssetPath);
         changed |= SetFloatArray(so, "_tierCostMultipliers", PickaxeTierCostMultipliers, PickaxeAssetPath);
 
         Sprite[] sprites = LoadPickaxeSprites();
         if (sprites != null)
         {
-            changed |= SetObjectArray(so, "_levelSprites", sprites, PickaxeAssetPath);
+            changed |= SetObjectArray(so, "_stageSprites", sprites, PickaxeAssetPath);
         }
 
         if (changed)
@@ -1626,53 +1624,87 @@ public static class MineMineV4AllInOneSetupTool
         "나무·돌", "석탄", "철·은", "수정", "마그마", "고대 유적"
     };
 
-    private static readonly int[] PickaxeDamageByLevel =
+    // v4.1: 곡괭이 30단계(1~4단계 3, 5~8단계 4, ..., 28~30단계 10 → 총 189 서브레벨).
+    private static readonly int[] PickaxeMaxSubLevels =
     {
-        1, 2, 2, 2, 3,
-        4, 5, 5, 5, 8,
-        12, 15, 15, 15, 19,
-        30, 36, 36, 36, 45,
-        70, 80, 80, 80, 94,
-        146, 166, 166, 166, 194
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10
     };
 
-    private static readonly float[] PickaxeAttacksPerSecondByLevel =
+    // 서브레벨 순서로 평탄화한 189칸 표(index 0 = 1단계 Lv 1 ... 188 = 30단계 Lv 10).
+    private static readonly int[] PickaxeDamageByStep =
     {
-        2.0f, 2.0f, 2.35f, 2.35f, 2.65f,
-        3.05f, 3.05f, 3.4f, 3.4f, 3.7f,
-        4.1f, 4.1f, 4.55f, 4.55f, 4.85f,
-        5.25f, 5.25f, 5.7f, 5.7f, 6.0f,
-        6.4f, 6.4f, 6.85f, 6.85f, 7.15f,
-        7.55f, 7.55f, 8.0f, 8.0f, 8.3f
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 13, 13,
+        14, 16, 17, 17, 18, 20, 21, 21, 22, 24, 25, 25, 26, 28, 28,
+        29, 30, 30, 33, 34, 34, 34, 35, 38, 38, 39, 40, 40, 43, 44,
+        44, 44, 45, 49, 50, 50, 51, 51, 52, 56, 57, 57, 58, 58, 59,
+        64, 65, 65, 66, 66, 67, 73, 74, 74, 75, 75, 76, 82, 82, 83,
+        84, 84, 84, 85, 92, 92, 93, 94, 94, 94, 95, 103, 104, 104, 104,
+        105, 106, 106, 114, 114, 115, 116, 116, 116, 117, 126, 127, 127, 128, 128,
+        129, 129, 130, 140, 141, 141, 142, 142, 143, 143, 144, 155, 156, 156, 157,
+        157, 158, 158, 159, 171, 172, 172, 173, 173, 174, 174, 175, 189, 190, 190,
+        190, 191, 192, 192, 192, 193, 208, 208, 209, 210, 210, 210, 211, 212, 212,
+        228, 228, 229, 230, 230, 230, 231, 232, 232, 250, 251, 251, 252, 252, 253,
+        253, 254, 254, 255, 275, 276, 276, 277, 277, 278, 278, 279, 279, 280, 301,
+        302, 302, 303, 303, 304, 304, 305, 305, 306
     };
 
-    private static readonly float[] PickaxeRangeByLevel =
+    private static readonly float[] PickaxeAttacksPerSecondByStep =
     {
-        1.15f, 1.15f, 1.15f, 1.29f, 1.41f,
-        1.66f, 1.66f, 1.66f, 1.8f, 1.92f,
-        2.17f, 2.17f, 2.17f, 2.35f, 2.47f,
-        2.72f, 2.72f, 2.72f, 2.9f, 3.02f,
-        3.27f, 3.27f, 3.27f, 3.45f, 3.57f,
-        3.82f, 3.82f, 3.82f, 4.0f, 4.12f
+        2.0f, 2.02f, 2.03f, 2.06f, 2.08f, 2.09f, 2.12f, 2.14f, 2.15f, 2.19f, 2.2f, 2.22f, 2.25f, 2.27f, 2.29f,
+        2.3f, 2.34f, 2.36f, 2.37f, 2.39f, 2.43f, 2.45f, 2.46f, 2.48f, 2.52f, 2.54f, 2.56f, 2.58f, 2.62f, 2.64f,
+        2.66f, 2.68f, 2.7f, 2.74f, 2.76f, 2.78f, 2.8f, 2.82f, 2.86f, 2.88f, 2.9f, 2.93f, 2.95f, 2.99f, 3.01f,
+        3.04f, 3.06f, 3.08f, 3.13f, 3.15f, 3.18f, 3.2f, 3.22f, 3.25f, 3.3f, 3.32f, 3.35f, 3.37f, 3.4f, 3.42f,
+        3.47f, 3.5f, 3.53f, 3.55f, 3.58f, 3.61f, 3.66f, 3.69f, 3.72f, 3.74f, 3.77f, 3.8f, 3.86f, 3.89f, 3.91f,
+        3.94f, 3.97f, 4.0f, 4.03f, 4.09f, 4.12f, 4.16f, 4.19f, 4.22f, 4.25f, 4.28f, 4.35f, 4.38f, 4.41f, 4.44f,
+        4.48f, 4.51f, 4.55f, 4.61f, 4.65f, 4.68f, 4.72f, 4.75f, 4.79f, 4.82f, 4.9f, 4.93f, 4.97f, 5.01f, 5.05f,
+        5.08f, 5.12f, 5.16f, 5.24f, 5.28f, 5.32f, 5.36f, 5.4f, 5.44f, 5.48f, 5.52f, 5.6f, 5.64f, 5.69f, 5.73f,
+        5.77f, 5.81f, 5.86f, 5.9f, 5.99f, 6.04f, 6.08f, 6.13f, 6.17f, 6.22f, 6.27f, 6.31f, 6.41f, 6.46f, 6.5f,
+        6.55f, 6.6f, 6.65f, 6.7f, 6.75f, 6.8f, 6.9f, 6.96f, 7.01f, 7.06f, 7.11f, 7.17f, 7.22f, 7.27f, 7.33f,
+        7.44f, 7.5f, 7.55f, 7.61f, 7.67f, 7.72f, 7.78f, 7.84f, 7.9f, 8.02f, 8.08f, 8.14f, 8.2f, 8.26f, 8.32f,
+        8.38f, 8.45f, 8.51f, 8.57f, 8.7f, 8.77f, 8.83f, 8.9f, 8.97f, 9.03f, 9.1f, 9.17f, 9.24f, 9.31f, 9.45f,
+        9.52f, 9.59f, 9.66f, 9.73f, 9.81f, 9.88f, 9.95f, 10.03f, 10.1f
     };
 
+    private static readonly float[] PickaxeRangeByStep =
+    {
+        1.15f, 1.16f, 1.16f, 1.19f, 1.19f, 1.2f, 1.22f, 1.23f, 1.23f, 1.26f, 1.27f, 1.27f, 1.3f, 1.31f, 1.31f,
+        1.32f, 1.35f, 1.35f, 1.36f, 1.37f, 1.4f, 1.4f, 1.41f, 1.41f, 1.45f, 1.45f, 1.46f, 1.47f, 1.5f, 1.5f,
+        1.51f, 1.52f, 1.52f, 1.56f, 1.56f, 1.57f, 1.58f, 1.59f, 1.62f, 1.63f, 1.64f, 1.64f, 1.65f, 1.69f, 1.69f,
+        1.7f, 1.71f, 1.72f, 1.76f, 1.76f, 1.77f, 1.78f, 1.79f, 1.79f, 1.83f, 1.84f, 1.85f, 1.86f, 1.87f, 1.88f,
+        1.92f, 1.93f, 1.93f, 1.94f, 1.95f, 1.96f, 2.0f, 2.01f, 2.02f, 2.03f, 2.04f, 2.05f, 2.09f, 2.1f, 2.11f,
+        2.12f, 2.13f, 2.14f, 2.15f, 2.2f, 2.21f, 2.22f, 2.23f, 2.24f, 2.25f, 2.26f, 2.31f, 2.32f, 2.33f, 2.34f,
+        2.35f, 2.36f, 2.37f, 2.42f, 2.44f, 2.45f, 2.46f, 2.47f, 2.48f, 2.49f, 2.55f, 2.56f, 2.57f, 2.58f, 2.59f,
+        2.6f, 2.61f, 2.63f, 2.68f, 2.7f, 2.71f, 2.72f, 2.73f, 2.75f, 2.76f, 2.77f, 2.83f, 2.84f, 2.86f, 2.87f,
+        2.88f, 2.9f, 2.91f, 2.92f, 2.99f, 3.0f, 3.01f, 3.03f, 3.04f, 3.05f, 3.07f, 3.08f, 3.15f, 3.16f, 3.18f,
+        3.19f, 3.21f, 3.22f, 3.23f, 3.25f, 3.26f, 3.34f, 3.35f, 3.37f, 3.38f, 3.4f, 3.41f, 3.43f, 3.44f, 3.46f,
+        3.53f, 3.55f, 3.57f, 3.58f, 3.6f, 3.61f, 3.63f, 3.65f, 3.66f, 3.74f, 3.76f, 3.78f, 3.79f, 3.81f, 3.83f,
+        3.85f, 3.86f, 3.88f, 3.9f, 3.98f, 4.0f, 4.02f, 4.04f, 4.06f, 4.07f, 4.09f, 4.11f, 4.13f, 4.15f, 4.24f,
+        4.26f, 4.28f, 4.3f, 4.32f, 4.34f, 4.35f, 4.37f, 4.39f, 4.41f
+    };
+
+    // 단계 안 행동 순서(step 0..9: 서브레벨 레벨업 → 마지막 행은 진화) × 원석 슬롯 0..4.
     private static readonly int[] PickaxeCostPattern =
     {
-        2, 0, 0, 0, 0,
-        4, 2, 0, 0, 0,
-        3, 3, 1, 0, 0,
-        3, 3, 2, 1, 0,
-        5, 4, 3, 1, 1
+        1, 0, 0, 0, 0,
+        2, 1, 0, 0, 0,
+        2, 1, 1, 0, 0,
+        3, 2, 1, 0, 0,
+        3, 2, 1, 1, 0,
+        4, 2, 2, 1, 0,
+        4, 3, 2, 1, 1,
+        5, 3, 2, 1, 1,
+        5, 4, 3, 2, 1,
+        6, 4, 3, 2, 1
     };
 
-    private static readonly float[] PickaxeTierCostMultipliers = { 1f, 1.35f, 1.8f, 2.4f, 3.2f, 4.2f };
+    private static readonly float[] PickaxeTierCostMultipliers = { 1f, 1.12f, 1.26f, 1.42f, 1.6f, 1.8f };
 
-    // Pickaxes 폴더의 pickaxe_01..30을 파일명 순으로 30칸에 연결한다.
+    // Pickaxes 폴더의 pickaxe_01..30을 파일명 순으로 30단계 칸에 연결한다(단계당 1장, 진화할 때만 스프라이트 변경).
     private static Sprite[] LoadPickaxeSprites()
     {
         if (!AssetDatabase.IsValidFolder(PickaxesSpriteFolder))
         {
-            Warn($"곡괭이 스프라이트 폴더({PickaxesSpriteFolder})가 없어 레벨별 외형은 비워 둡니다.");
+            Warn($"곡괭이 스프라이트 폴더({PickaxesSpriteFolder})가 없어 단계별 외형은 비워 둡니다.");
             return null;
         }
 
@@ -1700,13 +1732,13 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         sprites.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
-        var result = new Sprite[PickaxeDataSO.MaxLevel];
+        var result = new Sprite[PickaxeDataSO.StageCount];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = i < sprites.Count ? sprites[i].Sprite : null;
         }
 
-        if (sprites.Count < PickaxeDataSO.MaxLevel)
+        if (sprites.Count < PickaxeDataSO.StageCount)
         {
             Warn($"곡괭이 스프라이트가 {sprites.Count}장뿐입니다(30장 필요). 찾은 순서대로 채웠습니다.");
         }
@@ -1892,68 +1924,68 @@ public static class MineMineV4AllInOneSetupTool
             new CostDraft[0],
             new[]
             {
-                new OreSeed("OreData_Stone_Gravel", "stone_gravel", "자갈", "stone_01_gravel", 3, 1, 45f),
-                new OreSeed("OreData_Stone_Pebble", "stone_pebble", "조약돌", "stone_02_pebble", 4, 2, 25f),
-                new OreSeed("OreData_Stone_Granite", "stone_granite", "화강암", "stone_03_granite", 5, 4, 16f),
-                new OreSeed("OreData_Stone_CopperShard", "stone_copper", "구리 조각", "stone_04_copper", 7, 8, 9f),
-                new OreSeed("OreData_Stone_IronOre", "stone_iron", "철 원석", "stone_05_iron", 10, 15, 5f),
+                new OreSeed("OreData_Stone_Gravel", "stone_gravel", "자갈", "stone_01_gravel", 3, 1, 45f, MasteryStatType.DamagePercent, 0.003f),
+                new OreSeed("OreData_Stone_Pebble", "stone_pebble", "조약돌", "stone_02_pebble", 4, 2, 25f, MasteryStatType.AttackSpeed, 0.002f),
+                new OreSeed("OreData_Stone_Granite", "stone_granite", "화강암", "stone_03_granite", 5, 4, 16f, MasteryStatType.RangePercent, 0.002f),
+                new OreSeed("OreData_Stone_CopperShard", "stone_copper", "구리 조각", "stone_04_copper", 7, 8, 9f, MasteryStatType.ValueMultiplier, 0.003f),
+                new OreSeed("OreData_Stone_IronOre", "stone_iron", "철 원석", "stone_05_iron", 10, 15, 5f, MasteryStatType.DroneDamagePercent, 0.004f),
             },
-            new OreSeed("OreData_Stone_QuartzCore", "stone_quartz_core", "거대 석영 핵", "stone_06_rare_quartz", 10, 25, 0f)),
+            new OreSeed("OreData_Stone_QuartzCore", "stone_quartz_core", "거대 석영 핵", "stone_06_rare_quartz", 10, 25, 0f, MasteryStatType.FinalDamagePercent, 0.008f)),
         new ZoneDraft("MineZone_CoalMine", "coal_mine", "석탄 탄광", 500, 0x1E1B18, "02-coal", "entrance_coal.png", "floor_coal.png",
             new[] { new CostDraft("stone_gravel", 12), new CostDraft("stone_pebble", 8), new CostDraft("stone_granite", 5), new CostDraft("stone_copper", 3), new CostDraft("stone_iron", 1) },
             new[]
             {
-                new OreSeed("OreData_Coal_ScorchedStone", "coal_scorched", "그을린 돌", "coal_01_charred_stone", 8, 3, 45f),
-                new OreSeed("OreData_Coal_Lignite", "coal_lignite", "갈탄", "coal_02_lignite", 10, 5, 25f),
-                new OreSeed("OreData_Coal_Bituminous", "coal_bituminous", "석탄", "coal_03_coal", 13, 10, 16f),
-                new OreSeed("OreData_Coal_Graphite", "coal_graphite", "흑연", "coal_04_graphite", 18, 20, 9f),
-                new OreSeed("OreData_Coal_Anthracite", "coal_anthracite", "무연탄", "coal_05_anthracite", 25, 38, 5f),
+                new OreSeed("OreData_Coal_ScorchedStone", "coal_scorched", "그을린 돌", "coal_01_charred_stone", 8, 3, 45f, MasteryStatType.DamagePercent, 0.005f),
+                new OreSeed("OreData_Coal_Lignite", "coal_lignite", "갈탄", "coal_02_lignite", 10, 5, 25f, MasteryStatType.AttackSpeed, 0.004f),
+                new OreSeed("OreData_Coal_Bituminous", "coal_bituminous", "석탄", "coal_03_coal", 13, 10, 16f, MasteryStatType.CritChance, 0.001f),
+                new OreSeed("OreData_Coal_Graphite", "coal_graphite", "흑연", "coal_04_graphite", 18, 20, 9f, MasteryStatType.ValueMultiplier, 0.005f),
+                new OreSeed("OreData_Coal_Anthracite", "coal_anthracite", "무연탄", "coal_05_anthracite", 25, 38, 5f, MasteryStatType.DroneAttackSpeedPercent, 0.005f),
             },
-            new OreSeed("OreData_Coal_SunDiamond", "coal_sun_diamond", "태양 다이아", "coal_06_rare_sun_diamond", 25, 63, 0f)),
+            new OreSeed("OreData_Coal_SunDiamond", "coal_sun_diamond", "태양 다이아", "coal_06_rare_sun_diamond", 25, 63, 0f, MasteryStatType.FinalDamagePercent, 0.012f)),
         new ZoneDraft("MineZone_IronSilverMine", "iron_silver_mine", "철·은 광산", 2500, 0x1B222C, "03-iron", "entrance_iron.png", "floor_iron.png",
             new[] { new CostDraft("coal_scorched", 12), new CostDraft("coal_lignite", 8), new CostDraft("coal_bituminous", 5), new CostDraft("coal_graphite", 3), new CostDraft("coal_anthracite", 2) },
             new[]
             {
-                new OreSeed("OreData_IronSilver_Dolomite", "iron_dolomite", "백운암", "iron_01_dolomite", 18, 6, 45f),
-                new OreSeed("OreData_IronSilver_IronOre", "iron_ore", "철광석", "iron_02_iron_ore", 24, 12, 25f),
-                new OreSeed("OreData_IronSilver_Nickel", "iron_nickel", "니켈", "iron_03_nickel", 30, 24, 16f),
-                new OreSeed("OreData_IronSilver_SilverOre", "iron_silver_ore", "은광석", "iron_04_silver", 42, 48, 9f),
-                new OreSeed("OreData_IronSilver_MithrilShard", "iron_mithril", "미스릴 조각", "iron_05_mithril", 60, 90, 5f),
+                new OreSeed("OreData_IronSilver_Dolomite", "iron_dolomite", "백운암", "iron_01_dolomite", 18, 6, 45f, MasteryStatType.DamagePercent, 0.008f),
+                new OreSeed("OreData_IronSilver_IronOre", "iron_ore", "철광석", "iron_02_iron_ore", 24, 12, 25f, MasteryStatType.AttackSpeed, 0.006f),
+                new OreSeed("OreData_IronSilver_Nickel", "iron_nickel", "니켈", "iron_03_nickel", 30, 24, 16f, MasteryStatType.RangePercent, 0.004f),
+                new OreSeed("OreData_IronSilver_SilverOre", "iron_silver_ore", "은광석", "iron_04_silver", 42, 48, 9f, MasteryStatType.ValueMultiplier, 0.008f),
+                new OreSeed("OreData_IronSilver_MithrilShard", "iron_mithril", "미스릴 조각", "iron_05_mithril", 60, 90, 5f, MasteryStatType.DroneDamagePercent, 0.01f),
             },
-            new OreSeed("OreData_IronSilver_MoonlightPlatinum", "iron_platinum", "월광 백금", "iron_06_rare_moon_platinum", 60, 150, 0f)),
+            new OreSeed("OreData_IronSilver_MoonlightPlatinum", "iron_platinum", "월광 백금", "iron_06_rare_moon_platinum", 60, 150, 0f, MasteryStatType.FinalDamagePercent, 0.018f)),
         new ZoneDraft("MineZone_CrystalMine", "crystal_mine", "수정 동굴", 12000, 0x1E1930, "04-crystal", "entrance_crystal.png", "floor_crystal.png",
             new[] { new CostDraft("iron_dolomite", 14), new CostDraft("iron_ore", 10), new CostDraft("iron_nickel", 6), new CostDraft("iron_silver_ore", 4), new CostDraft("iron_mithril", 2) },
             new[]
             {
-                new OreSeed("OreData_Crystal_ClearQuartz", "crystal_clear_quartz", "투명 석영", "crystal_01_clear_quartz", 45, 14, 45f),
-                new OreSeed("OreData_Crystal_Amethyst", "crystal_amethyst", "자수정", "crystal_02_amethyst", 60, 28, 25f),
-                new OreSeed("OreData_Crystal_BlueJade", "crystal_blue_jade", "청옥", "crystal_03_sapphire", 75, 56, 16f),
-                new OreSeed("OreData_Crystal_Jade", "crystal_jade", "비취", "crystal_04_jade", 105, 112, 9f),
-                new OreSeed("OreData_Crystal_Adamantite", "crystal_adamantite", "아다만타이트", "crystal_05_adamantite", 150, 210, 5f),
+                new OreSeed("OreData_Crystal_ClearQuartz", "crystal_clear_quartz", "투명 석영", "crystal_01_clear_quartz", 45, 14, 45f, MasteryStatType.DamagePercent, 0.012f),
+                new OreSeed("OreData_Crystal_Amethyst", "crystal_amethyst", "자수정", "crystal_02_amethyst", 60, 28, 25f, MasteryStatType.AttackSpeed, 0.009f),
+                new OreSeed("OreData_Crystal_BlueJade", "crystal_blue_jade", "청옥", "crystal_03_sapphire", 75, 56, 16f, MasteryStatType.CritChance, 0.002f),
+                new OreSeed("OreData_Crystal_Jade", "crystal_jade", "비취", "crystal_04_jade", 105, 112, 9f, MasteryStatType.ValueMultiplier, 0.012f),
+                new OreSeed("OreData_Crystal_Adamantite", "crystal_adamantite", "아다만타이트", "crystal_05_adamantite", 150, 210, 5f, MasteryStatType.DroneCritPercent, 0.003f),
             },
-            new OreSeed("OreData_Crystal_NebulaCrystal", "crystal_nebula", "성운 크리스탈", "crystal_06_rare_nebula_crystal", 150, 350, 0f)),
+            new OreSeed("OreData_Crystal_NebulaCrystal", "crystal_nebula", "성운 크리스탈", "crystal_06_rare_nebula_crystal", 150, 350, 0f, MasteryStatType.FinalDamagePercent, 0.025f)),
         new ZoneDraft("MineZone_MagmaDepths", "magma_depths", "마그마 심층", 60000, 0x2B1618, "05-magma", "entrance_magma.png", "floor_magma.png",
             new[] { new CostDraft("crystal_clear_quartz", 16), new CostDraft("crystal_amethyst", 12), new CostDraft("crystal_blue_jade", 8), new CostDraft("crystal_jade", 5), new CostDraft("crystal_adamantite", 3) },
             new[]
             {
-                new OreSeed("OreData_Magma_Basalt", "magma_basalt", "현무암", "magma_01_basalt", 120, 35, 45f),
-                new OreSeed("OreData_Magma_Sulfur", "magma_sulfur", "유황", "magma_02_sulfur", 160, 70, 25f),
-                new OreSeed("OreData_Magma_Hematite", "magma_hematite", "적철석", "magma_03_hematite", 200, 140, 16f),
-                new OreSeed("OreData_Magma_Obsidian", "magma_obsidian", "흑요석", "magma_04_obsidian", 280, 280, 9f),
-                new OreSeed("OreData_Magma_RubyRough", "magma_ruby", "루비 원석", "magma_05_ruby", 400, 525, 5f),
+                new OreSeed("OreData_Magma_Basalt", "magma_basalt", "현무암", "magma_01_basalt", 120, 35, 45f, MasteryStatType.DamagePercent, 0.018f),
+                new OreSeed("OreData_Magma_Sulfur", "magma_sulfur", "유황", "magma_02_sulfur", 160, 70, 25f, MasteryStatType.AttackSpeed, 0.013f),
+                new OreSeed("OreData_Magma_Hematite", "magma_hematite", "적철석", "magma_03_hematite", 200, 140, 16f, MasteryStatType.CritDamagePercent, 0.012f),
+                new OreSeed("OreData_Magma_Obsidian", "magma_obsidian", "흑요석", "magma_04_obsidian", 280, 280, 9f, MasteryStatType.ValueMultiplier, 0.016f),
+                new OreSeed("OreData_Magma_RubyRough", "magma_ruby", "루비 원석", "magma_05_ruby", 400, 525, 5f, MasteryStatType.DroneDamagePercent, 0.018f),
             },
-            new OreSeed("OreData_Magma_FlameHeart", "magma_flame_heart", "화염의 심장", "magma_06_rare_flame_heart", 400, 875, 0f)),
+            new OreSeed("OreData_Magma_FlameHeart", "magma_flame_heart", "화염의 심장", "magma_06_rare_flame_heart", 400, 875, 0f, MasteryStatType.FinalDamagePercent, 0.035f)),
         new ZoneDraft("MineZone_AncientRuins", "ancient_ruins", "고대 유적", 300000, 0x132629, "06-ancient", "entrance_ancient.png", "floor_ancient.png",
             new[] { new CostDraft("magma_basalt", 20), new CostDraft("magma_sulfur", 14), new CostDraft("magma_hematite", 10), new CostDraft("magma_obsidian", 6), new CostDraft("magma_ruby", 4) },
             new[]
             {
-                new OreSeed("OreData_Ancient_Sandstone", "ancient_sandstone", "사암", "ancient_01_sandstone", 300, 90, 45f),
-                new OreSeed("OreData_Ancient_BronzeFragment", "ancient_bronze", "청동 파편", "ancient_02_bronze", 400, 180, 25f),
-                new OreSeed("OreData_Ancient_GoldOre", "ancient_gold", "금광석", "ancient_03_gold", 500, 360, 16f),
-                new OreSeed("OreData_Ancient_Orichalcum", "ancient_orichalcum", "오리할콘", "ancient_04_orichalcum", 700, 720, 9f),
-                new OreSeed("OreData_Ancient_AetherCrystal", "ancient_aether", "에테르 결정", "ancient_05_ether", 1000, 1350, 5f),
+                new OreSeed("OreData_Ancient_Sandstone", "ancient_sandstone", "사암", "ancient_01_sandstone", 300, 90, 45f, MasteryStatType.DamagePercent, 0.025f),
+                new OreSeed("OreData_Ancient_BronzeFragment", "ancient_bronze", "청동 파편", "ancient_02_bronze", 400, 180, 25f, MasteryStatType.AttackSpeed, 0.018f),
+                new OreSeed("OreData_Ancient_GoldOre", "ancient_gold", "금광석", "ancient_03_gold", 500, 360, 16f, MasteryStatType.CritDamagePercent, 0.025f),
+                new OreSeed("OreData_Ancient_Orichalcum", "ancient_orichalcum", "오리할콘", "ancient_04_orichalcum", 700, 720, 9f, MasteryStatType.ValueMultiplier, 0.022f),
+                new OreSeed("OreData_Ancient_AetherCrystal", "ancient_aether", "에테르 결정", "ancient_05_ether", 1000, 1350, 5f, MasteryStatType.DroneDamagePercent, 0.025f),
             },
-            new OreSeed("OreData_Ancient_Core", "ancient_core", "고대 코어", "ancient_06_rare_ancient_core", 1000, 2250, 0f)),
+            new OreSeed("OreData_Ancient_Core", "ancient_core", "고대 코어", "ancient_06_rare_ancient_core", 1000, 2250, 0f, MasteryStatType.FinalDamagePercent, 0.05f)),
     };
 
     private static void EnsureContent(out MineZoneSO[] zones, out OreDataSO[] ores)
@@ -2025,8 +2057,9 @@ public static class MineMineV4AllInOneSetupTool
         changed |= SetFloat(so, "_spawnWeight", seed.SpawnWeight, path);
         changed |= SetBool(so, "_isRareEvent", isRare, path);
         changed |= SetInt(so, "_masteryXpPerLevel", isRare ? 5 : 3, path);
-        changed |= SetInt(so, "_masteryStatType", (int)(isRare ? MasteryStatType.Luck : MasteryStatType.None), path);
-        changed |= SetFloat(so, "_masteryBonusPerLevel", isRare ? 0.02f : 0f, path);
+        // v4.1: 확정된 도감 원석 36종 능력치(레벨당 %). 36종 모두 표에 따라 자동 주입한다.
+        changed |= SetInt(so, "_masteryStatType", (int)seed.MasteryStat, path);
+        changed |= SetFloat(so, "_masteryBonusPerLevel", seed.MasteryBonus, path);
         changed |= SetObject(so, "_closeUpSprite", isRare ? gem : null, path);
         if (changed)
         {
@@ -2566,6 +2599,8 @@ public static class MineMineV4AllInOneSetupTool
         RectTransform canvasRect = (RectTransform)canvasObject.transform;
 
         HudView hud = BuildHud(canvasRect);
+        // v4.1: HUD 좌하단 UI 가방 아이콘을 픽업 비행 목적지로 연결한다.
+        RectTransform hudBagTarget = hud.transform.Find("BagTarget") as RectTransform;
         ResultPopupView result = BuildResult(canvasRect);
         HubView hub = BuildHub(canvasRect, skills, out EncyclopediaView encyclopedia, out PickaxeView pickaxeView);
         RareEventView rare = BuildRareOverlay(canvasRect);
@@ -2581,6 +2616,7 @@ public static class MineMineV4AllInOneSetupTool
         var bootSo = new SerializedObject(bootstrap);
         bootSo.Update();
         SetObject(bootSo, "_hudView", hud, "GameBootstrap");
+        SetObject(bootSo, "_uiBagTarget", hudBagTarget, "GameBootstrap");
         SetObject(bootSo, "_resultPopupView", result, "GameBootstrap");
         SetObject(bootSo, "_hubView", hub, "GameBootstrap");
         SetObject(bootSo, "_pickaxeView", pickaxeView, "GameBootstrap");
@@ -2623,16 +2659,20 @@ public static class MineMineV4AllInOneSetupTool
         SetDisabledTint(pauseButton);
         EnsureChildIcon(pauseRect, "Icon", Center, Vector2.zero, new Vector2(44f, 44f), s_IconPause);
 
-        // 좌하단: BagTarget(가방 아이콘 + 보유 핵심 원석 요약) — 기존 우상단 골드 삭제
+        // 좌하단: 가방 아이콘(BagTarget)만 깔끔하게 표시. 픽업이 이 RectTransform의 스크린 중심으로 날아간다.
         RectTransform bag = EnsureRect(root, "BagTarget", out _);
-        SetRect(bag, BottomLeft, new Vector2(190f, 86f), new Vector2(360f, 124f));
-        EnsureImage(bag, new Color(0.04f, 0.06f, 0.10f, 0.72f), false);
-        EnsureChildIcon(bag, "BagIcon", LeftMiddle, new Vector2(58f, 0f), new Vector2(88f, 88f), s_IconBag);
-        Text summary = EnsureText(bag, "OreSummaryText", 19, LeftMiddle, new Vector2(228f, 0f), new Vector2(236f, 104f), "보유 원석 0", TextAnchor.MiddleLeft);
+        SetRect(bag, BottomLeft, new Vector2(64f, 64f), new Vector2(96f, 96f));
+        Image bagImage = EnsureImage(bag, Color.white, false);
+        if (!UiSkin.ApplyIcon(bagImage, s_IconBag))
+        {
+            bagImage.color = ClearColor;
+            bagImage.enabled = false;
+        }
 
-        // 우하단: Auto Run 토글
-        Button autoRun = CreateSkinnedButton(root, "AutoRunButton", BottomRight, new Vector2(-160f, 64f), new Vector2(250f, 58f),
-            "Auto Run: OFF", 19, SkinKind.Secondary, out Text autoLabel, "AutoRunLabel");
+        // 우상단: Auto Run 토글 — 일시정지 버튼 바로 좌측에 나란히(16:9·4:3 모두 안전).
+        // PauseButton: TopRight (-64, -52), 72×72 → 왼쪽 경계 -100. 12px 간격 두고 폭 210 버튼을 놓는다.
+        Button autoRun = CreateSkinnedButton(root, "AutoRunButton", TopRight, new Vector2(-217f, -52f), new Vector2(210f, 58f),
+            "Auto Run: OFF", 18, SkinKind.Secondary, out Text autoLabel, "AutoRunLabel");
 
         // 중앙 일시정지 팝업(화면을 전체 덮지 않는 작은 패널, ui_panel_frame)
         RectTransform pausePopup = EnsureRect(root, "PausePopup", out _);
@@ -2653,7 +2693,6 @@ public static class MineMineV4AllInOneSetupTool
         SetRef(so, "_oreCountText", oreCount);
         SetRef(so, "_levelText", level);
         SetRef(so, "_xpText", xpText);
-        SetRef(so, "_oreSummaryText", summary);
         SetRef(so, "_xpBarFill", xpFill);
         SetRef(so, "_pauseButton", pauseButton);
         SetRef(so, "_autoRunButton", autoRun);
@@ -3098,13 +3137,10 @@ public static class MineMineV4AllInOneSetupTool
             texts[i] = label;
         }
 
-        // 연결선은 HubView가 SO 선행 관계로 만든다. 항상 첫 자식(빈 컨테이너)으로 둔다.
+        // 연결선은 HubView가 SO 선행 관계로 만든다. 항상 첫 자식(빈 컨테이너)으로 두고 패널 전체에 스트레치한다.
+        // (컨테이너 피벗 = 패널 중심 → HubView가 노드 중심을 InverseTransformPoint로 컨테이너 로컬 좌표에 그대로 배치)
         RectTransform linesRoot = EnsureRect(panel, "SkillLines", out _);
-        linesRoot.anchorMin = Top;
-        linesRoot.anchorMax = Top;
-        linesRoot.pivot = new Vector2(0.5f, 1f);
-        linesRoot.anchoredPosition = Vector2.zero;
-        linesRoot.sizeDelta = Vector2.zero;
+        StretchInParent(linesRoot);
         linesRoot.SetAsFirstSibling();
 
         Text badge = EnsureTopLeftText(panel, "SkillPointsBadgeText", 20, new Vector2(200f, -42f), new Vector2(460f, 40f), "남은 스킬 포인트: 0 SP", TextAnchor.MiddleLeft, true);
@@ -3129,9 +3165,9 @@ public static class MineMineV4AllInOneSetupTool
         Image pickaxeImage = EnsureImage(imageRect, Color.white, false);
         pickaxeImage.preserveAspect = true;
         pickaxeImage.enabled = false;
-        Text levelTitle = EnsureText(panel, "LevelTitleText", 26, Center, new Vector2(-540f, -120f), new Vector2(560f, 44f), "Lv 1", TextAnchor.MiddleCenter, true);
+        Text levelTitle = EnsureText(panel, "LevelTitleText", 26, Center, new Vector2(-540f, -120f), new Vector2(560f, 44f), "1단계 곡괭이 · Lv 1 / 3", TextAnchor.MiddleCenter, true);
         Text statsText = EnsureText(panel, "StatsText", 24, Center, new Vector2(-540f, -230f), new Vector2(560f, 130f), "공격력 1\n공속 2/s\n범위 1.15");
-        Text traitsText = EnsureText(panel, "TraitsText", 20, Center, new Vector2(-540f, -350f), new Vector2(560f, 80f), "특성", TextAnchor.MiddleCenter);
+        Text traitsText = EnsureText(panel, "TraitsText", 20, Center, new Vector2(-540f, -350f), new Vector2(560f, 80f), "특성: 나무·돌 · 다음 진화까지 2레벨 남음", TextAnchor.MiddleCenter);
         traitsText.color = MutedTextColor;
 
         // 바로 붙여서 우측: 필요 원석 세로 1열(최대 5줄) — [원석 이미지] 이름 · 보유 / 필요
@@ -3310,9 +3346,15 @@ public static class MineMineV4AllInOneSetupTool
         var so = new SerializedObject(view);
         so.Update();
 
-        Text summary = EnsureText(panel, "SummaryText", 20, TopRight, new Vector2(-420f, -44f), new Vector2(420f, 40f),
-            "발견 0/36 · 레벨업 가능 0", TextAnchor.MiddleRight);
+        // 상단 헤더: 발견률 % + 게이지 바(‘레벨업 가능’ 문구는 넣지 않는다).
+        Text summary = EnsureText(panel, "SummaryText", 20, TopRight, new Vector2(-700f, -42f), new Vector2(400f, 36f),
+            "발견 0% (0 / 36)", TextAnchor.MiddleRight);
         summary.color = MutedTextColor;
+
+        RectTransform discoveryTrack = EnsureRect(panel, "DiscoveryTrack", out _);
+        SetRect(discoveryTrack, TopRight, new Vector2(-280f, -44f), new Vector2(420f, 16f));
+        EnsureImage(discoveryTrack, TrackColor, false);
+        Image discoveryFill = EnsuredFilledImage(EnsureRect(discoveryTrack, "DiscoveryFill", out _), XpFillColor);
 
         const int cellCount = 36;
         var cellRoots = new GameObject[cellCount];
@@ -3320,6 +3362,8 @@ public static class MineMineV4AllInOneSetupTool
         var nameTexts = new Text[cellCount];
         var levelTexts = new Text[cellCount];
         var progressTexts = new Text[cellCount];
+        var statTexts = new Text[cellCount];
+        var statCurrentTexts = new Text[cellCount];
         var gaugeFills = new Image[cellCount];
         var levelUpButtons = new Button[cellCount];
         var levelUpLabels = new Text[cellCount];
@@ -3329,34 +3373,43 @@ public static class MineMineV4AllInOneSetupTool
             int column = i % 6;
             int row = i / 6;
             float x = 187f + column * 288f;
-            float y = -(162f + row * 116f);
+            // 카드 높이 114, 세로 간격 125 → 6행 하단 -847, 하단 [모두 레벨업] 버튼(위 856)과 9px 여유.
+            float y = -(165f + row * 125f);
 
             RectTransform cell = EnsureRect(panel, $"OreCell{i}", out _);
-            SetRect(cell, TopLeft, new Vector2(x, y), new Vector2(278f, 108f));
+            SetRect(cell, TopLeft, new Vector2(x, y), new Vector2(278f, 114f));
             EnsureImage(cell, CardColor, false);
 
             // 원석(*_gem) 이미지
-            Image gem = EnsureChildImage(cell, "Gem", TopLeft, new Vector2(44f, -54f), new Vector2(76f, 76f), Color.white, false);
+            Image gem = EnsureChildImage(cell, "Gem", TopLeft, new Vector2(42f, -50f), new Vector2(64f, 64f), Color.white, false);
             gem.preserveAspect = true;
             gem.enabled = false;
 
-            Text nameText = EnsureTopLeftText(cell, "NameText", 16, new Vector2(88f, -6f), new Vector2(186f, 24f), string.Empty, TextAnchor.MiddleLeft, true);
-            Text progressText = EnsureTopLeftText(cell, "ProgressText", 14, new Vector2(88f, -30f), new Vector2(86f, 20f), "0/0", TextAnchor.MiddleLeft);
-            Text levelText = EnsureTopLeftText(cell, "LevelText", 14, new Vector2(176f, -30f), new Vector2(96f, 20f), "Lv 0", TextAnchor.MiddleRight);
+            Text nameText = EnsureTopLeftText(cell, "NameText", 15, new Vector2(80f, -4f), new Vector2(122f, 22f), string.Empty, TextAnchor.MiddleLeft, true);
+            Text levelText = EnsureTopLeftText(cell, "LevelText", 13, new Vector2(200f, -4f), new Vector2(72f, 22f), "Lv 0", TextAnchor.MiddleRight);
             levelText.color = MutedTextColor;
+            // 원석 능력치 효과(예: 공격력 +0.3%/Lv)와 현재 누적 수치(예: 현재 +0.9%).
+            Text statText = EnsureTopLeftText(cell, "StatText", 12, new Vector2(80f, -24f), new Vector2(192f, 18f), "-", TextAnchor.MiddleLeft);
+            statText.color = BadgeTextColor;
+            Text statCurrentText = EnsureTopLeftText(cell, "CurrentText", 12, new Vector2(80f, -42f), new Vector2(110f, 18f), string.Empty, TextAnchor.MiddleLeft);
+            statCurrentText.color = MutedTextColor;
+            StyleText(statCurrentText, 12, TextAnchor.MiddleLeft, false, 9, 12, true);
+            Text progressText = EnsureTopLeftText(cell, "ProgressText", 12, new Vector2(186f, -42f), new Vector2(86f, 18f), "0/0", TextAnchor.MiddleRight);
+            progressText.color = MutedTextColor;
+            StyleText(progressText, 12, TextAnchor.MiddleRight, false, 9, 12, true);
 
             // 진행 게이지(현재/필요)
             RectTransform track = EnsureRect(cell, "GaugeTrack", out _);
             track.anchorMin = track.anchorMax = TopLeft;
             track.pivot = Center;
-            track.anchoredPosition = new Vector2(179f, -58f);
-            track.sizeDelta = new Vector2(186f, 10f);
+            track.anchoredPosition = new Vector2(175f, -64f);
+            track.sizeDelta = new Vector2(192f, 8f);
             EnsureImage(track, TrackColor, false);
             Image fill = EnsuredFilledImage(EnsureRect(track, "GaugeFill", out _), XpFillColor);
 
             // 가득 차면 나타나는 [레벨업!] 버튼
-            Button levelUp = CreateSkinnedButton(cell, "LevelUpButton", TopLeft, new Vector2(179f, -86f), new Vector2(186f, 38f),
-                "레벨업!", 15, SkinKind.Primary, out Text levelUpLabel, "Label", true);
+            Button levelUp = CreateSkinnedButton(cell, "LevelUpButton", TopLeft, new Vector2(175f, -95f), new Vector2(192f, 30f),
+                "레벨업!", 13, SkinKind.Primary, out Text levelUpLabel, "Label", true);
             levelUp.gameObject.SetActive(false);
 
             cellRoots[i] = cell.gameObject;
@@ -3364,6 +3417,8 @@ public static class MineMineV4AllInOneSetupTool
             nameTexts[i] = nameText;
             levelTexts[i] = levelText;
             progressTexts[i] = progressText;
+            statTexts[i] = statText;
+            statCurrentTexts[i] = statCurrentText;
             gaugeFills[i] = fill;
             levelUpButtons[i] = levelUp;
             levelUpLabels[i] = levelUpLabel;
@@ -3377,10 +3432,13 @@ public static class MineMineV4AllInOneSetupTool
         SetArray(so, "_nameTexts", nameTexts);
         SetArray(so, "_levelTexts", levelTexts);
         SetArray(so, "_progressTexts", progressTexts);
+        SetArray(so, "_statTexts", statTexts);
+        SetArray(so, "_statCurrentTexts", statCurrentTexts);
         SetArray(so, "_gaugeFills", gaugeFills);
         SetArray(so, "_levelUpButtons", levelUpButtons);
         SetArray(so, "_levelUpLabels", levelUpLabels);
         SetRef(so, "_summaryText", summary);
+        SetRef(so, "_discoveryGaugeFill", discoveryFill);
         SetRef(so, "_levelUpAllButton", allButton);
         SetRef(so, "_levelUpAllText", allLabel);
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -3775,8 +3833,12 @@ public static class MineMineV4AllInOneSetupTool
         public readonly int MaxHp;
         public readonly int Value;
         public readonly float SpawnWeight;
+        // v4.1 도감 원석 능력치(레벨당 증가, %는 비율 0.003 = +0.3%/Lv).
+        public readonly MasteryStatType MasteryStat;
+        public readonly float MasteryBonus;
 
-        public OreSeed(string assetName, string id, string displayName, string artStem, int maxHp, int value, float spawnWeight)
+        public OreSeed(string assetName, string id, string displayName, string artStem, int maxHp, int value, float spawnWeight,
+            MasteryStatType masteryStat, float masteryBonus)
         {
             AssetName = assetName;
             Id = id;
@@ -3785,6 +3847,8 @@ public static class MineMineV4AllInOneSetupTool
             MaxHp = maxHp;
             Value = value;
             SpawnWeight = spawnWeight;
+            MasteryStat = masteryStat;
+            MasteryBonus = masteryBonus;
         }
     }
 

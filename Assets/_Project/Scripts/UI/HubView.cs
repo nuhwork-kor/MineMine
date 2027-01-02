@@ -20,6 +20,7 @@ public enum SkillNodeVisual { Locked, Unlocked, Available, Maxed }
 public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     private const float HiddenSlideOffset = 1.51f;
+    private const float BlockedSwipeMaxViewportFraction = 1f / 3f;
     private const float SkillNodeBorderThickness = 3f;
     private const float ZoneRevealDuration = 0.7f;
     private static readonly Color LockedTint = new Color(0.55f, 0.55f, 0.6f, 1f);
@@ -115,6 +116,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     private Image[] _skillNodeBodies = Array.Empty<Image>();
     private bool _skillVisualsReady;
     private bool _skillLinesBuilt;
+    private bool _skillLinesDirty;
     private int _slideCount;
     private float _displayPosition;
     private float _targetPosition;
@@ -125,6 +127,8 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     private bool _isDragging;
     private float _dragStartLocalX;
     private float _dragLocalDelta;
+    private bool _canStepPrev = true;
+    private bool _canStepNext = true;
     private HubOverlay _openOverlay = HubOverlay.None;
 
     public event Action<int> CarouselStepRequested;
@@ -148,8 +152,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     private struct SkillLine
     {
+        public RectTransform Rect;
         public Image Image;
         public int ParentIndex;
+        public int ChildIndex;
     }
 
     private void Awake()
@@ -417,6 +423,14 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             ApplySlideLayout(GetVisualPosition());
         }
 
+        if (overlay == HubOverlay.Skills)
+        {
+            // 스킬 패널이 실제로 활성화된 뒤 노드 중심 기준으로 연결선을 다시 배치한다.
+            EnsureSkillVisuals();
+            _skillLinesDirty = true;
+            LayoutSkillLines();
+        }
+
         if (changed)
         {
             OverlayChanged?.Invoke(overlay);
@@ -568,10 +582,37 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_carouselViewport, eventData.position,
                 eventData.pressEventCamera, out Vector2 local))
         {
-            _dragLocalDelta = local.x - _dragStartLocalX;
+            float rawDelta = local.x - _dragStartLocalX;
+            _dragLocalDelta = ApplyBlockedSwipeResistance(rawDelta);
             // 손가락을 따라 슬라이드가 바로 움직이도록 드래그 중에는 여기서 레이아웃을 갱신한다.
             ApplySlideLayout(GetVisualPosition());
         }
+    }
+
+    // 미해금 광산 방향으로는 캐러셀 폭의 최대 1/3까지만 밀리고 점점 저항이 세진다(tanh). 넘어가지는 않는다.
+    private float ApplyBlockedSwipeResistance(float rawDelta)
+    {
+        if (_carouselViewport == null || Mathf.Approximately(rawDelta, 0f))
+        {
+            return rawDelta;
+        }
+
+        // 왼쪽으로 끌면(음수) 다음 광산, 오른쪽으로 끌면(양수) 이전 광산 방향이다.
+        bool blocked = rawDelta < 0f ? !_canStepNext : !_canStepPrev;
+        if (!blocked)
+        {
+            return rawDelta;
+        }
+
+        float maxOffset = Mathf.Max(0f, _carouselViewport.rect.width * BlockedSwipeMaxViewportFraction);
+        if (maxOffset <= 0.01f)
+        {
+            return 0f;
+        }
+
+        float magnitude = Mathf.Abs(rawDelta);
+        float resisted = maxOffset * Mathf.Tanh(magnitude / maxOffset);
+        return Mathf.Sign(rawDelta) * resisted;
     }
 
     public void OnEndDrag(PointerEventData eventData)
@@ -589,11 +630,11 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         _lastLaidOutPosition = float.NaN;
 
         int direction = 0;
-        if (dragged > _swipeThreshold)
+        if (dragged > _swipeThreshold && _canStepPrev)
         {
             direction = -1; // 오른쪽으로 끌면 이전 광산
         }
-        else if (dragged < -_swipeThreshold)
+        else if (dragged < -_swipeThreshold && _canStepNext)
         {
             direction = 1; // 왼쪽으로 끌면 다음 광산
         }
@@ -604,14 +645,38 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
         else
         {
+            // 막힌 방향이거나 임계값 미만이면 현재 광산으로 튕겨 돌아간다.
             _targetPosition = Mathf.Round(_targetPosition);
         }
 
         ApplySlideLayout(GetVisualPosition());
     }
 
+    // 현재 광산 기준 이전/다음 슬라이드가 해금되어 있는지 Presenter가 알려 준다.
+    // 막힌 쪽은 화살표 버튼 비활성 + 스와이프를 캐러셀 폭 1/3 지점까지로 제한한다.
+    public void SetCarouselStepAvailability(bool canStepPrev, bool canStepNext)
+    {
+        _canStepPrev = canStepPrev;
+        _canStepNext = canStepNext;
+        if (_prevButton != null && _prevButton.interactable != canStepPrev)
+        {
+            _prevButton.interactable = canStepPrev;
+        }
+
+        if (_nextButton != null && _nextButton.interactable != canStepNext)
+        {
+            _nextButton.interactable = canStepNext;
+        }
+    }
+
     private void Update()
     {
+        // 해상도·캔버스 크기가 바뀌면 스킬 연결선을 노드 중심에 맞춰 다시 그린다.
+        if (_skillLinesDirty && _skillsPanel != null && _skillsPanel.activeInHierarchy)
+        {
+            LayoutSkillLines();
+        }
+
         if (_revealRemaining > 0f)
         {
             _revealRemaining = Mathf.Max(0f, _revealRemaining - Time.unscaledDeltaTime);
@@ -639,6 +704,15 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         ApplySlideLayout(_displayPosition);
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        // 캔버스 리사이즈(16:9 ↔ 4:3, 방향 전환) 시 스킬선을 최신 노드 위치로 다시 맞춘다.
+        if (_skillLinesBuilt)
+        {
+            _skillLinesDirty = true;
+        }
     }
 
     private float GetVisualPosition()
@@ -832,7 +906,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
     }
 
-    // 선행 관계(PrerequisiteIds)와 노드 좌표(UiPosition)만으로 선을 만든다.
+    // 선행 관계(PrerequisiteIds)만으로 선을 만든다.
     // 노드를 추가하거나 선행 관계를 바꿔도 이 코드는 수정할 필요가 없다.
     private void BuildSkillLines()
     {
@@ -842,13 +916,14 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         _skillLinesBuilt = true;
+        _skillLines.Clear();
         int count = Mathf.Min(Mathf.Min(_skillNodes.Length, _skillNodeButtons.Length), _skillNodeTexts.Length);
         if (count <= 0 || _skillsPanel == null)
         {
             return;
         }
 
-        Transform linesRoot = ResolveSkillLinesRoot();
+        RectTransform linesRoot = ResolveSkillLinesRoot();
         if (linesRoot == null)
         {
             return;
@@ -890,9 +965,13 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
                 CreateSkillLine(linesRoot, parentIndex, i, prerequisiteId, node.Id);
             }
         }
+
+        LayoutSkillLines();
     }
 
-    private Transform ResolveSkillLinesRoot()
+    // 선 컨테이너는 패널 전체에 스트레치하고 피벗을 (0.5, 0.5)로 둔다.
+    // 그러면 컨테이너 로컬 원점 = 패널 중심이고, 노드 중심을 InverseTransformPoint로 바꾼 값이 그대로 자식 anchoredPosition이 된다.
+    private RectTransform ResolveSkillLinesRoot()
     {
         if (_skillLinesRoot == null)
         {
@@ -904,19 +983,21 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             var go = new GameObject("SkillLines", typeof(RectTransform));
             _skillLinesRoot = (RectTransform)go.transform;
             _skillLinesRoot.SetParent(_skillsPanel.transform, false);
-            _skillLinesRoot.anchorMin = new Vector2(0.5f, 1f);
-            _skillLinesRoot.anchorMax = new Vector2(0.5f, 1f);
-            _skillLinesRoot.pivot = new Vector2(0.5f, 1f);
-            _skillLinesRoot.anchoredPosition = Vector2.zero;
-            _skillLinesRoot.sizeDelta = Vector2.zero;
         }
 
+        _skillLinesRoot.anchorMin = Vector2.zero;
+        _skillLinesRoot.anchorMax = Vector2.one;
+        _skillLinesRoot.pivot = new Vector2(0.5f, 0.5f);
+        _skillLinesRoot.offsetMin = Vector2.zero;
+        _skillLinesRoot.offsetMax = Vector2.zero;
+        _skillLinesRoot.localRotation = Quaternion.identity;
+        _skillLinesRoot.localScale = Vector3.one;
         // 패널의 첫 자식이어야 노드 카드(뒤 형제) 아래에 그려진다.
         _skillLinesRoot.SetAsFirstSibling();
         return _skillLinesRoot;
     }
 
-    private void CreateSkillLine(Transform linesRoot, int parentIndex, int childIndex, string parentId, string childId)
+    private void CreateSkillLine(RectTransform linesRoot, int parentIndex, int childIndex, string parentId, string childId)
     {
         Button parentButton = _skillNodeButtons[parentIndex];
         Button childButton = _skillNodeButtons[childIndex];
@@ -925,31 +1006,89 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
             return;
         }
 
-        var parentRect = (RectTransform)parentButton.transform;
-        var childRect = (RectTransform)childButton.transform;
-        Vector2 from = parentRect.anchoredPosition;
-        Vector2 to = childRect.anchoredPosition;
-        Vector2 delta = to - from;
-        if (delta.sqrMagnitude < 0.01f)
-        {
-            return;
-        }
-
         var go = new GameObject($"Line_{parentId}_{childId}", typeof(RectTransform), typeof(Image));
         var lineRect = (RectTransform)go.transform;
         lineRect.SetParent(linesRoot, false);
-        // 노드 버튼과 같은 앵커를 써야 anchoredPosition 좌표가 그대로 맞는다.
-        lineRect.anchorMin = childRect.anchorMin;
-        lineRect.anchorMax = childRect.anchorMax;
+        lineRect.anchorMin = new Vector2(0.5f, 0.5f);
+        lineRect.anchorMax = new Vector2(0.5f, 0.5f);
         lineRect.pivot = new Vector2(0.5f, 0.5f);
-        lineRect.anchoredPosition = (from + to) * 0.5f;
-        lineRect.sizeDelta = new Vector2(delta.magnitude, _skillLineThickness);
-        lineRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        lineRect.localRotation = Quaternion.identity;
 
         Image image = go.GetComponent<Image>();
         image.raycastTarget = false;
         image.color = _skillLineLockedColor;
-        _skillLines.Add(new SkillLine { Image = image, ParentIndex = parentIndex });
+        var line = new SkillLine { Rect = lineRect, Image = image, ParentIndex = parentIndex, ChildIndex = childIndex };
+        ApplySkillLineGeometry(line);
+        _skillLines.Add(line);
+    }
+
+    // 노드가 움직이거나 패널 크기가 바뀌어도 항상 두 노드의 실제 RectTransform 중심점을 선 컨테이너 로컬 좌표로 변환해 다시 잇는다.
+    private void LayoutSkillLines()
+    {
+        _skillLinesDirty = false;
+        for (int i = 0; i < _skillLines.Count; i++)
+        {
+            ApplySkillLineGeometry(_skillLines[i]);
+        }
+    }
+
+    private void ApplySkillLineGeometry(SkillLine line)
+    {
+        if (line.Rect == null || line.Image == null || _skillLinesRoot == null || _skillNodeButtons == null ||
+            line.ParentIndex < 0 || line.ParentIndex >= _skillNodeButtons.Length ||
+            line.ChildIndex < 0 || line.ChildIndex >= _skillNodeButtons.Length)
+        {
+            return;
+        }
+
+        Button parentButton = _skillNodeButtons[line.ParentIndex];
+        Button childButton = _skillNodeButtons[line.ChildIndex];
+        if (parentButton == null || childButton == null)
+        {
+            line.Image.enabled = false;
+            return;
+        }
+
+        var parentRect = (RectTransform)parentButton.transform;
+        var childRect = (RectTransform)childButton.transform;
+        if (!TryGetSkillLineGeometry(_skillLinesRoot, parentRect, childRect, out Vector2 midpoint, out float angle, out float length))
+        {
+            line.Image.enabled = false;
+            return;
+        }
+
+        line.Image.enabled = true;
+        line.Rect.sizeDelta = new Vector2(length, _skillLineThickness);
+        line.Rect.anchoredPosition = midpoint;
+        line.Rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+    }
+
+    // 두 노드의 실제 RectTransform 중심(rect.center)을 월드로 올린 뒤 선 컨테이너 로컬 좌표로 변환한다.
+    // 앵커·피벗·부모 계층·캔버스 스케일과 무관하게 중심과 중심을 정확히 잇는다.
+    private static bool TryGetSkillLineGeometry(RectTransform linesRoot, RectTransform parentRect, RectTransform childRect,
+        out Vector2 midpoint, out float angle, out float length)
+    {
+        midpoint = Vector2.zero;
+        angle = 0f;
+        length = 0f;
+        if (linesRoot == null || parentRect == null || childRect == null)
+        {
+            return false;
+        }
+
+        Vector3 fromLocal = linesRoot.InverseTransformPoint(parentRect.TransformPoint(parentRect.rect.center));
+        Vector3 toLocal = linesRoot.InverseTransformPoint(childRect.TransformPoint(childRect.rect.center));
+        float dx = toLocal.x - fromLocal.x;
+        float dy = toLocal.y - fromLocal.y;
+        length = Mathf.Sqrt(dx * dx + dy * dy);
+        if (length < 0.01f)
+        {
+            return false;
+        }
+
+        midpoint = new Vector2((fromLocal.x + toLocal.x) * 0.5f, (fromLocal.y + toLocal.y) * 0.5f);
+        angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+        return true;
     }
 
     private void ApplySkillLineColors(int parentIndex, bool isLearned)

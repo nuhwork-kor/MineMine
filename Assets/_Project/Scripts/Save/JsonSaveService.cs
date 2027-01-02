@@ -65,7 +65,6 @@ public sealed class JsonSaveService
         data.playerXp = Mathf.Max(0, data.playerXp);
         data.skillPoints = Mathf.Max(0, data.skillPoints);
         data.droneLevel = Mathf.Max(0, data.droneLevel);
-        data.pickaxeLevel = Mathf.Clamp(data.pickaxeLevel < 1 ? 1 : data.pickaxeLevel, 1, PickaxeDataSO.MaxLevel);
         // 볼륨 슬라이더 범위(0~1)를 벗어난 값이 저장 파일에 있어도 안전하게 보정한다.
         data.sfxVolume = Mathf.Clamp01(data.sfxVolume);
         data.bgmVolume = Mathf.Clamp01(data.bgmVolume);
@@ -83,7 +82,28 @@ public sealed class JsonSaveService
             MigrateToV2(data);
         }
 
+        if (loadedVersion < 3)
+        {
+            MigrateToV3(data);
+        }
+
+        data.pickaxeStage = Mathf.Clamp(data.pickaxeStage, 0, PickaxeDataSO.StageCount - 1);
+        data.pickaxeSubLevel = Mathf.Clamp(data.pickaxeSubLevel < 1 ? 1 : data.pickaxeSubLevel, 1,
+            PickaxeDataSO.GetMaxSubLevelForStage(data.pickaxeStage));
+        data.pickaxeLevel = data.pickaxeStage + 1;
+
         data.version = SaveData.CurrentVersion;
+    }
+
+    // v2(곡괭이 Lv 1~30) → v3(30단계 × 서브레벨) 1회 마이그레이션.
+    // 기존 레벨은 같은 순서의 단계(StageIndex = level - 1)의 Lv 1로 옮겨 외형·티어 위치를 그대로 보존한다.
+    // 예: v2 Lv 8 → 8단계 곡괭이 Lv 1. (최대 Lv 30 → 30단계 곡괭이 Lv 1, 이후 서브레벨로 계속 성장)
+    private static void MigrateToV3(SaveData data)
+    {
+        int legacyLevel = Mathf.Clamp(data.pickaxeLevel < 1 ? 1 : data.pickaxeLevel, 1, PickaxeDataSO.StageCount);
+        data.pickaxeStage = legacyLevel - 1;
+        data.pickaxeSubLevel = 1;
+        data.pickaxeLevel = legacyLevel;
     }
 
     // v1(골드 경제) → v2(원석 직결 경제) 1회 마이그레이션.

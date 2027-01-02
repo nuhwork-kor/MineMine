@@ -3,10 +3,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// v4 인게임 HUD의 표시와 버튼 클릭 전달만 담당한다. 상태 구독과 문자열 포맷은 HudPresenter가 한다.
-/// - 상단: 남은 시간·광석 수, 좌상단 레벨/XP 바, 우상단 일시정지 버튼(icon_pause).
-/// - 좌하단: BagTarget(가방 아이콘 icon_bag) + 보유 핵심 원석 요약.
-/// - 우하단: Auto Run 토글. (기존 우상단 골드 표시와 Leave Mine 버튼은 일시정지 팝업으로 대체)
+/// v4.1 인게임 HUD의 표시와 버튼 클릭 전달만 담당한다. 상태 구독과 문자열 포맷은 HudPresenter가 한다.
+/// - 상단: 남은 시간·광석 수, 좌상단 레벨/XP 바, 우상단 일시정지 버튼(icon_pause)과 그 바로 좌측 Auto Run 토글.
+/// - 좌하단: 가방 아이콘(BagTarget)만 깔끔하게 표시(광물 목록 텍스트 없음 — 픽업이 이 아이콘으로 날아간다).
 /// - 중앙 일시정지 팝업: 이번 런 진행률 한 줄 + [이어하기]·[재도전]·[환경설정]·[광산 나가기].
 /// Zero-GC 원칙: Update()를 두지 않고, 값이 바뀐 이벤트가 들어오는 시점에만 Text를 갱신한다.
 /// </summary>
@@ -20,7 +19,6 @@ public sealed class HudView : MonoBehaviour
     [SerializeField] private Text _oreCountText;
     [SerializeField] private Text _levelText;
     [SerializeField] private Text _xpText;
-    [SerializeField] private Text _oreSummaryText;
 
     [Header("XP Bar")]
     [SerializeField] private Image _xpBarFill;
@@ -97,12 +95,6 @@ public sealed class HudView : MonoBehaviour
     public void SetAutoRun(bool isEnabled)
     {
         SetText(_autoRunLabel, isEnabled ? "Auto Run: ON" : "Auto Run: OFF");
-    }
-
-    // 좌하단 BagTarget 옆 요약: "보유 원석 N" + 현재 광산 핵심 원석 최대 3종(보유 수).
-    public void SetOreSummary(string text)
-    {
-        SetText(_oreSummaryText, text);
     }
 
     public void SetPauseVisible(bool isVisible)

@@ -3,10 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// v4 곡괭이 업그레이드 창(PickaxePanel)의 표시와 입력 전달만 담당한다.
-/// 좌측: 현재 장착 곡괭이 큰 이미지 + 능력치(공격력·공속·범위) + 특성.
+/// v4.1 곡괭이 업그레이드 창(PickaxePanel)의 표시와 입력 전달만 담당한다.
+/// 좌측: 현재 장착 곡괭이 큰 이미지 + 능력치(공격력·공속·범위) + 특성(단계·서브레벨·진화 안내).
 /// 우측: 필요 원석 세로 1열(최대 5줄, [원석 이미지] 이름 · 보유 / 필요).
-/// 하단: [레벨업] 버튼 — Lv 5·10·15·20·25에서는 ui_button_evolve 스킨 + [진화!].
+/// 하단: [레벨업] 버튼 — 서브레벨이 최대이면 ui_button_evolve 스킨 + [진화!], 최종 최대 레벨이면 MAX.
 /// 문구·비용 계산은 PickaxePresenter가 하고 이 View는 받은 값을 그리기만 한다.
 /// </summary>
 public sealed class PickaxeView : MonoBehaviour
