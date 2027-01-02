@@ -45,6 +45,8 @@ public sealed class GameBootstrap : MonoBehaviour
 
     [Header("Hub UI")]
     [SerializeField] private HubView _hubView;
+    [Tooltip("v4 곡괭이 업그레이드 창(허브 PickaxePanel). 비어 있으면 PickaxePresenter가 경고만 남기고 건너뛴다.")]
+    [SerializeField] private PickaxeView _pickaxeView;
     [SerializeField] private EncyclopediaView _encyclopediaView;
     [SerializeField] private SettingsView _settingsView;
 
@@ -62,6 +64,7 @@ public sealed class GameBootstrap : MonoBehaviour
     private bool _hasRareEvent;
     private HudPresenter _hudPresenter;
     private HubPresenter _hubPresenter;
+    private PickaxePresenter _pickaxePresenter;
     private EncyclopediaPresenter _encyclopediaPresenter;
     private SettingsPresenter _settingsPresenter;
     private RareEventPresenter _rarePresenter;
@@ -88,7 +91,7 @@ public sealed class GameBootstrap : MonoBehaviour
             // 에디터 툴을 아직 돌리지 않은 씬에서도 기본 밸런스로 동작하게 한다(씬/에셋 수정 없음).
             pickaxeData = ScriptableObject.CreateInstance<PickaxeDataSO>();
             _runtimePickaxeData = pickaxeData;
-            Debug.LogWarning("GameBootstrap._pickaxeData가 비어 있어 기본 PickaxeDataSO로 시작합니다. MineMine → Setup v4 Core를 실행하세요.", this);
+            Debug.LogWarning("GameBootstrap._pickaxeData가 비어 있어 기본 PickaxeDataSO로 시작합니다. MineMine → Setup v4 (All-in-One)을 실행하세요.", this);
         }
 
         _pickaxe = new PickaxeService(pickaxeData, _zones, _wallet, _saveData);
@@ -140,7 +143,8 @@ public sealed class GameBootstrap : MonoBehaviour
         _flow.ZoneSelectionChanged += SaveAll;
 
         _hudPresenter = new HudPresenter();
-        _hudPresenter.Initialize(_hudView, _flow, _wallet, _progress, _settings);
+        // 일시정지 팝업 [환경설정]이 같은 SettingsView(⚙ 팝업)를 연다.
+        _hudPresenter.Initialize(_hudView, _flow, _wallet, _progress, _settings, _settingsView);
 
         _resultPopupView.Initialize(_flow);
 
@@ -154,6 +158,8 @@ public sealed class GameBootstrap : MonoBehaviour
         {
             _hubPresenter = new HubPresenter();
             _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
+            _pickaxePresenter = new PickaxePresenter();
+            _pickaxePresenter.Initialize(_pickaxeView, _pickaxe, _wallet, _upgrades, _hubView);
             _encyclopediaPresenter = new EncyclopediaPresenter();
             _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery, _flow.Zones);
             if (_settingsView != null)
@@ -164,7 +170,7 @@ public sealed class GameBootstrap : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("Hub UI가 연결되지 않아 바로 런을 시작합니다. (MineMine → Setup Week 2 UI로 구성)", this);
+            Debug.LogWarning("Hub UI가 연결되지 않아 바로 런을 시작합니다. (MineMine → Setup v4 (All-in-One)으로 구성)", this);
             if (_hubView != null)
             {
                 _hubView.SetVisible(false);
@@ -220,10 +226,11 @@ public sealed class GameBootstrap : MonoBehaviour
         _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
             _droneController, _bombService, _zones, _saveData, _hasRareEvent ? _rareEventController : null);
         _settings.Reapply();
-        _hudPresenter?.Initialize(_hudView, _flow, _wallet, _progress, _settings);
+        _hudPresenter?.Initialize(_hudView, _flow, _wallet, _progress, _settings, _settingsView);
         if (_hubPresenter != null)
         {
             _hubPresenter.Initialize(_hubView, _flow, _wallet, _progress, _upgrades);
+            _pickaxePresenter?.Initialize(_pickaxeView, _pickaxe, _wallet, _upgrades, _hubView);
             _encyclopediaPresenter.Initialize(_encyclopediaView, _mastery, _flow.Zones);
         }
     }
@@ -304,6 +311,7 @@ public sealed class GameBootstrap : MonoBehaviour
         }
 
         _hubPresenter?.Dispose();
+        _pickaxePresenter?.Dispose();
         _encyclopediaPresenter?.Dispose();
         _settingsPresenter?.Dispose();
         _hudPresenter?.Dispose();

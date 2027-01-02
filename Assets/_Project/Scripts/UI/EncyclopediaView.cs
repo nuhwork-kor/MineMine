@@ -5,59 +5,60 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// 광물 도감의 표시와 버튼 클릭 전달만 담당한다. 광산 필터(1~6)로 고른 광산의 광석만 행에 표시하며,
+/// v4 광물 도감의 표시와 버튼 클릭 전달만 담당한다.
+/// 6열 × 6행 카드 그리드(36칸): 각 칸에 원석(*_gem) 이미지 + 이름 + 레벨 + 진행 게이지(현재/필요),
+/// 가득 차면 [레벨업!] 버튼이 나타난다. 하단 [모두 레벨업] 버튼은 오버플로로 밀린 레벨을 한 번에 올린다.
 /// 상태 구독·문자열 포맷은 EncyclopediaPresenter가 한다.
 /// </summary>
 public sealed class EncyclopediaView : MonoBehaviour
 {
-    [Header("Ore Rows")]
-    [SerializeField] private OreDataSO[] _ores = Array.Empty<OreDataSO>();
-    [SerializeField] private Text[] _oreTexts = Array.Empty<Text>();
+    [Header("Grid Cells (6 x 6 = 36)")]
+    [SerializeField] private GameObject[] _cellRoots = Array.Empty<GameObject>();
+    [SerializeField] private Image[] _oreImages = Array.Empty<Image>();
+    [SerializeField] private Text[] _nameTexts = Array.Empty<Text>();
+    [SerializeField] private Text[] _levelTexts = Array.Empty<Text>();
+    [SerializeField] private Text[] _progressTexts = Array.Empty<Text>();
+    [SerializeField] private Image[] _gaugeFills = Array.Empty<Image>();
     [SerializeField] private Button[] _levelUpButtons = Array.Empty<Button>();
-    [SerializeField] private GameObject[] _levelUpBadges = Array.Empty<GameObject>();
+    [SerializeField] private Text[] _levelUpLabels = Array.Empty<Text>();
 
-    [Header("Zone Filter")]
-    [SerializeField] private Button[] _zoneFilterButtons = Array.Empty<Button>();
-    [SerializeField] private Text _zoneProgressText;
-
-    [Header("Level Up All")]
+    [Header("Footer")]
+    [SerializeField] private Text _summaryText;
     [SerializeField] private Button _levelUpAllButton;
     [SerializeField] private Text _levelUpAllText;
 
-    private UnityAction[] _rowHandlers = Array.Empty<UnityAction>();
-    private UnityAction[] _zoneHandlers = Array.Empty<UnityAction>();
+    private UnityAction[] _cellHandlers = Array.Empty<UnityAction>();
 
     public event Action<int> OreLevelUpClicked;
     public event Action LevelUpAllClicked;
-    public event Action<int> ZoneFilterClicked;
-    public IReadOnlyList<OreDataSO> Ores => _ores ?? Array.Empty<OreDataSO>();
 
-    // 비활성 패널은 Awake 전에도 Presenter에서 초기 표시를 받을 수 있다.
-    public int RowCount => Mathf.Min(Mathf.Min(Ores.Count, _oreTexts.Length),
-                                     Mathf.Min(_levelUpButtons.Length, _levelUpBadges.Length));
+    public int CellCapacity
+    {
+        get
+        {
+            int count = _cellRoots.Length;
+            count = Mathf.Min(count, _oreImages.Length);
+            count = Mathf.Min(count, _nameTexts.Length);
+            count = Mathf.Min(count, _levelTexts.Length);
+            count = Mathf.Min(count, _progressTexts.Length);
+            count = Mathf.Min(count, _gaugeFills.Length);
+            count = Mathf.Min(count, _levelUpButtons.Length);
+            count = Mathf.Min(count, _levelUpLabels.Length);
+            return count;
+        }
+    }
 
     private void Awake()
     {
-        _rowHandlers = new UnityAction[RowCount];
-        for (int i = 0; i < _rowHandlers.Length; i++)
+        int count = CellCapacity;
+        _cellHandlers = new UnityAction[count];
+        for (int i = 0; i < count; i++)
         {
             int index = i;
             if (_levelUpButtons[i] != null)
             {
-                _rowHandlers[i] = () => OreLevelUpClicked?.Invoke(index);
-                _levelUpButtons[i].onClick.AddListener(_rowHandlers[i]);
-            }
-        }
-
-        Button[] zoneButtons = _zoneFilterButtons ?? Array.Empty<Button>();
-        _zoneHandlers = new UnityAction[zoneButtons.Length];
-        for (int i = 0; i < _zoneHandlers.Length; i++)
-        {
-            int index = i;
-            if (zoneButtons[i] != null)
-            {
-                _zoneHandlers[i] = () => ZoneFilterClicked?.Invoke(index);
-                zoneButtons[i].onClick.AddListener(_zoneHandlers[i]);
+                _cellHandlers[i] = () => OreLevelUpClicked?.Invoke(index);
+                _levelUpButtons[i].onClick.AddListener(_cellHandlers[i]);
             }
         }
 
@@ -67,59 +68,95 @@ public sealed class EncyclopediaView : MonoBehaviour
         }
     }
 
-    public void SetRow(int index, string text, bool canLevelUp)
+    // 그리드에 실제로 쓸 칸 수만큼만 켠다(나머지 칸은 숨김).
+    public void SetCellCount(int count)
     {
-        if (index < 0 || index >= RowCount)
+        int clamped = Mathf.Clamp(count, 0, CellCapacity);
+        for (int i = 0; i < CellCapacity; i++)
+        {
+            GameObject cell = _cellRoots[i];
+            if (cell != null && cell.activeSelf != i < clamped)
+            {
+                cell.SetActive(i < clamped);
+            }
+        }
+    }
+
+    public void SetCell(int index, Sprite gemSprite, string name, string levelText, string progressText, float gauge,
+                        bool canLevelUp, string levelUpLabel)
+    {
+        if (index < 0 || index >= CellCapacity)
         {
             return;
         }
 
-        SetText(_oreTexts[index], text);
-        if (_levelUpButtons[index] != null)
+        Image oreImage = _oreImages[index];
+        if (oreImage != null)
         {
-            _levelUpButtons[index].interactable = canLevelUp;
+            if (oreImage.sprite != gemSprite)
+            {
+                oreImage.sprite = gemSprite;
+            }
+
+            bool visible = gemSprite != null;
+            if (oreImage.enabled != visible)
+            {
+                oreImage.enabled = visible;
+            }
+
+            if (oreImage.color != Color.white)
+            {
+                oreImage.color = Color.white;
+            }
         }
 
-        if (_levelUpBadges[index] != null && _levelUpBadges[index].activeSelf != canLevelUp)
+        SetText(_nameTexts[index], name);
+        SetText(_levelTexts[index], levelText);
+        SetText(_progressTexts[index], progressText);
+
+        Image gaugeFill = _gaugeFills[index];
+        if (gaugeFill != null)
         {
-            _levelUpBadges[index].SetActive(canLevelUp);
+            float fill = Mathf.Clamp01(gauge);
+            if (!Mathf.Approximately(gaugeFill.fillAmount, fill))
+            {
+                gaugeFill.fillAmount = fill;
+            }
         }
+
+        Button button = _levelUpButtons[index];
+        if (button != null)
+        {
+            if (button.gameObject.activeSelf != canLevelUp)
+            {
+                button.gameObject.SetActive(canLevelUp);
+            }
+
+            if (button.interactable != canLevelUp)
+            {
+                button.interactable = canLevelUp;
+            }
+
+            if (canLevelUp)
+            {
+                SetText(_levelUpLabels[index], levelUpLabel);
+            }
+        }
+    }
+
+    public void SetSummary(string text)
+    {
+        SetText(_summaryText, text);
     }
 
     public void SetLevelUpAll(bool hasAnyLevelUp)
     {
-        if (_levelUpAllButton != null)
+        if (_levelUpAllButton != null && _levelUpAllButton.interactable != hasAnyLevelUp)
         {
             _levelUpAllButton.interactable = hasAnyLevelUp;
         }
 
         SetText(_levelUpAllText, "모두 레벨업");
-    }
-
-    public void SetZoneFilter(int zoneCount, int selectedIndex)
-    {
-        Button[] zoneButtons = _zoneFilterButtons ?? Array.Empty<Button>();
-        for (int i = 0; i < zoneButtons.Length; i++)
-        {
-            Button button = zoneButtons[i];
-            if (button == null)
-            {
-                continue;
-            }
-
-            bool shouldShow = i < zoneCount;
-            if (button.gameObject.activeSelf != shouldShow)
-            {
-                button.gameObject.SetActive(shouldShow);
-            }
-
-            button.interactable = shouldShow && i != selectedIndex;
-        }
-    }
-
-    public void SetZoneProgress(string text)
-    {
-        SetText(_zoneProgressText, text);
     }
 
     private static void SetText(Text target, string text)
@@ -139,21 +176,16 @@ public sealed class EncyclopediaView : MonoBehaviour
             _levelUpAllButton.onClick.RemoveListener(HandleLevelUpAll);
         }
 
-        for (int i = 0; i < Mathf.Min(_rowHandlers.Length, _levelUpButtons.Length); i++)
+        int count = Mathf.Min(_cellHandlers.Length, _levelUpButtons.Length);
+        for (int i = 0; i < count; i++)
         {
-            if (_levelUpButtons[i] != null && _rowHandlers[i] != null)
+            if (_levelUpButtons[i] != null && _cellHandlers[i] != null)
             {
-                _levelUpButtons[i].onClick.RemoveListener(_rowHandlers[i]);
+                _levelUpButtons[i].onClick.RemoveListener(_cellHandlers[i]);
             }
         }
 
-        Button[] zoneButtons = _zoneFilterButtons ?? Array.Empty<Button>();
-        for (int i = 0; i < Mathf.Min(_zoneHandlers.Length, zoneButtons.Length); i++)
-        {
-            if (zoneButtons[i] != null && _zoneHandlers[i] != null)
-            {
-                zoneButtons[i].onClick.RemoveListener(_zoneHandlers[i]);
-            }
-        }
+        OreLevelUpClicked = null;
+        LevelUpAllClicked = null;
     }
 }

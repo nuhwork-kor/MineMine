@@ -74,7 +74,7 @@ public sealed class UpgradeService
 
         if (!hasDroneCountFacility)
         {
-            Debug.LogWarning("[Upgrade] 드론 시설이 연결되지 않아 드론이 나오지 않습니다. MineMine → Setup v4 Core를 실행하세요.");
+            Debug.LogWarning("[Upgrade] 드론 시설이 연결되지 않아 드론이 나오지 않습니다. MineMine → Setup v4 (All-in-One)을 실행하세요.");
         }
     }
 
