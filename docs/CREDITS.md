@@ -24,6 +24,7 @@
 - `sfx_rare_impact.ogg`: `빰!` 원샷의 **경량 스탠드인**(0.96초, 18KB). 진짜 트럼펫 팡파레는 아래 2절의 **TaDa!**(jimhancock, Freesound)를 받아 교체하는 걸 권장.
 - `sfx_rare_loop_placeholder.mp3`: `웅웅` 루프의 **경량 스탠드인**(8.57초, 181KB, loopable 표기). Freesound가 로그인 없이 공개하는 **미리듣기용 MP3 인코딩**이라 원본 WAV(44.1kHz 16-bit, 1.4MB)보다 음질이 낮다. 원본 WAV는 Freesound 무료 계정으로 내려받아 같은 파일명으로 덮어쓰면 된다.
 - Kenney 팩 3종은 zip 안 `License.txt`에 `License: (Creative Commons Zero, CC0)` 원문이 있음을 확인했다. 나머지 OpenGameArt·Freesound 팩도 각 페이지의 라이선스 표기가 CC0임을 확인했다.
+- v5에서 추가한 폭발음 `sfx_bomb_explode.ogg`(CC0, Luke.RUSTLTD)는 1-F에 따로 적었다.
 
 ### 1-B. 광석 아이콘 (32×32 px) — `Assets/_Project/Art/Placeholder/Ores/`
 
@@ -71,6 +72,25 @@
 - Galmuri 폰트는 **SIL OFL 1.1** — 상업·임베드·번들 배포 허용. 폰트 자체를 단독 판매하거나 Reserved Font Name을 쓰는 수정본을 같은 이름으로 배포하면 안 된다. 게임에 번들할 때는 `Fonts/LICENSE.txt`를 함께 배포한다.
 - `HubBackgrounds`·`Entrances`·`UI/Bold` 아트는 전부 이 프로젝트를 위해 AI/스크립트로 자체 제작한 것이라 외부 출처 표기 의무가 없다(1-D와 같은 자체 초안 계열).
 - 이 PR에는 **`.meta` 파일을 넣지 않았다**(AGENTS.md: `.meta`는 Unity가 PC에서 생성). `Entrances/*.png`는 파일명이 같아 기존 `.meta`가 그대로 유지된다(교체 후 Unity에서 `Alpha Is Transparency`만 켜는 것을 권장 — 알파 있는 RGBA로 바뀌었기 때문).
+
+### 1-F. v5 연쇄 스킬 도트 VFX·폭발음 — `Assets/_Project/Art/Sprites/FX/Skills/`, `Assets/_Project/Audio/Placeholder/`
+
+| 레포 경로 | 원본 파일 | 출처 · 작성자 | 라이선스 | 규격 · 비고 |
+| --- | --- | --- | --- | --- |
+| `Art/Sprites/FX/Skills/vfx_crack_ring.png` | `downloads/minemine-v5-skill-vfx/vfx_crack_ring.png` | 어시스턴트 자체 제작 (`make_skill_vfx.py`, Python/PIL+numpy) | 자체 제작 아트 (외부 팩 아님 · CC0 아님) | 256×64 RGBA · 4F × 64×64 · 균열 강타 · 안티앨리어싱 0 도트 · 16 fps |
+| `Art/Sprites/FX/Skills/vfx_lightning_bolt.png` | `downloads/minemine-v5-skill-vfx/vfx_lightning_bolt.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 256×32 RGBA · 4F × 64×32 · 연쇄 번개(타일/스트레치) · 안티앨리어싱 0 도트 · 16 fps |
+| `Art/Sprites/FX/Skills/vfx_shard_burst.png` | `downloads/minemine-v5-skill-vfx/vfx_shard_burst.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 256×64 RGBA · 4F × 64×64 · 파편 폭발 · 안티앨리어싱 0 도트 · 16 fps |
+| `Art/Sprites/FX/Skills/vfx_crystal_beam.png` | `downloads/minemine-v5-skill-vfx/vfx_crystal_beam.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 128×32 RGBA · 2F × 64×32 · 관통 광선(타일/스트레치) · 안티앨리어싱 0 도트 · 10 fps |
+| `Art/Sprites/FX/Skills/vfx_meteor.png` | `downloads/minemine-v5-skill-vfx/vfx_meteor.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 128×64 RGBA · 2F × 64×64 · 자동 낙석(본체 offset (+8,+9)px) · 안티앨리어싱 0 도트 · 10 fps |
+| `Art/Sprites/FX/Skills/vfx_vortex.png` | `downloads/minemine-v5-skill-vfx/vfx_vortex.png` | 어시스턴트 자체 제작 | 자체 제작 아트 | 256×64 RGBA · 4F × 64×64 · 공명 소용돌이(프레임당 90°) · 안티앨리어싱 0 도트 · 12 fps |
+| `Art/Sprites/FX/Skills/vfx_explosion_ring.png` | `downloads/minemine-bomb-v46/bomb_ring_pixel.png` | 어시스턴트 자체 제작 (v4.6 폭탄 에셋 **그대로 복사**, 파일명만 변경) | 자체 제작 아트 | 128×128 RGBA · 폭발 링 재활용 · PPU 64 → 지름 2타일 · alpha 9단계 |
+| `Audio/Placeholder/sfx_bomb_explode.ogg` | `8bit_bomb_explosion.wav` (ffmpeg `libvorbis -q:a 6` 변환) | Luke.RUSTLTD (OpenGameArt) | **CC0 1.0** | https://opengameart.org/content/bombexplosion8bit · 0.584초 · 44.1kHz 모노 OGG · 표기 의무 없음(권장) |
+
+- v5 연쇄 스킬 6종(`균열 강타 · 연쇄 번개 · 파편 폭발 · 관통 광선 · 자동 낙석 · 공명 소용돌이`)용 **자체 제작 도트 VFX**다. 6종 모두 안티앨리어싱 0(명시적 계단 alpha)·공통 외곽선 `#2E1B10`(불꽃 외곽 `#3B1A0E`)·모서리 alpha 0이며, 기존 `Art/Placeholder/FX/`의 CodeManu 시트(1-C)와는 별개다.
+- `vfx_explosion_ring.png`는 v4.6 `bomb_ring_pixel.png`를 **재제작 없이 그대로 복사**해 이름만 바꾼 것(파편 폭발·자동 낙석 착탄 연출용).
+- `sfx_bomb_explode.ogg`는 OpenGameArt 페이지에서 `License(s): CC0`로 확인한 Luke.RUSTLTD의 `8bit_bomb_explosion.wav`를 변환한 폭발음(피크 -1.9dB, RMS -13.1dB, <200Hz 저역 73%). 원본 WAV·재생성 스크립트(`make_bomb_assets.py`·`make_skill_vfx.py`)는 레포 밖 `downloads/minemine-bomb-v46/`, `downloads/minemine-v5-skill-vfx/`에 있다.
+- 임포트 설정(PPU 64, Point, Compression None)·fps 표·`vfx_meteor` (+8,+9)px 오프셋·`vfx_explosion_ring` 재활용 가이드는 `Art/Sprites/FX/Skills/README.md`에 요약했다.
+- 이 PR에는 **`.meta` 파일을 넣지 않았고 코드·씬·ScriptableObject 변경도 0건**이다(AGENTS.md: `.meta`는 Unity가 PC에서 생성).
 
 ## 2. 직접 받아 교체하면 좋은 추천 업그레이드 (레포에 커밋 안 함)
 
