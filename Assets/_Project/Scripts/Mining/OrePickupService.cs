@@ -198,6 +198,8 @@ public sealed class OrePickupService : MonoBehaviour
     // Screen Space Overlay(camera 없음)와 Screen Space Camera(canvas.worldCamera)를 모두 지원한다.
     private bool TryGetBagWorldTarget(out Vector2 target)
     {
+        target = default;
+
         if (_camera == null)
         {
             _camera = Camera.main;

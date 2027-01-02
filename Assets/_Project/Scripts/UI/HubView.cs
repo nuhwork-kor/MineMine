@@ -611,7 +611,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         float magnitude = Mathf.Abs(rawDelta);
-        float resisted = maxOffset * Mathf.Tanh(magnitude / maxOffset);
+        float resisted = maxOffset * (float)System.Math.Tanh(magnitude / maxOffset);
         return Mathf.Sign(rawDelta) * resisted;
     }
 
