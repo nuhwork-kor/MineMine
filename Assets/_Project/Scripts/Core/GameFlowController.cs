@@ -9,7 +9,7 @@ public enum GameFlowState
     Running,
     Result,
     PausedForEvent,
-    // v4: HUD 일시정지 팝업으로 멈춘 상태. Update가 타이머를 줄이지 않고 자동 채굴·커서도 꺼진다.
+    // v4: HUD 일시정지 팝업으로 멈춘 상태. Update가 타이머를 줄이지 않고 주기 발동·커서도 꺼진다.
     Paused
 }
 
@@ -30,10 +30,11 @@ public struct RunResult
 /// 오토 런(판 초기화 + 타이머 리셋 후 다음 런 자동 시작)을 한 곳에서 관리한다.
 /// 오토 런은 자동 채굴이 아니라 판 초기화와 자동 시작만 뜻한다.
 /// </summary>
-// 종료 프레임에도 커서·드론·폭탄의 파쇄에 따른 일시정지를 타이머 정산보다 먼저 반영한다.
+// 종료 프레임에도 커서·연쇄 스킬의 파쇄에 따른 일시정지를 타이머 정산보다 먼저 반영한다.
 [DefaultExecutionOrder(100)]
 public sealed class GameFlowController : MonoBehaviour
 {
+    private const float ReferenceOrthoSize = 5.4f;
     private const string MissingReferenceMessage =
         "GameFlowController에 설정, 시뮬레이션, 커서, 지갑, 성장·강화 서비스와 광석 테이블을 모두 연결하세요.";
 
@@ -48,8 +49,6 @@ public sealed class GameFlowController : MonoBehaviour
     private PlayerProgressService _progress;
     private OreDataSO[] _oreTable;
     private UpgradeService _upgrades;
-    private DroneController _droneController;
-    private BombService _bombService;
     private RareEventController _rareEventController;
     private MineZoneSO[] _zones;
     private SaveData _saveData;
@@ -77,6 +76,7 @@ public sealed class GameFlowController : MonoBehaviour
     public MineZoneSO SelectedZone => FindZone(_selectedZoneId);
     // 동시 스폰 수 상한(설정값). 허브 연구소 문구가 같은 상한을 보여 준다.
     public int StatsOreCap => _config != null ? _config.MaxOreCount : 0;
+    public int BaseOreCount => _config != null ? _config.DefaultOreCount : 0;
 
     public event Action<GameFlowState> StateChanged;
     public event Action<int> RunTimerTicked;
@@ -92,7 +92,6 @@ public sealed class GameFlowController : MonoBehaviour
 
     public void Initialize(MineConfigSO config, OreSimulationManager simulation, MiningCursorController cursor,
                            WalletService wallet, PlayerProgressService progress, OreDataSO[] oreTable, UpgradeService upgrades,
-                           DroneController drone = null, BombService bomb = null,
                            MineZoneSO[] zones = null, SaveData saveData = null, RareEventController rareEvent = null)
     {
         if (config == null || simulation == null || cursor == null || wallet == null ||
@@ -106,7 +105,7 @@ public sealed class GameFlowController : MonoBehaviour
         if (_simulation != null)
         {
             _rareEventController?.OnRunEnded();
-            StopAutoMiners();
+            _simulation.SetAutoTickEnabled(false);
             _simulation.OreBroken -= HandleOreBroken;
         }
 
@@ -122,8 +121,6 @@ public sealed class GameFlowController : MonoBehaviour
         _progress = progress;
         _oreTable = oreTable;
         _upgrades = upgrades;
-        _droneController = drone;
-        _bombService = bomb;
         _rareEventController = rareEvent;
         _camera = _miningCamera != null ? _miningCamera : Camera.main;
         if (_camera != null)
@@ -149,7 +146,7 @@ public sealed class GameFlowController : MonoBehaviour
         TotalOreCount = 0;
         RemainingTime = 0f;
         _cursor.SetMiningEnabled(false);
-        StopAutoMiners();
+        _simulation.SetAutoTickEnabled(false);
         EnterHub();
     }
 
@@ -403,15 +400,17 @@ public sealed class GameFlowController : MonoBehaviour
         // 오토 런도 같은 진입점을 거쳐 판마다 최신 강화 수치를 한 번만 계산한다.
         EffectiveStats stats = _upgrades.GetEffectiveStats();
         _wallet.SetValueMultiplier(stats.ValueMultiplier);
-        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance, stats.PickaxeSprite,
-            stats.CritDamageMultiplier, stats.FinalDamageMultiplier);
         // 런 시작 직전에 맵 크기에 맞춰 카메라를 맞춘 뒤(플레이 중에는 고정), 현재 가시 영역에서 스폰 영역을 뺀다.
-        float orthoSize = _baseOrthoSize;
+        float orthoSize = _baseOrthoSize > 0f ? _baseOrthoSize : ReferenceOrthoSize;
         if (_camera != null && _camera.orthographic)
         {
             orthoSize = ComputeRequiredOrthoSize(stats);
             _camera.orthographicSize = orthoSize;
         }
+        // 화면이 넓어져도 채굴 면적만 줌 배율에 비례하게 한다. 링과 판정은 같은 값을 쓴다.
+        stats.MiningRadius *= Mathf.Pow(orthoSize / ReferenceOrthoSize, 0.5f);
+        _cursor.ApplyStats(stats.MiningRadius, stats.TickDamage, stats.TickInterval, stats.CritChance, stats.PickaxeSprite,
+            stats.CritDamageMultiplier, stats.FinalDamageMultiplier);
 
         // v4: 카메라 크기에 맞춰 광석 월드 크기를 다시 계산한다(초반 큰 돌 · 수량이 늘어도 최소 가독 크기 유지).
         float oreScale = SpawnAreaCalculator.GetOreWorldScale(orthoSize, _config);
@@ -425,16 +424,18 @@ public sealed class GameFlowController : MonoBehaviour
         IReadOnlyList<OreDataSO> table = zone != null && zone.RegularOres.Count > 0
             ? zone.RegularOres
             : _oreTable;
-        int spawned = _simulation.SpawnOres(table, stats.SpawnCount, area);
-        if (spawned == 0)
+        // 희귀 광석이 뽑힌 판에서도 총량 상한을 넘지 않도록 마지막 한 칸을 먼저 비워 둔다.
+        OreDataSO rare = RollRareOre(zone, stats);
+        int regularCount = Mathf.Min(stats.SpawnCount, StatsOreCap - (rare != null ? 1 : 0));
+        int spawned = _simulation.SpawnOres(table, regularCount, area);
+        if (spawned == 0 && (regularCount > 0 || rare == null))
         {
             Debug.LogError("Ore Table에 가중치가 양수인 일반 광석이 필요합니다.", this);
             EnterHub();
             return;
         }
 
-        _droneController?.SetRunStats(stats, area);
-        _bombService?.SetRunStats(stats.BombLevel, area);
+        _simulation.BeginSkills(stats, area);
         _simulation.SetAutoTickEnabled(true);
         TotalOreCount = spawned;
         _oresBroken = 0;
@@ -454,7 +455,10 @@ public sealed class GameFlowController : MonoBehaviour
             return;
         }
 
-        TrySpawnRareOre(stats, area, oreScale, orthoSize * 2f);
+        if (rare != null)
+        {
+            SpawnRareOre(rare, area, oreScale, orthoSize * 2f);
+        }
 
         // HUD가 런 시작 직후 남은 초를 바로 보여 주도록 표시용 초를 1회 강제로 발행한다.
         int initialSeconds = Mathf.CeilToInt(RemainingTime);
@@ -462,27 +466,25 @@ public sealed class GameFlowController : MonoBehaviour
         RunTimerTicked?.Invoke(initialSeconds);
     }
 
-    private void TrySpawnRareOre(EffectiveStats stats, Rect area, float oreScale, float viewHeight)
+    private OreDataSO RollRareOre(MineZoneSO zone, EffectiveStats stats)
     {
-        MineZoneSO zone = SelectedZone;
         if (_rareEventController == null || !_rareEventController.isActiveAndEnabled ||
             zone == null || zone.RareEventOres.Count == 0)
         {
-            return;
+            return null;
         }
 
-        float chance = Mathf.Clamp01(_config.RareOreEventChancePerRun + stats.Luck);
+        float chance = Mathf.Clamp01((_config.RareOreEventChancePerRun + stats.Luck) * (1f + stats.RareDetectionBonus));
         if (chance <= 0f || (chance < 1f && Random.value >= chance))
         {
-            return;
+            return null;
         }
 
-        OreDataSO data = PickRareOre(zone.RareEventOres);
-        if (data == null)
-        {
-            return;
-        }
+        return PickRareOre(zone.RareEventOres);
+    }
 
+    private void SpawnRareOre(OreDataSO data, Rect area, float oreScale, float viewHeight)
+    {
         // 희귀 광석은 일반 광석과 겹치지 않도록 가장 덜 붐비는 지터드 칸 중앙에 놓는다.
         Vector2 position = _simulation.FindOpenPosition(area);
         OreInstance ore = _simulation.SpawnOre(data, position);
@@ -531,7 +533,7 @@ public sealed class GameFlowController : MonoBehaviour
         AutoRunChanged?.Invoke(isEnabled);
     }
 
-    // v4 HUD 일시정지 팝업 [이어하기] 전 단계: 런 타이머·자동 채굴·커서 채굴을 멈추고 Paused 상태로 둔다.
+    // v4 HUD 일시정지 팝업 [이어하기] 전 단계: 런 타이머·주기 발동·커서 채굴을 멈추고 Paused 상태로 둔다.
     public void RequestPause()
     {
         if (State != GameFlowState.Running)
@@ -568,7 +570,7 @@ public sealed class GameFlowController : MonoBehaviour
         }
 
         _rareEventController?.OnRunEnded();
-        StopAutoMiners();
+        _simulation.SetAutoTickEnabled(false);
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
         // StartRun의 상태 검사(Hub/Result 전용)를 오토 런 재시작과 같은 경로로 통과한다.
@@ -741,7 +743,7 @@ public sealed class GameFlowController : MonoBehaviour
         _pendingBoardClear = false;
 
         _rareEventController?.OnRunEnded();
-        StopAutoMiners();
+        _simulation.SetAutoTickEnabled(false);
         _simulation.ClearOres();
         _cursor.SetMiningEnabled(false);
 
@@ -759,13 +761,6 @@ public sealed class GameFlowController : MonoBehaviour
         State = GameFlowState.Result;
         BoardCountChanged?.Invoke(0, TotalOreCount);
         StateChanged?.Invoke(GameFlowState.Result);
-    }
-
-    private void StopAutoMiners()
-    {
-        _simulation.SetAutoTickEnabled(false);
-        _droneController?.Clear();
-        _bombService?.Clear();
     }
 
     private void OnDestroy()

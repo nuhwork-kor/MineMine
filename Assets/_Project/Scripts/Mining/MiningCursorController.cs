@@ -78,7 +78,7 @@ public sealed class MiningCursorController : MonoBehaviour
             return;
         }
 
-        CurrentRadius = Mathf.Max(_config.MinMiningRadius, miningRadius);
+        CurrentRadius = miningRadius;
         _cursorVisual.localScale = Vector3.one * (CurrentRadius * 2f);
         _tickDamage = Mathf.Max(1, tickDamage);
         _tickInterval = Mathf.Max(_config.MinTickInterval, tickInterval);
@@ -151,7 +151,7 @@ public sealed class MiningCursorController : MonoBehaviour
             _tickTimer += Time.deltaTime;
         }
 
-        while (interval > 0f && _tickTimer >= interval)
+        while (_isMiningEnabled && interval > 0f && _tickTimer >= interval)
         {
             _tickTimer -= interval;
             // 같은 틱에 맞는 모든 광석이 하나의 치명타 판정을 공유한다.
@@ -166,7 +166,7 @@ public sealed class MiningCursorController : MonoBehaviour
                 damage = Mathf.Max(1, Mathf.RoundToInt(damage * _finalDamageMultiplier));
             }
 
-            _simulation.ApplyDamageInCircle(CursorWorldPosition, CurrentRadius, damage);
+            _simulation.Strike(CursorWorldPosition, CurrentRadius, damage);
         }
 
         // 휘두름 각도는 현재 공속 틱(_tickTimer/_tickInterval)에 맞춰 계산한다(별도 Update 없음).

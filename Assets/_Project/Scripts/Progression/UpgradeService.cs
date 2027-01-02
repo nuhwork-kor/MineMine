@@ -58,23 +58,37 @@ public sealed class UpgradeService
             }
         }
 
-        bool hasDroneCountFacility = false;
         foreach (FacilityUpgradeSO facility in facilities ?? Array.Empty<FacilityUpgradeSO>())
         {
             if (facility != null && !string.IsNullOrWhiteSpace(facility.Id) && _facilitiesById.TryAdd(facility.Id, facility))
             {
                 _facilities.Add(facility);
                 ValidateFacilityCost(facility);
-                if (facility.EffectType == FacilityEffectType.DroneCount || facility.EffectType == FacilityEffectType.Drone)
+            }
+        }
+
+        ReconcileSavedLevels();
+    }
+
+    private void ReconcileSavedLevels()
+    {
+        // 새 갈래까지 정상 배선된 뒤에만 폐지된 노드의 레벨당 1포인트를 한 번 돌려준다.
+        if (_skillNodes.Count == 21 && _skillNodes.Exists(node => node.StatType == MasteryStatType.ChainDepth))
+        {
+            for (int i = _data.skillLevels.Count - 1; i >= 0; i--)
+            {
+                LevelEntry entry = _data.skillLevels[i];
+                if (!string.IsNullOrEmpty(entry.id) && !_skillsById.ContainsKey(entry.id))
                 {
-                    hasDroneCountFacility = true;
+                    _data.skillPoints = (int)Math.Min(int.MaxValue, (long)_data.skillPoints + Math.Max(0, entry.level));
+                    _data.skillLevels.RemoveAt(i);
                 }
             }
         }
 
-        if (!hasDroneCountFacility)
+        if (_facilities.Count == 8 && _facilities.Exists(facility => facility.EffectType == FacilityEffectType.SkillChance))
         {
-            Debug.LogWarning("[Upgrade] 드론 시설이 연결되지 않아 드론이 나오지 않습니다. MineMine → Setup v4 (All-in-One)을 실행하세요.");
+            _data.facilityLevels.RemoveAll(entry => string.IsNullOrEmpty(entry.id) || !_facilitiesById.ContainsKey(entry.id));
         }
     }
 
@@ -178,19 +192,9 @@ public sealed class UpgradeService
 
     public int GetFacilityLevel(string facilityId)
     {
-        if (facilityId == null || !_facilitiesById.TryGetValue(facilityId, out FacilityUpgradeSO facility))
-        {
-            return 0;
-        }
-
-        int level = SavedLevels.Get(_data.facilityLevels, facilityId);
-        // 옛 저장의 단일 드론 레벨 호환(JsonSaveService 마이그레이션이 우선하지만 방어적으로 한 번 더 본다).
-        if (level <= 0 && facility.EffectType == FacilityEffectType.Drone && _data.droneLevel > 0)
-        {
-            return _data.droneLevel;
-        }
-
-        return level;
+        return facilityId != null && _facilitiesById.ContainsKey(facilityId)
+            ? SavedLevels.Get(_data.facilityLevels, facilityId)
+            : 0;
     }
 
     // v4: 골드 대신 원석 비용. currentLevel에서 다음 레벨로 올릴 때의 1회 비용(원석 종류당 수량).
@@ -355,15 +359,11 @@ public sealed class UpgradeService
     public EffectiveStats GetEffectiveStats()
     {
         PickaxeStats pickaxe = _pickaxe.CurrentStats;
-        // v4.1 도감 원석 능력치(중첩 합산): 공격력·채굴 범위·치명타 피해·최종 피해 배율·드론 보너스.
         // 소수 보너스는 합친 뒤 한 번만 내림한다. 기본 공격력·공속·범위의 중심은 곡괭이다(v4).
         float damagePercent = GetBonus(MasteryStatType.DamagePercent);
         float rangePercent = GetBonus(MasteryStatType.RangePercent);
         float critDamagePercent = GetBonus(MasteryStatType.CritDamagePercent);
         float finalDamagePercent = GetBonus(MasteryStatType.FinalDamagePercent);
-        float droneDamagePercent = GetBonus(MasteryStatType.DroneDamagePercent);
-        float droneAttackSpeedPercent = GetBonus(MasteryStatType.DroneAttackSpeedPercent);
-        float droneCritPercent = GetBonus(MasteryStatType.DroneCritPercent);
         var stats = new EffectiveStats
         {
             MiningRadius = Mathf.Max(_config.MinMiningRadius,
@@ -381,23 +381,13 @@ public sealed class UpgradeService
             CritChance = GetBonus(MasteryStatType.CritChance),
             CritDamageMultiplier = Mathf.Max(1f, _config.CritDamageMultiplier + critDamagePercent),
             FinalDamageMultiplier = Mathf.Max(1f, 1f + finalDamagePercent),
-            BombLevel = GetBombSkillLevel(),
-            PickaxeStage = _pickaxe.StageIndex,
-            PickaxeSubLevel = _pickaxe.SubLevel,
+            PickaxeStage = _pickaxe.StageNumber,
             PickaxeSprite = _pickaxe.CurrentSprite,
-
-            // 드론 기본값. 실제 수치는 아래 시설 루프에서 각 드론 업그레이드 시설이 채운다.
-            DroneCount = 0,
-            DroneDamage = Mathf.Max(1, _config.BaseTickDamage),
-            DroneSpeed = 1.5f,
-            DroneRadius = 0.8f,
-            DroneTickInterval = _config.DroneTickInterval / (1f + droneAttackSpeedPercent),
-            DroneCritChance = droneCritPercent,
-            DroneBonusDropChance = 0f,
-            DroneSmartTargeting = false,
-            OverclockBonusPerStack = 0f,
-            OverclockMaxStacks = _config.OverclockMaxStacks,
-            OverclockDurationSeconds = _config.OverclockDurationSeconds
+            SkillChanceBonus = GetBonus(MasteryStatType.SkillChance),
+            SkillDamageMultiplier = 1f + GetBonus(MasteryStatType.SkillDamagePercent),
+            SkillRangeMultiplier = 1f + GetBonus(MasteryStatType.SkillRangePercent),
+            MaxChainDepth = 3 + Mathf.Clamp(Mathf.RoundToInt(GetBonus(MasteryStatType.ChainDepth)), 0, 1),
+            SkillCooldownMultiplier = Mathf.Clamp(1f - GetBonus(MasteryStatType.SkillCooldownReduction), 0.1f, 1f)
         };
 
         foreach (FacilityUpgradeSO facility in _facilities)
@@ -405,47 +395,17 @@ public sealed class UpgradeService
             int level = GetFacilityLevel(facility.Id);
             switch (facility.EffectType)
             {
-                // ---- v4 드론 8종: 기본 스탯은 레벨 0이어도 기준값을 깔고, 성장분만 레벨을 곱한다 ----
-                case FacilityEffectType.DroneDamage:
-                    stats.DroneDamage = facility.DroneBaseDamage + Mathf.FloorToInt(level * facility.ValuePerLevel);
+                case FacilityEffectType.SkillChance:
+                    stats.SkillChanceBonus += level * facility.ValuePerLevel;
                     break;
-                case FacilityEffectType.DroneAttackSpeed:
-                    stats.DroneTickInterval /= 1f + level * facility.ValuePerLevel;
+                case FacilityEffectType.SkillDamage:
+                    stats.SkillDamageMultiplier += level * facility.ValuePerLevel;
                     break;
-                case FacilityEffectType.DroneMoveSpeed:
-                    stats.DroneSpeed = facility.DroneBaseSpeed + level * facility.ValuePerLevel;
+                case FacilityEffectType.SkillRange:
+                    stats.SkillRangeMultiplier += level * facility.ValuePerLevel;
                     break;
-                case FacilityEffectType.DroneCount:
-                    stats.DroneCount = level;
-                    break;
-                case FacilityEffectType.DroneRadius:
-                    stats.DroneRadius = facility.DroneBaseRadius + level * facility.ValuePerLevel;
-                    break;
-                case FacilityEffectType.DroneLuckCrit:
-                    stats.DroneCritChance += level * facility.ValuePerLevel;
-                    stats.DroneBonusDropChance = level * facility.BonusDropChancePerLevel;
-                    break;
-                case FacilityEffectType.DroneSmartTarget:
-                    stats.DroneSmartTargeting = level >= 1;
-                    break;
-                case FacilityEffectType.DroneOverclock:
-                    stats.OverclockBonusPerStack = level * facility.ValuePerLevel;
-                    break;
-            }
-
-            if (level <= 0)
-            {
-                continue;
-            }
-
-            switch (facility.EffectType)
-            {
-                case FacilityEffectType.Drone:
-                    // v3 이하 단일 드론 시설 호환: 첫 레벨은 고용이므로 두 번째 레벨부터 성장치를 더한다.
-                    stats.DroneCount = 1;
-                    stats.DroneDamage = facility.DroneBaseDamage + (level - 1) * facility.DroneDamagePerLevel;
-                    stats.DroneSpeed = facility.DroneBaseSpeed + (level - 1) * facility.DroneSpeedPerLevel;
-                    stats.DroneRadius = facility.DroneBaseRadius + (level - 1) * facility.DroneRadiusPerLevel;
+                case FacilityEffectType.RareDetection:
+                    stats.RareDetectionBonus += level * facility.ValuePerLevel;
                     break;
                 case FacilityEffectType.Luck:
                     stats.Luck += level * facility.ValuePerLevel;
@@ -464,14 +424,6 @@ public sealed class UpgradeService
         }
 
         stats.ValueMultiplier = Mathf.Max(1f, stats.ValueMultiplier);
-        // v4.1 도감의 드론 공격력 +% 는 시설·기본값을 모두 합친 뒤 한 번에 적용한다.
-        stats.DroneDamage = Mathf.Max(0, Mathf.RoundToInt(stats.DroneDamage * (1f + droneDamagePercent)));
-        stats.DroneCount = Mathf.Clamp(stats.DroneCount, 0, Mathf.Max(1, _config.MaxDroneCount));
-        stats.DroneRadius = Mathf.Max(0.1f, stats.DroneRadius);
-        stats.DroneSpeed = Mathf.Max(0f, stats.DroneSpeed);
-        stats.DroneTickInterval = Mathf.Max(_config.MinTickInterval, stats.DroneTickInterval);
-        stats.DroneCritChance = Mathf.Clamp01(stats.DroneCritChance);
-        stats.DroneBonusDropChance = Mathf.Clamp01(stats.DroneBonusDropChance);
         // 업그레이드 합계가 설정 상한(기본 1,500개)을 넘으면 상한에서 잘라 낸다.
         stats.SpawnCount = Mathf.Clamp(stats.SpawnCount, 1, Mathf.Max(1, _config.MaxOreCount));
         return stats;
@@ -517,20 +469,6 @@ public sealed class UpgradeService
         return Math.Max(1, (int)Math.Floor(scaled + 0.5));
     }
 
-    private int GetBombSkillLevel()
-    {
-        // 폭탄 노드의 수치 보너스는 0이므로 습득한 스킬 레벨 자체를 합산한다.
-        int level = 0;
-        foreach (SkillNodeSO node in _skillNodes)
-        {
-            if (node.StatType == MasteryStatType.Bomb)
-            {
-                level += GetSkillLevel(node.Id);
-            }
-        }
-
-        return level;
-    }
 
     private float GetBonus(MasteryStatType type)
     {

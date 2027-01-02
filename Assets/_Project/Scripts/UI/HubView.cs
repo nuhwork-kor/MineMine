@@ -13,7 +13,7 @@ public enum SkillNodeVisual { Locked, Unlocked, Available, Maxed }
 /// <summary>
 /// v4 허브 UI(광산 캐러셀 + 하단 4버튼 + 오버레이 4종: 곡괭이·스킬·연구소·도감)의 표시와 입력 전달만 담당한다.
 /// - 메인: 광산별 배경 전환과 투명 입구 캐러셀, 하단 곡괭이·스킬·연구소·도감 버튼, 우상단 ⚙ 설정.
-/// - 연구소: 좌측 드론 카드 / 우측 일반 연구 + 다음 잠긴 광산 해금 카드 / 고정 상세 패널(원석 최대 5줄 + [강화]/[해금]).
+/// - 연구소는 연구 카드와 다음 광산 해금 카드를 하나의 상세 패널에 표시한다.
 /// - 스킬: 연결선·상태 색·남은 스킬 포인트 배지(MM-18 유지).
 /// 현재 인덱스·해금 상태·문구·비용 계산은 HubPresenter가 하고, 이 View는 받은 값을 그리기만 한다.
 /// </summary>
@@ -83,6 +83,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private SkillNodeSO[] _skillNodes = Array.Empty<SkillNodeSO>();
     [SerializeField] private Button[] _skillNodeButtons = Array.Empty<Button>();
     [SerializeField] private Text[] _skillNodeTexts = Array.Empty<Text>();
+    [SerializeField] private Text[] _skillNodeDetails = Array.Empty<Text>();
     [Tooltip("스킬 화면에서만 남은 포인트를 표시한다.")]
     [SerializeField] private Text _skillPointsBadgeText;
     [Tooltip("선행 연결선을 생성할 컨테이너. 트리 콘텐츠의 첫 자식이어야 노드 카드 뒤에 그려진다.")]
@@ -92,8 +93,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     [SerializeField] private Color _skillLineUnlockedColor = new Color32(47, 205, 150, 255);
     [SerializeField] private float _skillLineThickness = 6f;
 
-    [Header("Lab Overlay (v4: Drones + General Research + Fixed Detail)")]
-    [SerializeField] private LabCardView[] _droneCards = Array.Empty<LabCardView>();
+    [Header("연구소")]
     [SerializeField] private LabCardView[] _generalCards = Array.Empty<LabCardView>();
     [SerializeField] private LabCardView _unlockCard;
     [SerializeField] private Text _labDetailTitleText;
@@ -131,7 +131,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public event Action<HubOverlay> OverlayChanged;
     public event Action OverlayCloseRequested;
     public event Action<int> SkillNodeClicked;
-    public event Action<int> DroneCardClicked;
     public event Action<int> GeneralCardClicked;
     public event Action UnlockCardClicked;
     public event Action LabDetailActionClicked;
@@ -139,7 +138,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     public event Action<int> ZoneUnlockRevealStarted;
 
     public IReadOnlyList<SkillNodeSO> SkillNodes => _skillNodes ?? Array.Empty<SkillNodeSO>();
-    public int DroneCardCapacity => _droneCards?.Length ?? 0;
     public int GeneralCardCapacity => _generalCards?.Length ?? 0;
     public int LabCostRowCapacity =>
         Mathf.Min(_labDetailCostRows.Length, Mathf.Min(_labDetailCostIcons.Length, _labDetailCostTexts.Length));
@@ -177,20 +175,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
                     SkillNodeClicked?.Invoke(index);
                 }
             });
-        }
-
-        for (int i = 0; i < _droneCards.Length; i++)
-        {
-            LabCardView card = _droneCards[i];
-            if (card == null)
-            {
-                continue;
-            }
-
-            int index = i;
-            Action handler = () => DroneCardClicked?.Invoke(index);
-            card.Clicked += handler;
-            _cardListeners.Add((card, handler));
         }
 
         for (int i = 0; i < _generalCards.Length; i++)
@@ -474,19 +458,6 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
     }
 
     // ---- 연구소 카드 3종 + 고정 상세 패널 ----
-    public void SetDroneCardCount(int count)
-    {
-        SetCardCount(_droneCards, count);
-    }
-
-    public void SetDroneCard(int index, Sprite icon, Color fallbackIconColor, string title, string statText, bool selected)
-    {
-        if (index >= 0 && index < _droneCards.Length && _droneCards[index] != null)
-        {
-            _droneCards[index].Bind(icon, fallbackIconColor, title, statText, selected);
-        }
-    }
-
     public void SetGeneralCardCount(int count)
     {
         SetCardCount(_generalCards, count);
@@ -570,7 +541,7 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
 
     // 스킬 노드 1개: 문구·상태 색을 칠하고, 이 노드를 선행으로 둔 연결선 색도 함께 바꾼다.
     // isLearned는 "이 노드를 1레벨 이상 습득했는지"로, 연결선 점등 조건(선행 레벨 >= 1)이다.
-    public void SetSkillNode(int index, string text, SkillNodeVisual visual, bool isLearned)
+    public void SetSkillNode(int index, string text, string detail, SkillNodeVisual visual, bool isLearned)
     {
         EnsureSkillVisuals();
         int count = Mathf.Min(_skillNodeTexts.Length, _skillNodeButtons.Length);
@@ -580,6 +551,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         }
 
         SetText(_skillNodeTexts[index], text);
+        if (index < _skillNodeDetails.Length)
+        {
+            SetText(_skillNodeDetails[index], detail);
+        }
 
         Button button = _skillNodeButtons[index];
         bool canBuy = visual == SkillNodeVisual.Available;
@@ -882,6 +857,10 @@ public sealed class HubView : MonoBehaviour, IBeginDragHandler, IDragHandler, IE
         if (label != null)
         {
             label.color = locked ? new Color32(215, 224, 233, 255) : new Color32(55, 32, 21, 255);
+            if (index < _skillNodeDetails.Length && _skillNodeDetails[index] != null)
+            {
+                _skillNodeDetails[index].color = label.color;
+            }
         }
     }
 

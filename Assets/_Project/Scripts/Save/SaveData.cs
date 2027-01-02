@@ -27,8 +27,6 @@ public sealed class SaveData
     public int playerXp;
     public int skillPoints;
     public List<LevelEntry> skillLevels = new();
-    // v3 이하 드론 단일 강화 레벨. 마이그레이션 후에는 쓰지 않는다(파싱 호환용 유지).
-    public int droneLevel;
     public List<LevelEntry> facilityLevels = new();
     public List<LevelEntry> oreMasteryLevels = new();
     public string selectedZoneId = "";
@@ -59,7 +57,6 @@ public sealed class SaveData
         skillPoints = 0;
         skillLevels ??= new List<LevelEntry>();
         skillLevels.Clear();
-        droneLevel = 0;
         facilityLevels ??= new List<LevelEntry>();
         facilityLevels.Clear();
         oreMasteryLevels ??= new List<LevelEntry>();

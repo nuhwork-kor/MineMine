@@ -14,12 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: spawn_expansion
   _displayName: "\uAD11\uC11D \uC218 \uD655\uC7A5"
-  _category: 1
   _labCategory: 4
   _icon: {fileID: 0}
   _effectType: 4
   _maxLevel: 15
-  _baseCost: 15
   _costGrowth: 1.38
   _baseOreCost:
   - OreId: coal_scorched
@@ -32,10 +30,3 @@ MonoBehaviour:
   _valuePerLevel: 0
   _spawnCountPerLevel: 100
   _mapWidthPerLevel: 1.5
-  _droneBaseDamage: 1
-  _droneDamagePerLevel: 1
-  _droneBaseSpeed: 1.5
-  _droneSpeedPerLevel: 0.25
-  _droneBaseRadius: 0.8
-  _droneRadiusPerLevel: 0.1
-  _bonusDropChancePerLevel: 0

@@ -17,8 +17,7 @@ public sealed class SkillNodeSO : ScriptableObject
 
     [Header("Effect")]
     [SerializeField] private MasteryStatType _statType = MasteryStatType.None;
-    // TickDamage·MiningRadius는 절대값, AttackSpeed·CritChance·ValueMultiplier·Luck은 비율(0.1 = +10%p).
-    // Bomb은 Week 3 발동 로직을 위한 자리로, 지금은 값이 0이고 효과가 없다.
+    // 피해·반경·연쇄 깊이는 절대값, 확률·배율은 비율로 저장한다.
     [SerializeField, Min(0f)] private float _valuePerLevel;
 
     public string Id => _id;

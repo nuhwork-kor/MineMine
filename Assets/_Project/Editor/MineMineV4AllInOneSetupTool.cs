@@ -16,8 +16,8 @@ using Object = UnityEngine.Object;
 /// 기존 1~9번 툴(Week1/Week2/Week3/ArtVfx/Content/UiV2/UiV3/UiV3Polish/V4Core)의 기능을 모두 대체한다.
 /// 하는 일:
 ///  1) 확정 아트 144장(광석 72 · 바닥 6 · 입구 6 · 허브 6 · 곡괭이 30 · UI 24)의 임포트 설정과 9-slice(rect·border) 적용
-///  2) Game.unity 월드 구성: 카메라 · 광석/시뮬레이션/픽업/커서 · 오디오/타격감/드론/폭탄/희귀 이벤트 서비스 · 프리팹
-///  3) ScriptableObject: MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6(v4 아트·비용 매핑)
+///  2) Game.unity 월드 구성: 카메라 · 광석/시뮬레이션/픽업/커서 · 오디오/타격감/연쇄 스킬/희귀 이벤트 서비스 · 프리팹
+///  3) ScriptableObject: MineConfig · 스킬 21 · 시설 8(연쇄 증폭·희귀 탐지·광산 운영) · PickaxeData · 광석 36 · 광산 6(v4 아트·비용 매핑)
 ///  4) v4 UI 전체를 GameCanvas 아래에 새로 구성(허브 캐러셀·곡괭이 창·스킬 트리·연구소 좌/우+고정 상세·도감 6×6·HUD·일시정지 팝업·결과·희귀 이벤트·환경설정)
 ///  5) 모든 직렬화 참조 배선 + 굵은 도트 스킨 12종과 아이콘 8종 연결
 /// 여러 번 실행해도 같은 경로의 에셋과 같은 이름의 씬 오브젝트를 갱신할 뿐 중복 생성하지 않는다.
@@ -200,7 +200,7 @@ public static class MineMineV4AllInOneSetupTool
             + $"- 아트 스프라이트 임포트 설정: {s_ArtCount}장 확인\n"
             + $"- 에셋 생성 {s_Created} / 갱신 {s_Updated} / 유지 {s_Kept}\n"
             + "- 월드: 카메라 · 광석 · 시뮬레이션 · 픽업 · 커서 · 서비스 · 프리팹\n"
-            + "- 데이터: MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6\n"
+            + "- 데이터: MineConfig · 스킬 21 · 시설 8(연쇄 증폭·희귀 탐지·광산 운영) · PickaxeData · 광석 36 · 광산 6\n"
             + "- UI: v4 허브(캐러셀·곡괭이·스킬·연구소·도감) · HUD · 일시정지 팝업 · 결과 · 희귀 이벤트 · 환경설정\n"
             + $"- 폰트: {(s_KoreanFont != null ? s_KoreanFont.name : "LegacyRuntime.ttf(한글 □ 가능)")}\n"
             + (s_Warnings > 0 ? $"\n경고 {s_Warnings}건 — Console의 [MineMineV4AllInOne] 로그를 확인하세요." : "\n경고 없음");
@@ -873,7 +873,7 @@ public static class MineMineV4AllInOneSetupTool
     }
 
     // ---------------------------------------------------------------------
-    // 2) 월드 구성 — 카메라 · 광석/시뮬레이션/픽업/커서 · 서비스(오디오·타격감·드론·폭탄·희귀 이벤트)
+    // 2) 월드 구성 — 카메라 · 광석/시뮬레이션/픽업/커서 · 서비스(오디오·타격감·연쇄 스킬·희귀 이벤트)
     // ---------------------------------------------------------------------
 
     private sealed class WorldRefs
@@ -888,8 +888,7 @@ public static class MineMineV4AllInOneSetupTool
         public GameFlowController Flow;
         public AudioService Audio;
         public GameFeelService Feel;
-        public DroneController Drone;
-        public BombService Bomb;
+        public PickaxeSkillFx SkillFx;
         public RareEventController RareEventController;
     }
 
@@ -1008,8 +1007,11 @@ public static class MineMineV4AllInOneSetupTool
         refs.Audio = EnsureService<AudioService>(refs.Bootstrap, "_audioService");
         ConfigureAudio(refs.Audio);
         refs.Feel = EnsureService<GameFeelService>(refs.Bootstrap, "_gameFeelService");
-        refs.Drone = EnsureService<DroneController>(refs.Bootstrap, "_droneController");
-        refs.Bomb = EnsureService<BombService>(refs.Bootstrap, "_bombService");
+        RemoveRetiredServices(refs.Bootstrap.transform);
+        refs.SkillFx = EnsureService<PickaxeSkillFx>(refs.Bootstrap, "_skillFx");
+        var fxSo = new SerializedObject(refs.SkillFx);
+        SetRef(fxSo, "_material", lineMaterial);
+        fxSo.ApplyModifiedPropertiesWithoutUndo();
         refs.RareEventController = EnsureService<RareEventController>(refs.Bootstrap, "_rareEventController");
         return refs;
     }
@@ -1047,21 +1049,24 @@ public static class MineMineV4AllInOneSetupTool
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(refs.Flow);
         }
+    }
 
-        // 드론 폴백 스프라이트(흰 사각형 대신 커서 링) — 비어 있을 때만 채운다.
-        if (refs.Drone != null)
+    private static void RemoveRetiredServices(Transform bootstrap)
+    {
+        // 기존 Game 씬에서 폐지한 두 서비스의 로컬 ID만 대상으로 삼아 사용자 컴포넌트는 보존한다.
+        for (int i = bootstrap.childCount - 1; i >= 0; i--)
         {
-            var so = new SerializedObject(refs.Drone);
-            SerializedProperty spriteProperty = so.FindProperty("_fallbackSprite");
-            if (spriteProperty != null && spriteProperty.objectReferenceValue == null)
+            GameObject child = bootstrap.GetChild(i).gameObject;
+            ulong id = GlobalObjectId.GetGlobalObjectIdSlow(child).targetObjectId;
+            if (id != 119316311UL && id != 2114258027UL)
             {
-                Sprite ring = LoadFirstSprite(TempCursorRingPath);
-                if (ring != null)
-                {
-                    spriteProperty.objectReferenceValue = ring;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                    EditorUtility.SetDirty(refs.Drone);
-                }
+                continue;
+            }
+
+            GameObjectUtility.RemoveMonoBehavioursWithMissingScript(child);
+            if (child.transform.childCount == 0 && child.GetComponents<Component>().Length == 1)
+            {
+                Object.DestroyImmediate(child);
             }
         }
     }
@@ -1194,8 +1199,6 @@ public static class MineMineV4AllInOneSetupTool
             oneShot.objectReferenceValue = EnsureOneShotSource(audio, bgm);
         }
 
-        // 폭탄 폭발음으로도 쓰는 클립은 유지한다.
-        SetAudioClip(so, "_impactClip", "sfx_rare_impact.ogg");
         SetAudioClip(so, "_hitClip", "sfx_mine_hit_01.ogg");
         SetAudioClip(so, "_breakClip", "sfx_rock_break_01.ogg");
         SetAudioClip(so, "_jackpotClip", "sfx_coins_burst.ogg");
@@ -1550,7 +1553,7 @@ public static class MineMineV4AllInOneSetupTool
     }
 
     // ---------------------------------------------------------------------
-    // 4) 데이터 에셋 — MineConfig · 스킬 21 · 시설 12(드론 8 + 일반 4) · PickaxeData · 광석 36 · 광산 6
+    // 4) 데이터 에셋 — MineConfig · 스킬 21 · 시설 8(연쇄 증폭·희귀 탐지·광산 운영) · PickaxeData · 광석 36 · 광산 6
     // ---------------------------------------------------------------------
 
     private static MineConfigSO EnsureMineConfig()
@@ -1605,12 +1608,12 @@ public static class MineMineV4AllInOneSetupTool
         new SkillDraft("long_reach", "긴 자루", 3, MasteryStatType.RangePercent, 0.06f, -186f, -640f, "wide_swing"),
         new SkillDraft("fast_mining", "쾌속 채굴", 2, MasteryStatType.AttackSpeed, 0.05f, -186f, -794f, "long_reach"),
 
-        // 폭탄·드론
-        new SkillDraft("drone_motor", "드론 가속", 3, MasteryStatType.DroneAttackSpeedPercent, 0.06f, 186f, -178f, "mining_basics"),
-        new SkillDraft("bomb_node", "폭탄 해금", 1, MasteryStatType.Bomb, 0f, 186f, -332f, "drone_motor"),
-        new SkillDraft("earthbreaker", "대지 분쇄", 1, MasteryStatType.Bomb, 0f, 186f, -486f, "bomb_node"),
-        new SkillDraft("drone_amp", "드론 증폭", 3, MasteryStatType.DroneDamagePercent, 0.1f, 186f, -640f, "earthbreaker"),
-        new SkillDraft("drone_sight", "드론 조준", 2, MasteryStatType.DroneCritPercent, 0.05f, 186f, -794f, "drone_amp"),
+        // 연쇄 스킬
+        new SkillDraft("chain_chance", "발동 확률", 3, MasteryStatType.SkillChance, 0.03f, 186f, -178f, "mining_basics"),
+        new SkillDraft("chain_damage", "스킬 피해", 3, MasteryStatType.SkillDamagePercent, 0.1f, 186f, -332f, "chain_chance"),
+        new SkillDraft("chain_depth", "최대 연쇄 깊이", 1, MasteryStatType.ChainDepth, 1f, 186f, -486f, "chain_damage"),
+        new SkillDraft("chain_range", "스킬 범위", 3, MasteryStatType.SkillRangePercent, 0.1f, 186f, -640f, "chain_depth"),
+        new SkillDraft("chain_cooldown", "재사용 시간 감소", 3, MasteryStatType.SkillCooldownReduction, 0.05f, 186f, -794f, "chain_range"),
 
         // 획득·성장
         new SkillDraft("greed", "탐욕", 3, MasteryStatType.ValueMultiplier, 0.08f, 558f, -178f, "mining_basics"),
@@ -1838,61 +1841,35 @@ public static class MineMineV4AllInOneSetupTool
 
     private static readonly GeneralFacilityDraft[] GeneralFacilityDrafts =
     {
+        new GeneralFacilityDraft("Facility_chain_chance", "chain_chance", "연쇄 증폭 · 발동", FacilityEffectType.SkillChance, FacilityLabCategory.Chain,
+            5, 1.4f, 0.01f, 0, 0f, "stone_mine",
+            new[] { new CostDraft("stone_pebble", 6), new CostDraft("stone_granite", 3) }),
+        new GeneralFacilityDraft("Facility_chain_damage", "chain_damage", "연쇄 증폭 · 피해", FacilityEffectType.SkillDamage, FacilityLabCategory.Chain,
+            5, 1.4f, 0.08f, 0, 0f, "stone_mine",
+            new[] { new CostDraft("stone_granite", 4), new CostDraft("stone_copper", 2) }),
+        new GeneralFacilityDraft("Facility_chain_range", "chain_range", "연쇄 증폭 · 범위", FacilityEffectType.SkillRange, FacilityLabCategory.Chain,
+            5, 1.4f, 0.06f, 0, 0f, "coal_mine",
+            new[] { new CostDraft("coal_scorched", 6), new CostDraft("coal_lignite", 3) }),
+        new GeneralFacilityDraft("Facility_rare_detection", "rare_detection", "희귀 탐지", FacilityEffectType.RareDetection, FacilityLabCategory.LuckRare,
+            5, 1.4f, 0.1f, 0, 0f, "coal_mine",
+            new[] { new CostDraft("coal_lignite", 5), new CostDraft("coal_bituminous", 2) }),
         new GeneralFacilityDraft("Facility_luck", "luck", "행운 증폭", FacilityEffectType.Luck, FacilityLabCategory.LuckRare,
-            5, 15, 1.4f, 0.01f, 0, 0f, "stone_mine",
+            5, 1.4f, 0.01f, 0, 0f, "stone_mine",
             new[] { new CostDraft("stone_pebble", 3), new CostDraft("stone_copper", 1) }),
-        new GeneralFacilityDraft("Facility_value_multiplier", "value_multiplier", "원석 추가 획득", FacilityEffectType.ValueMultiplier, FacilityLabCategory.Mining,
-            5, 20, 1.4f, 0.1f, 0, 0f, "coal_mine",
+        new GeneralFacilityDraft("Facility_value_multiplier", "value_multiplier", "원석 가치", FacilityEffectType.ValueMultiplier, FacilityLabCategory.Mining,
+            5, 1.4f, 0.1f, 0, 0f, "coal_mine",
             new[] { new CostDraft("coal_scorched", 4), new CostDraft("coal_lignite", 2) }),
         new GeneralFacilityDraft("Facility_run_duration", "run_duration", "채굴 시간 연장", FacilityEffectType.RunDuration, FacilityLabCategory.ZoneTime,
-            5, 12, 1.45f, 2f, 0, 0f, "stone_mine",
+            5, 1.45f, 2f, 0, 0f, "stone_mine",
             new[] { new CostDraft("stone_pebble", 4), new CostDraft("stone_granite", 2) }),
-        new GeneralFacilityDraft("Facility_spawn_expansion", "spawn_expansion", "광석 수 확장", FacilityEffectType.SpawnExpansion, FacilityLabCategory.ZoneTime,
-            15, 15, 1.38f, 0f, 100, 1.5f, "coal_mine",
+        new GeneralFacilityDraft("Facility_spawn_expansion", "spawn_expansion", "채굴장 확장", FacilityEffectType.SpawnExpansion, FacilityLabCategory.ZoneTime,
+            15, 1.38f, 0f, 100, 1.5f, "coal_mine",
             new[] { new CostDraft("coal_scorched", 3), new CostDraft("coal_lignite", 2), new CostDraft("coal_bituminous", 1) }),
     };
 
-    private static readonly DroneFacilityDraft[] DroneFacilityDrafts =
-    {
-        new DroneFacilityDraft("Facility_drone", "drone_damage", "드론 공격력", FacilityEffectType.DroneDamage, 20, 1.25f,
-            1f, 0f, 1, 1.5f, 0.8f, "stone_mine",
-            new[] { new CostDraft("stone_gravel", 4), new CostDraft("stone_pebble", 2) }),
-        new DroneFacilityDraft("Facility_drone_attack_speed", "drone_attack_speed", "드론 공격 속도", FacilityEffectType.DroneAttackSpeed, 10, 1.28f,
-            0.08f, 0f, 1, 1.5f, 0.8f, "stone_mine",
-            new[] { new CostDraft("stone_gravel", 4), new CostDraft("stone_pebble", 3) }),
-        new DroneFacilityDraft("Facility_drone_move_speed", "drone_move_speed", "드론 이동 속도", FacilityEffectType.DroneMoveSpeed, 10, 1.25f,
-            0.2f, 0f, 1, 1.5f, 0.8f, "stone_mine",
-            new[] { new CostDraft("stone_gravel", 4), new CostDraft("stone_granite", 1) }),
-        new DroneFacilityDraft("Facility_drone_count", "drone_count", "드론 개수", FacilityEffectType.DroneCount, 5, 1.5f,
-            0f, 0f, 1, 1.5f, 0.8f, "stone_mine",
-            new[] { new CostDraft("stone_gravel", 6), new CostDraft("stone_pebble", 4), new CostDraft("stone_granite", 2) }),
-        new DroneFacilityDraft("Facility_drone_radius", "drone_radius", "드론 타격 범위", FacilityEffectType.DroneRadius, 10, 1.25f,
-            0.08f, 0f, 1, 1.5f, 0.8f, "coal_mine",
-            new[] { new CostDraft("coal_scorched", 4), new CostDraft("coal_lignite", 2) }),
-        new DroneFacilityDraft("Facility_drone_luck_crit", "drone_luck_crit", "드론 행운·치명타", FacilityEffectType.DroneLuckCrit, 5, 1.45f,
-            0.05f, 0.04f, 1, 1.5f, 0.8f, "iron_silver_mine",
-            new[] { new CostDraft("iron_dolomite", 4), new CostDraft("iron_ore", 3) }),
-        new DroneFacilityDraft("Facility_drone_smart_target", "drone_smart_target", "목표 자동 선택", FacilityEffectType.DroneSmartTarget, 1, 1f,
-            0f, 0f, 1, 1.5f, 0.8f, "iron_silver_mine",
-            new[] { new CostDraft("iron_dolomite", 6), new CostDraft("iron_ore", 4), new CostDraft("iron_nickel", 2) }),
-        new DroneFacilityDraft("Facility_drone_overclock", "drone_overclock", "연속 채굴 가속", FacilityEffectType.DroneOverclock, 5, 1.5f,
-            0.03f, 0f, 1, 1.5f, 0.8f, "crystal_mine",
-            new[] { new CostDraft("crystal_clear_quartz", 4), new CostDraft("crystal_amethyst", 2) }),
-    };
-
-    // 반환 순서: 드론 8종(인덱스 0 = Facility_drone = 드론 공격력) → 일반 연구 4종. HubPresenter가 IsDroneUpgrade로 나눈다.
     private static FacilityUpgradeSO[] EnsureFacilities()
     {
-        var result = new List<FacilityUpgradeSO>(DroneFacilityDrafts.Length + GeneralFacilityDrafts.Length);
-        foreach (DroneFacilityDraft draft in DroneFacilityDrafts)
-        {
-            FacilityUpgradeSO asset = EnsureDroneFacility(draft);
-            if (asset != null)
-            {
-                result.Add(asset);
-            }
-        }
-
+        var result = new List<FacilityUpgradeSO>(GeneralFacilityDrafts.Length);
         foreach (GeneralFacilityDraft draft in GeneralFacilityDrafts)
         {
             FacilityUpgradeSO asset = EnsureGeneralFacility(draft);
@@ -1903,54 +1880,6 @@ public static class MineMineV4AllInOneSetupTool
         }
 
         return result.ToArray();
-    }
-
-    private static FacilityUpgradeSO EnsureDroneFacility(DroneFacilityDraft draft)
-    {
-        string path = $"{FacilitiesFolder}/{draft.AssetName}.asset";
-        FacilityUpgradeSO asset = AssetDatabase.LoadAssetAtPath<FacilityUpgradeSO>(path);
-        bool created = asset == null;
-        if (created)
-        {
-            if (AssetDatabase.LoadMainAssetAtPath(path) != null)
-            {
-                Warn($"다른 형식의 에셋이 있어 건너뜁니다: {path}");
-                return null;
-            }
-
-            asset = ScriptableObject.CreateInstance<FacilityUpgradeSO>();
-            AssetDatabase.CreateAsset(asset, path);
-        }
-
-        var so = new SerializedObject(asset);
-        bool changed = false;
-        changed |= SetString(so, "_id", draft.Id, path);
-        changed |= SetString(so, "_displayName", draft.DisplayName, path);
-        changed |= SetInt(so, "_category", 0, path);
-        changed |= SetInt(so, "_labCategory", (int)FacilityLabCategory.Drone, path);
-        changed |= SetInt(so, "_effectType", (int)draft.EffectType, path);
-        changed |= SetInt(so, "_maxLevel", draft.MaxLevel, path);
-        changed |= SetFloat(so, "_costGrowth", draft.CostGrowth, path);
-        changed |= SetString(so, "_oreCostZoneId", draft.ZoneId, path);
-        changed |= SetOreCostArray(so, "_baseOreCost", draft.BaseOreCost, path);
-        changed |= SetFloat(so, "_valuePerLevel", draft.ValuePerLevel, path);
-        changed |= SetInt(so, "_spawnCountPerLevel", 0, path);
-        changed |= SetFloat(so, "_mapWidthPerLevel", 0f, path);
-        changed |= SetInt(so, "_droneBaseDamage", draft.DroneBaseDamage, path);
-        changed |= SetInt(so, "_droneDamagePerLevel", draft.DroneBaseDamage, path);
-        changed |= SetFloat(so, "_droneBaseSpeed", draft.DroneBaseSpeed, path);
-        changed |= SetFloat(so, "_droneSpeedPerLevel", draft.ValuePerLevel, path);
-        changed |= SetFloat(so, "_droneBaseRadius", draft.DroneBaseRadius, path);
-        changed |= SetFloat(so, "_droneRadiusPerLevel", draft.ValuePerLevel, path);
-        changed |= SetFloat(so, "_bonusDropChancePerLevel", draft.BonusDropChancePerLevel, path);
-        if (changed)
-        {
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(asset);
-        }
-
-        CountAsset(created, changed);
-        return asset;
     }
 
     private static FacilityUpgradeSO EnsureGeneralFacility(GeneralFacilityDraft draft)
@@ -1976,10 +1905,8 @@ public static class MineMineV4AllInOneSetupTool
         {
             changed |= SetString(so, "_id", draft.Id, path);
             changed |= SetString(so, "_displayName", draft.DisplayName, path);
-            changed |= SetInt(so, "_category", (int)FacilityCategory.Lab, path);
             changed |= SetInt(so, "_effectType", (int)draft.EffectType, path);
             changed |= SetInt(so, "_maxLevel", draft.MaxLevel, path);
-            changed |= SetInt(so, "_baseCost", draft.BaseCost, path);
             changed |= SetFloat(so, "_valuePerLevel", draft.ValuePerLevel, path);
             changed |= SetInt(so, "_spawnCountPerLevel", draft.SpawnCountPerLevel, path);
             changed |= SetFloat(so, "_mapWidthPerLevel", draft.MapWidthPerLevel, path);
@@ -1989,7 +1916,7 @@ public static class MineMineV4AllInOneSetupTool
             changed |= SetString(so, "_displayName", draft.DisplayName, path);
         }
 
-        if (asset.Id == draft.Id)
+        if (created || asset.Id == draft.Id)
         {
             changed |= SetInt(so, "_labCategory", (int)draft.LabCategory, path);
             changed |= SetFloat(so, "_costGrowth", draft.CostGrowth, path);
@@ -2018,7 +1945,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_Stone_Pebble", "stone_pebble", "조약돌", "stone_02_pebble", 4, 2, 25f, MasteryStatType.AttackSpeed, 0.002f),
                 new OreSeed("OreData_Stone_Granite", "stone_granite", "화강암", "stone_03_granite", 5, 4, 16f, MasteryStatType.RangePercent, 0.002f),
                 new OreSeed("OreData_Stone_CopperShard", "stone_copper", "구리 조각", "stone_04_copper", 7, 8, 9f, MasteryStatType.ValueMultiplier, 0.003f),
-                new OreSeed("OreData_Stone_IronOre", "stone_iron", "철 원석", "stone_05_iron", 10, 15, 5f, MasteryStatType.DroneDamagePercent, 0.004f),
+                new OreSeed("OreData_Stone_IronOre", "stone_iron", "철 원석", "stone_05_iron", 10, 15, 5f, MasteryStatType.SkillDamagePercent, 0.004f),
             },
             new OreSeed("OreData_Stone_QuartzCore", "stone_quartz_core", "거대 석영 핵", "stone_06_rare_quartz", 10, 25, 0f, MasteryStatType.FinalDamagePercent, 0.008f)),
         new ZoneDraft("MineZone_CoalMine", "coal_mine", "석탄 탄광", 500, 0x1E1B18, "02-coal", "entrance_coal.png", "floor_coal.png",
@@ -2029,7 +1956,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_Coal_Lignite", "coal_lignite", "갈탄", "coal_02_lignite", 10, 5, 25f, MasteryStatType.AttackSpeed, 0.004f),
                 new OreSeed("OreData_Coal_Bituminous", "coal_bituminous", "석탄", "coal_03_coal", 13, 10, 16f, MasteryStatType.CritChance, 0.001f),
                 new OreSeed("OreData_Coal_Graphite", "coal_graphite", "흑연", "coal_04_graphite", 18, 20, 9f, MasteryStatType.ValueMultiplier, 0.005f),
-                new OreSeed("OreData_Coal_Anthracite", "coal_anthracite", "무연탄", "coal_05_anthracite", 25, 38, 5f, MasteryStatType.DroneAttackSpeedPercent, 0.005f),
+                new OreSeed("OreData_Coal_Anthracite", "coal_anthracite", "무연탄", "coal_05_anthracite", 25, 38, 5f, MasteryStatType.SkillCooldownReduction, 0.005f),
             },
             new OreSeed("OreData_Coal_SunDiamond", "coal_sun_diamond", "태양 다이아", "coal_06_rare_sun_diamond", 25, 63, 0f, MasteryStatType.FinalDamagePercent, 0.012f)),
         new ZoneDraft("MineZone_IronSilverMine", "iron_silver_mine", "철·은 광산", 2500, 0x1B222C, "03-iron", "entrance_iron.png", "floor_iron.png",
@@ -2040,7 +1967,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_IronSilver_IronOre", "iron_ore", "철광석", "iron_02_iron_ore", 24, 12, 25f, MasteryStatType.AttackSpeed, 0.006f),
                 new OreSeed("OreData_IronSilver_Nickel", "iron_nickel", "니켈", "iron_03_nickel", 30, 24, 16f, MasteryStatType.RangePercent, 0.004f),
                 new OreSeed("OreData_IronSilver_SilverOre", "iron_silver_ore", "은광석", "iron_04_silver", 42, 48, 9f, MasteryStatType.ValueMultiplier, 0.008f),
-                new OreSeed("OreData_IronSilver_MithrilShard", "iron_mithril", "미스릴 조각", "iron_05_mithril", 60, 90, 5f, MasteryStatType.DroneDamagePercent, 0.01f),
+                new OreSeed("OreData_IronSilver_MithrilShard", "iron_mithril", "미스릴 조각", "iron_05_mithril", 60, 90, 5f, MasteryStatType.SkillDamagePercent, 0.01f),
             },
             new OreSeed("OreData_IronSilver_MoonlightPlatinum", "iron_platinum", "월광 백금", "iron_06_rare_moon_platinum", 60, 150, 0f, MasteryStatType.FinalDamagePercent, 0.018f)),
         new ZoneDraft("MineZone_CrystalMine", "crystal_mine", "수정 동굴", 12000, 0x1E1930, "04-crystal", "entrance_crystal.png", "floor_crystal.png",
@@ -2051,7 +1978,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_Crystal_Amethyst", "crystal_amethyst", "자수정", "crystal_02_amethyst", 60, 28, 25f, MasteryStatType.AttackSpeed, 0.009f),
                 new OreSeed("OreData_Crystal_BlueJade", "crystal_blue_jade", "청옥", "crystal_03_sapphire", 75, 56, 16f, MasteryStatType.CritChance, 0.002f),
                 new OreSeed("OreData_Crystal_Jade", "crystal_jade", "비취", "crystal_04_jade", 105, 112, 9f, MasteryStatType.ValueMultiplier, 0.012f),
-                new OreSeed("OreData_Crystal_Adamantite", "crystal_adamantite", "아다만타이트", "crystal_05_adamantite", 150, 210, 5f, MasteryStatType.DroneCritPercent, 0.003f),
+                new OreSeed("OreData_Crystal_Adamantite", "crystal_adamantite", "아다만타이트", "crystal_05_adamantite", 150, 210, 5f, MasteryStatType.SkillChance, 0.003f),
             },
             new OreSeed("OreData_Crystal_NebulaCrystal", "crystal_nebula", "성운 크리스탈", "crystal_06_rare_nebula_crystal", 150, 350, 0f, MasteryStatType.FinalDamagePercent, 0.025f)),
         new ZoneDraft("MineZone_MagmaDepths", "magma_depths", "마그마 심층", 60000, 0x2B1618, "05-magma", "entrance_magma.png", "floor_magma.png",
@@ -2062,7 +1989,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_Magma_Sulfur", "magma_sulfur", "유황", "magma_02_sulfur", 160, 70, 25f, MasteryStatType.AttackSpeed, 0.013f),
                 new OreSeed("OreData_Magma_Hematite", "magma_hematite", "적철석", "magma_03_hematite", 200, 140, 16f, MasteryStatType.CritDamagePercent, 0.012f),
                 new OreSeed("OreData_Magma_Obsidian", "magma_obsidian", "흑요석", "magma_04_obsidian", 280, 280, 9f, MasteryStatType.ValueMultiplier, 0.016f),
-                new OreSeed("OreData_Magma_RubyRough", "magma_ruby", "루비 원석", "magma_05_ruby", 400, 525, 5f, MasteryStatType.DroneDamagePercent, 0.018f),
+                new OreSeed("OreData_Magma_RubyRough", "magma_ruby", "루비 원석", "magma_05_ruby", 400, 525, 5f, MasteryStatType.SkillDamagePercent, 0.018f),
             },
             new OreSeed("OreData_Magma_FlameHeart", "magma_flame_heart", "화염의 심장", "magma_06_rare_flame_heart", 400, 875, 0f, MasteryStatType.FinalDamagePercent, 0.035f)),
         new ZoneDraft("MineZone_AncientRuins", "ancient_ruins", "고대 유적", 300000, 0x132629, "06-ancient", "entrance_ancient.png", "floor_ancient.png",
@@ -2073,7 +2000,7 @@ public static class MineMineV4AllInOneSetupTool
                 new OreSeed("OreData_Ancient_BronzeFragment", "ancient_bronze", "청동 파편", "ancient_02_bronze", 400, 180, 25f, MasteryStatType.AttackSpeed, 0.018f),
                 new OreSeed("OreData_Ancient_GoldOre", "ancient_gold", "금광석", "ancient_03_gold", 500, 360, 16f, MasteryStatType.CritDamagePercent, 0.025f),
                 new OreSeed("OreData_Ancient_Orichalcum", "ancient_orichalcum", "오리할콘", "ancient_04_orichalcum", 700, 720, 9f, MasteryStatType.ValueMultiplier, 0.022f),
-                new OreSeed("OreData_Ancient_AetherCrystal", "ancient_aether", "에테르 결정", "ancient_05_ether", 1000, 1350, 5f, MasteryStatType.DroneDamagePercent, 0.025f),
+                new OreSeed("OreData_Ancient_AetherCrystal", "ancient_aether", "에테르 결정", "ancient_05_ether", 1000, 1350, 5f, MasteryStatType.SkillDamagePercent, 0.025f),
             },
             new OreSeed("OreData_Ancient_Core", "ancient_core", "고대 코어", "ancient_06_rare_ancient_core", 1000, 2250, 0f, MasteryStatType.FinalDamagePercent, 0.05f)),
     };
@@ -2250,8 +2177,7 @@ public static class MineMineV4AllInOneSetupTool
         SetObject(so, "_cursor", world.Cursor, "GameBootstrap");
         SetObject(so, "_pickupService", world.PickupService, "GameBootstrap");
         SetObject(so, "_bagTarget", world.BagTarget, "GameBootstrap");
-        SetObject(so, "_droneController", world.Drone, "GameBootstrap");
-        SetObject(so, "_bombService", world.Bomb, "GameBootstrap");
+        SetObject(so, "_skillFx", world.SkillFx, "GameBootstrap");
         SetObject(so, "_rareEventController", world.RareEventController, "GameBootstrap");
         SetObject(so, "_audioService", world.Audio, "GameBootstrap");
         SetObject(so, "_gameFeelService", world.Feel, "GameBootstrap");
@@ -3271,6 +3197,7 @@ public static class MineMineV4AllInOneSetupTool
         StretchInParent(linesRoot);
         var buttons = new Button[skills.Length];
         var texts = new Text[skills.Length];
+        var details = new Text[skills.Length];
         for (int i = 0; i < skills.Length; i++)
         {
             SkillNodeSO node = skills[i];
@@ -3285,9 +3212,11 @@ public static class MineMineV4AllInOneSetupTool
             colors.disabledColor = Color.white;
             button.colors = colors;
 
-            Text label = EnsureText(rect, "Label", 22, Center, Vector2.zero, new Vector2(302f, 102f),
-                node != null ? node.DisplayName : string.Empty);
-            StyleText(label, 22, TextAnchor.MiddleCenter, false, 16, 22, true);
+            Text label = EnsureText(rect, "Label", 33, Center, new Vector2(0f, 15f), new Vector2(302f, 58f), string.Empty);
+            StyleText(label, 33, TextAnchor.MiddleCenter, false, 20, 33, true);
+            Text footer = EnsureText(rect, "Detail", 18, Center, new Vector2(0f, -29f), new Vector2(302f, 30f), string.Empty);
+            StyleText(footer, 18, TextAnchor.MiddleCenter, false, 15, 18, true);
+            details[i] = footer;
             buttons[i] = button;
             texts[i] = label;
         }
@@ -3298,6 +3227,7 @@ public static class MineMineV4AllInOneSetupTool
         SetObjectArray(hubSo, "_skillNodes", skills, "HubView");
         SetArray(hubSo, "_skillNodeButtons", buttons);
         SetArray(hubSo, "_skillNodeTexts", texts);
+        SetArray(hubSo, "_skillNodeDetails", details);
         SetRef(hubSo, "_skillPointsBadgeText", badge);
         SetRef(hubSo, "_skillLinesRoot", linesRoot);
     }
@@ -3316,7 +3246,8 @@ public static class MineMineV4AllInOneSetupTool
         pickaxeImage.enabled = false;
         Text levelTitle = EnsureText(panel, "LevelTitleText", 26, Center, new Vector2(-540f, -120f), new Vector2(560f, 44f), "1단계 곡괭이 · 레벨 1 / 3", TextAnchor.MiddleCenter, true);
         Text statsText = EnsureText(panel, "StatsText", 24, Center, new Vector2(-540f, -230f), new Vector2(560f, 130f), "공격력 1\n공격 속도 초당 2회\n범위 1.15");
-        Text traitsText = EnsureText(panel, "TraitsText", 20, Center, new Vector2(-540f, -350f), new Vector2(560f, 80f), "특성: 나무·돌 · 다음 진화까지 2레벨 남음", TextAnchor.MiddleCenter);
+        Text traitsText = EnsureText(panel, "TraitsText", 20, Center, new Vector2(-540f, -354f), new Vector2(610f, 108f), "특성: 나무·돌 · 다음 진화까지 2레벨 남음", TextAnchor.MiddleCenter);
+        StyleText(traitsText, 20, TextAnchor.MiddleCenter, false, 16, 20, true);
         traitsText.color = MutedTextColor;
 
         // 바로 붙여서 우측: 필요 원석 세로 1열(최대 5줄) — [원석 이미지] 이름 · 보유 / 필요
@@ -3370,28 +3301,17 @@ public static class MineMineV4AllInOneSetupTool
 
     private static void BuildLabOverlay(RectTransform panel, SerializedObject hubSo)
     {
-        // 좌측: 드론 8종 (2열 × 4행, 각 335×150)
-        EnsureTopLeftText(panel, "DroneHeaderText", 22, new Vector2(60f, -100f), new Vector2(300f, 32f), "드론", TextAnchor.MiddleLeft, true);
-        var droneCards = new LabCardView[8];
-        for (int i = 0; i < droneCards.Length; i++)
-        {
-            int column = i % 2;
-            int row = i / 2;
-            float x = column == 0 ? 228f : 573f;
-            float y = -(225f + row * 160f);
-            droneCards[i] = BuildLabCard(panel, $"DroneCard{i}", TopLeft, new Vector2(x, y), new Vector2(335f, 150f), 19, 15);
-        }
-
-        // 우측: 일반 연구 4종 + 다음 잠긴 광산 1개 해금 카드 (480×130)
-        EnsureTopLeftText(panel, "GeneralHeaderText", 22, new Vector2(772f, -100f), new Vector2(400f, 32f), "일반 연구", TextAnchor.MiddleLeft, true);
-        var generalCards = new LabCardView[4];
+        EnsureTopLeftText(panel, "ChainHeaderText", 22, new Vector2(64f, -100f), new Vector2(540f, 32f), "연쇄 스킬 · 희귀 탐지", TextAnchor.MiddleLeft, true);
+        EnsureTopLeftText(panel, "GeneralHeaderText", 22, new Vector2(670f, -100f), new Vector2(540f, 32f), "광산 운영", TextAnchor.MiddleLeft, true);
+        var generalCards = new LabCardView[GeneralFacilityDrafts.Length];
         for (int i = 0; i < generalCards.Length; i++)
         {
-            float y = -(215f + i * 140f);
-            generalCards[i] = BuildLabCard(panel, $"GeneralCard{i}", TopLeft, new Vector2(1012f, y), new Vector2(480f, 130f), 19, 15);
+            float x = i < 4 ? 350f : 955f;
+            float y = -(210f + i % 4 * 140f);
+            generalCards[i] = BuildLabCard(panel, $"GeneralCard{i}", TopLeft, new Vector2(x, y), new Vector2(570f, 130f), 22, 18);
         }
 
-        LabCardView unlockCard = BuildLabCard(panel, "UnlockCard", TopLeft, new Vector2(1012f, -775f), new Vector2(480f, 130f), 19, 15);
+        LabCardView unlockCard = BuildLabCard(panel, "UnlockCard", TopLeft, new Vector2(652f, -790f), new Vector2(1175f, 142f), 22, 18);
         unlockCard.SetVisible(false);
 
         // 우측 맨 끝 고정 상세 패널(504×800)
@@ -3428,7 +3348,6 @@ public static class MineMineV4AllInOneSetupTool
         Button actionButton = CreateSkinnedButton(detail, "DetailActionButton", Bottom, new Vector2(0f, 80f), new Vector2(360f, 80f),
             "강화", 26, SkinKind.Primary, out Text actionText, "Label", true);
 
-        SetArray(hubSo, "_droneCards", droneCards);
         SetArray(hubSo, "_generalCards", generalCards);
         SetRef(hubSo, "_unlockCard", unlockCard);
         SetRef(hubSo, "_labDetailTitleText", detailTitle);
@@ -3908,7 +3827,6 @@ public static class MineMineV4AllInOneSetupTool
         public readonly FacilityEffectType EffectType;
         public readonly FacilityLabCategory LabCategory;
         public readonly int MaxLevel;
-        public readonly int BaseCost;
         public readonly float CostGrowth;
         public readonly float ValuePerLevel;
         public readonly int SpawnCountPerLevel;
@@ -3917,7 +3835,7 @@ public static class MineMineV4AllInOneSetupTool
         public readonly CostDraft[] BaseOreCost;
 
         public GeneralFacilityDraft(string assetName, string id, string displayName, FacilityEffectType effectType,
-            FacilityLabCategory labCategory, int maxLevel, int baseCost, float costGrowth, float valuePerLevel,
+            FacilityLabCategory labCategory, int maxLevel, float costGrowth, float valuePerLevel,
             int spawnCountPerLevel, float mapWidthPerLevel, string zoneId, CostDraft[] baseOreCost)
         {
             AssetName = assetName;
@@ -3926,47 +3844,10 @@ public static class MineMineV4AllInOneSetupTool
             EffectType = effectType;
             LabCategory = labCategory;
             MaxLevel = maxLevel;
-            BaseCost = baseCost;
             CostGrowth = costGrowth;
             ValuePerLevel = valuePerLevel;
             SpawnCountPerLevel = spawnCountPerLevel;
             MapWidthPerLevel = mapWidthPerLevel;
-            ZoneId = zoneId;
-            BaseOreCost = baseOreCost;
-        }
-    }
-
-    private readonly struct DroneFacilityDraft
-    {
-        public readonly string AssetName;
-        public readonly string Id;
-        public readonly string DisplayName;
-        public readonly FacilityEffectType EffectType;
-        public readonly int MaxLevel;
-        public readonly float CostGrowth;
-        public readonly float ValuePerLevel;
-        public readonly float BonusDropChancePerLevel;
-        public readonly int DroneBaseDamage;
-        public readonly float DroneBaseSpeed;
-        public readonly float DroneBaseRadius;
-        public readonly string ZoneId;
-        public readonly CostDraft[] BaseOreCost;
-
-        public DroneFacilityDraft(string assetName, string id, string displayName, FacilityEffectType effectType, int maxLevel,
-            float costGrowth, float valuePerLevel, float bonusDropChancePerLevel, int droneBaseDamage, float droneBaseSpeed,
-            float droneBaseRadius, string zoneId, CostDraft[] baseOreCost)
-        {
-            AssetName = assetName;
-            Id = id;
-            DisplayName = displayName;
-            EffectType = effectType;
-            MaxLevel = maxLevel;
-            CostGrowth = costGrowth;
-            ValuePerLevel = valuePerLevel;
-            BonusDropChancePerLevel = bonusDropChancePerLevel;
-            DroneBaseDamage = droneBaseDamage;
-            DroneBaseSpeed = droneBaseSpeed;
-            DroneBaseRadius = droneBaseRadius;
             ZoneId = zoneId;
             BaseOreCost = baseOreCost;
         }

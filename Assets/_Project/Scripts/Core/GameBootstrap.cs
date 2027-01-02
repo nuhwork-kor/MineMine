@@ -28,9 +28,8 @@ public sealed class GameBootstrap : MonoBehaviour
     [Tooltip("v4.1: HUD 좌하단 UI 가방 아이콘(BagTarget RectTransform). 픽업이 화면 좌표 기준으로 이 아이콘에 쏙 들어간다.")]
     [SerializeField] private RectTransform _uiBagTarget;
 
-    [Header("Week 3 Auto Miners")]
-    [SerializeField] private DroneController _droneController;
-    [SerializeField] private BombService _bombService;
+    [Header("곡괭이 연쇄 스킬")]
+    [SerializeField] private PickaxeSkillFx _skillFx;
 
     [Header("Rare Event (Week 3)")]
     [SerializeField] private RareEventController _rareEventController;
@@ -101,10 +100,8 @@ public sealed class GameBootstrap : MonoBehaviour
         _settings = new SettingsService(_saveData);
 
         _pool = new OrePoolService(_orePrefab, _oreRoot, _config.DefaultOreCount, 0);
-        _simulation.Initialize(_config, _pool);
-        _droneController?.Initialize(_config, _simulation, _wallet);
-        _bombService?.Initialize(_config, _simulation);
-        _simulation.SetAutoTickers(_droneController, _bombService);
+        var skills = new PickaxeSkillService(_config.PickaxeSkills, _simulation, () => UnityEngine.Random.value);
+        _simulation.Initialize(_config, _pool, skills, _skillFx);
 
         _cursor.Initialize(_config, _simulation, _settings.IsTouchOffsetEnabled);
         // 가방 위치는 연출에만 필요하므로 연결하지 않아도 적립 구독까지 진행한다.
@@ -112,11 +109,6 @@ public sealed class GameBootstrap : MonoBehaviour
         _wallet.Initialize(_pickupService);
         _progress.Initialize(_pickupService);
         _haptics = new HapticsService(_settings);
-        if (_bombService != null)
-        {
-            _bombService.Exploded += HandleBombExploded;
-        }
-
         _gameFeelService?.Initialize(_flow);
         _simulation.OreBroken += HandleOreBrokenFeedback;
         // 저장된 설정(터치 오프셋·사운드·볼륨·화면 흔들림)을 서비스에 한 번에 적용하고, 이후 변경도 SettingsService가 전달한다.
@@ -141,7 +133,7 @@ public sealed class GameBootstrap : MonoBehaviour
         }
 
         _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
-            _droneController, _bombService, _zones, _saveData, hasRareEvent ? _rareEventController : null);
+            _zones, _saveData, hasRareEvent ? _rareEventController : null);
         _flow.ZoneSelectionChanged += SaveAll;
 
         _hudPresenter = new HudPresenter();
@@ -192,14 +184,6 @@ public sealed class GameBootstrap : MonoBehaviour
         }
     }
 
-    // v4: 진동은 폭탄/강력 스킬이 발동될 때 이펙트·사운드와 함께만 울린다.
-    private void HandleBombExploded(Vector2 position)
-    {
-        _gameFeelService?.PlayBreak(position);
-        _audioService?.PlayImpact();
-        _haptics?.PlayMedium();
-    }
-
     private void HandleJackpotAwarded(OreDataSO ore, int bonusOre, int xp)
     {
         // 잭팟처럼 큰 순간에만 중간 강도 진동을 울린다.
@@ -226,7 +210,7 @@ public sealed class GameBootstrap : MonoBehaviour
         SaveAll();
         _flow.SetAutoRunEnabled(false);
         _flow.Initialize(_config, _simulation, _cursor, _wallet, _progress, _oreTable, _upgrades,
-            _droneController, _bombService, _zones, _saveData, _hasRareEvent ? _rareEventController : null);
+            _zones, _saveData, _hasRareEvent ? _rareEventController : null);
         _settings.Reapply();
         _hudPresenter?.Initialize(_hudView, _flow, _wallet, _progress, _settings, _settingsView);
         if (_hubPresenter != null)
@@ -267,11 +251,6 @@ public sealed class GameBootstrap : MonoBehaviour
         if (_simulation != null)
         {
             _simulation.OreBroken -= HandleOreBrokenFeedback;
-        }
-
-        if (_bombService != null)
-        {
-            _bombService.Exploded -= HandleBombExploded;
         }
 
         _rarePresenter?.Dispose();
