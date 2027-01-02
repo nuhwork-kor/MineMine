@@ -400,10 +400,11 @@ public static class MineMineV4AllInOneSetupTool
         foreach (string path in uiPaths)
         {
             string fileName = Path.GetFileName(path);
-            NineSliceDraft draft = FindNineSliceDraft(fileName);
-            if (draft != null)
+            // struct는 null을 담을 수 없으므로 못 찾은 경우를 Nullable로 구분한다.
+            NineSliceDraft? draft = FindNineSliceDraft(fileName);
+            if (draft.HasValue)
             {
-                ConfigureNineSlice(path, draft);
+                ConfigureNineSlice(path, draft.Value);
             }
             else
             {
@@ -541,7 +542,7 @@ public static class MineMineV4AllInOneSetupTool
         return changed;
     }
 
-    private static NineSliceDraft FindNineSliceDraft(string fileName)
+    private static NineSliceDraft? FindNineSliceDraft(string fileName)
     {
         for (int i = 0; i < NineSliceDrafts.Length; i++)
         {
