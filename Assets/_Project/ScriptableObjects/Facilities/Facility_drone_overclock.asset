@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Facility_drone_overclock
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: drone_overclock
-  _displayName: "\uC624\uBC84\uD074\uB7ED"
+  _displayName: "\uC5F0\uC18D \uCC44\uAD74 \uAC00\uC18D"
   _category: 0
   _labCategory: 1
   _icon: {fileID: 0}

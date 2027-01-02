@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: Facility_run_duration
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: run_duration
-  _displayName: 런 시간 연장
+  _displayName: "\uCC44\uAD74 \uC2DC\uAC04 \uC5F0\uC7A5"
   _category: 1
   _labCategory: 4
+  _icon: {fileID: 0}
   _effectType: 3
   _maxLevel: 5
   _baseCost: 12

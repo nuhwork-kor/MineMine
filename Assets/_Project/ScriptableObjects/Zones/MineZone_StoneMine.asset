@@ -27,4 +27,5 @@ MonoBehaviour:
   _backgroundColor: {r: 0.10980392, g: 0.12941177, b: 0.18039216, a: 1}
   _previewSprite: {fileID: 21300000, guid: 8b79658a87a6f234eaf817846131b058, type: 3}
   _entranceSprite: {fileID: 21300000, guid: 8b79658a87a6f234eaf817846131b058, type: 3}
+  _hubBackgroundSprite: {fileID: 21300000, guid: 6d4e251b796d54847bf68af7761e1330, type: 3}
   _floorSprite: {fileID: 21300000, guid: 98c398016da461b419089c10cceaffd2, type: 3}

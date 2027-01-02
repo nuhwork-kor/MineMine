@@ -13,11 +13,10 @@ MonoBehaviour:
   m_Name: SkillNode_earthbreaker
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: earthbreaker
-  _displayName: 대지 분쇄
-  _uiPosition: {x: -360, y: -300}
+  _displayName: "\uB300\uC9C0 \uBD84\uC1C4"
+  _uiPosition: {x: 186, y: -486}
   _prerequisiteIds:
-  - wide_swing
-  - heavy_swing
+  - bomb_node
   _maxLevel: 1
   _skillPointCost: 1
   _statType: 8

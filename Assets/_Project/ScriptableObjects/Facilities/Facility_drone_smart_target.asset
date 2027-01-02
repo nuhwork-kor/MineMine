@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Facility_drone_smart_target
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: drone_smart_target
-  _displayName: "\uC2A4\uB9C8\uD2B8 \uD0C0\uAC9F\uD305"
+  _displayName: "\uBAA9\uD45C \uC790\uB3D9 \uC120\uD0DD"
   _category: 0
   _labCategory: 1
   _icon: {fileID: 0}

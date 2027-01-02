@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: SkillNode_greed
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: greed
-  _displayName: 탐욕
-  _uiPosition: {x: 0, y: -100}
+  _displayName: "\uD0D0\uC695"
+  _uiPosition: {x: 558, y: -178}
   _prerequisiteIds:
   - mining_basics
   _maxLevel: 3

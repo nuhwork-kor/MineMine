@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: SkillNode_bomb_node
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: bomb_node
-  _displayName: 폭탄 해금
-  _uiPosition: {x: 360, y: -300}
+  _displayName: "\uD3ED\uD0C4 \uD574\uAE08"
+  _uiPosition: {x: 186, y: -332}
   _prerequisiteIds:
-  - mining_basics
+  - drone_motor
   _maxLevel: 1
   _skillPointCost: 1
   _statType: 8

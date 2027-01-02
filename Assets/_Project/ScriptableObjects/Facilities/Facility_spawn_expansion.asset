@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: Facility_spawn_expansion
   m_EditorClassIdentifier: Assembly-CSharp::FacilityUpgradeSO
   _id: spawn_expansion
-  _displayName: 스폰량 확장
+  _displayName: "\uAD11\uC11D \uC218 \uD655\uC7A5"
   _category: 1
   _labCategory: 4
+  _icon: {fileID: 0}
   _effectType: 4
   _maxLevel: 15
   _baseCost: 15

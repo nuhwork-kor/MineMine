@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: SkillNode_strong_arm
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: strong_arm
-  _displayName: 강한 팔
-  _uiPosition: {x: -180, y: -100}
+  _displayName: "\uAC15\uD55C \uD314"
+  _uiPosition: {x: -558, y: -178}
   _prerequisiteIds:
   - mining_basics
   _maxLevel: 3

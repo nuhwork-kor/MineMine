@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: SkillNode_rapid_strikes
   m_EditorClassIdentifier: Assembly-CSharp::SkillNodeSO
   _id: rapid_strikes
-  _displayName: 연타
-  _uiPosition: {x: 360, y: -200}
+  _displayName: "\uC5F0\uD0C0"
+  _uiPosition: {x: -186, y: -332}
   _prerequisiteIds:
   - quick_hands
   _maxLevel: 3
